@@ -1,0 +1,10 @@
+{
+  "name": "@minigame/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pure TypeScript game rules, state machines and solver interfaces shared by all prototypes.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

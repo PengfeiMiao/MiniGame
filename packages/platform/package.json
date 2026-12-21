@@ -1,0 +1,10 @@
+{
+  "name": "@minigame/platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platform adapter contracts and mock/WeChat/Douyin implementations.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

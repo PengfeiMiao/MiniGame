@@ -1,0 +1,10 @@
+{
+  "name": "@minigame/levels",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Level data contracts, validators, generators and solver result types.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

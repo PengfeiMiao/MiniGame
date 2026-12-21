@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build and test output
+dist/
+coverage/
+*.tsbuildinfo
+.vitest/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Cocos Creator generated directories
+prototypes/*/library/
+prototypes/*/local/
+prototypes/*/temp/
+prototypes/*/build/
+prototypes/*/profiles/
+prototypes/*/native/engine/
+
+# Native package outputs
+*.apk
+*.ipa
+
+# Temporary directories
+tmp/
+.tmp/
