@@ -10,6 +10,11 @@
 - [微信抖音小游戏平台引流调研报告.md](./docs/微信抖音小游戏平台引流调研报告.md)
 - [开发计划.md](./docs/开发计划.md)
 - [三款小游戏IAA立项测算模板.xlsx](./docs/三款小游戏IAA立项测算模板.xlsx)
+- [开源同类实现调研-W1.md](./docs/specs/开源同类实现调研-W1.md)（复用优先级与许可证边界）
+- [事件词典-v1.md](./docs/specs/事件词典-v1.md)
+- [关卡schema-v1.md](./docs/specs/关卡schema-v1.md)
+- [三款玩法规格-W1草案.md](./docs/specs/三款玩法规格-W1草案.md)
+- [小样本测试 SOP 与预注册评分表 v0.1](./docs/testing/小样本测试SOP与预注册评分表-v0.1.md)
 
 ## 目录结构
 
@@ -40,7 +45,16 @@ MiniGame/
 - Node.js >= 24
 - npm >= 11
 - Git
-- Cocos Creator（W1 核验版本后补充具体版本要求）
+- Cocos Creator 3.8.8（候选版本：2026-12-21 核对官方下载页显示 3.8.8；本机尚未安装，需 W1 安装后完成构建验证）
+
+## 当前完成度（W1 进行中）
+
+- 工程骨架与 npm workspaces 已建立。
+- `@minigame/analytics`：事件词典类型与运行时校验（16 个事件、广告 `ad_mode`、流量来源属性）。
+- `@minigame/platform`：平台适配接口与 `MockPlatformAdapter`（存储、生命周期、埋点、激励视频结果）。
+- `@minigame/levels`：关卡信封 schema v1 校验、发布前求解器校验。
+- W1 规格草案：事件词典、关卡 schema、三款玩法规格、小样本测试 SOP/评分表、开源同类实现调研。
+- 尚未完成：Cocos Creator 本地安装与双端构建验证、三款原型的 Cocos 工程生成、求解器实现、真实平台适配器。
 
 ## 开发命令
 
@@ -51,7 +65,11 @@ npm test
 npm run check
 ```
 
-当前仅初始化 TypeScript / Vitest 工具链，尚无业务测试；`npm test` 允许无测试通过，后续新增测试放在各包的 `test/` 目录。
+当前测试位于各包 `test/` 目录（`packages/*/test/**/*.test.ts`）。`npm test` 允许无测试通过，后续新增测试继续放在该位置。
+
+## 开源复用原则
+
+同类实现优先复用，但只使用许可兼容的代码/算法并保留版权声明；详见 [开源同类实现调研-W1.md](./docs/specs/开源同类实现调研-W1.md)。无 LICENSE 或 source-available 项目只参考思路，不复制代码。引入第三方内容前必须在 `THIRD_PARTY_NOTICES.md` 登记来源、版本和许可证。
 
 ## 工程边界
 
@@ -60,9 +78,9 @@ npm run check
 - 所有原型共用 `packages/analytics` 的事件词典和 `packages/levels` 的关卡结构。
 - 原型与公开测试阶段不接入自建后端，不提交任何密钥、账号凭据或真实用户数据。
 
-## 下一步（对应开发计划 W1）
+## 下一步（W1 剩余 / W2）
 
-1. 核验 Cocos Creator 版本与微信 / 抖音构建链路。
-2. 起草并冻结事件词典、关卡 schema v1、三款玩法规格和评分表。
-3. 建立平台适配接口与 `mock` 实现、关卡校验/求解器骨架。
-4. 在 `prototypes/storage` 生成空间收纳 Cocos 工程骨架。
+1. 安装 Cocos Creator 3.8.8 并验证微信 / 抖音构建链路（本机当前未安装，属于 W1 阻塞项）。
+2. W2 评审冻结事件词典、关卡 schema v1、三款玩法规格、评分表和测试 SOP。
+3. 按开源复用调研执行 W2 评估：`CocosGameTemplate` 平台层/构建配置、`unblock-me-solver` 停车场求解器、空间收纳精确覆盖候选；先做最小验证并登记许可。
+4. 实现三款求解器/生成器骨架与 `packages/tools` 关卡校验 CLI，补齐测试；在 `prototypes/storage` 生成空间收纳 Cocos 工程骨架。
