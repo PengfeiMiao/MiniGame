@@ -15,12 +15,15 @@
 - [关卡schema-v1.md](./docs/specs/关卡schema-v1.md)
 - [三款玩法规格-W1草案.md](./docs/specs/三款玩法规格-W1草案.md)
 - [小样本测试 SOP 与预注册评分表 v0.1](./docs/testing/小样本测试SOP与预注册评分表-v0.1.md)
+- [玩法与美术设计 v1.2](./docs/specs/玩法与美术设计-v1.2.md)（当前权威：先复刻后差异 + 60° 俯角等距伪 3D）
+- [设计 Skills 索引](./.agents/skills/README.md)（项目级美术/UI/手感/解谜/性能规范）
 
 ## 目录结构
 
 ```text
 MiniGame/
   docs/                    # 调研、开发计划、规格、数据口径与决策记录
+  .agents/skills/          # 项目级设计 skills（美术方向/等距数学/深度排序/UI/手感/解谜/性能/资产）
   packages/
     core/                  # 纯 TypeScript 规则、状态机与求解器接口（不依赖 Cocos / 平台 SDK）
     levels/                # 关卡数据契约、校验、生成与求解结果
