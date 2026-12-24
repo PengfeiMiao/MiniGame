@@ -1,0 +1,10 @@
+{
+  "name": "@minigame/art",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Art manifest schema and budget validation for the 3D pre-render sprite pipeline.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

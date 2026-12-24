@@ -1,0 +1,11 @@
+[
+  {
+    "blend": "art-source/blender/storage/camera.blend",
+    "output": "art-source/renders/storage/props/storage_item_camera_se@2x.png",
+    "width": 640,
+    "height": 640,
+    "hide": [
+      "REF_CalibrationBoard"
+    ]
+  }
+]
