@@ -7,6 +7,8 @@ description: 本项目美术/音频资产的完成度门槛与生产管线（先
 
 > 改编自 `Xyloforge/claude-game-skills` 的 `game-detail-bar`、`game-asset-pipeline`（MIT），以及 `twglhk/gamedev-agent-skills` 的 `art-craft`、`ui-craft`（MIT）。已裁剪为 2D/2.5D 小游戏口径。许可见根目录 `THIRD_PARTY_NOTICES.md`。
 
+> 3D 预渲染（Blender → 2D 精灵）的相机/灯光/目录/命名/图集预算见 `docs/specs/3D预渲染资产管线.md`。
+
 ## 完成度门槛（Bar）
 
 **在游戏自己的画面里、HUD 之下、360px 宽的手机尺寸上、所有状态都成立：主角（可操作物/目标物）是屏幕上最亮最清楚的东西，场景一眼能读出是什么，资产数量与绘制批次在预算内。用截图和数字对照已批准的基线（`docs/preview/art-direction-v1.7.html`），不靠肉眼印象。**

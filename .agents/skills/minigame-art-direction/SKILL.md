@@ -6,7 +6,7 @@ description: 为本项目三款小游戏锁定与审查 60° 俯角等距伪 3D 
 # MiniGame 美术方向（60° 俯角等距伪 3D）
 
 > 改编自 `0xheycat/isometric-game-skills` 的 `isometric-art-direction`（MIT）与 `0xDarkMatter/claude-mods` 的 `isometric-ops`（MIT）。参数已改为本项目口径；完整许可见仓库根 `THIRD_PARTY_NOTICES.md`。
-> 权威规格：`docs/specs/玩法与美术设计-v1.2.md` 第 3 节；视觉基准：`docs/preview/art-direction-v1.7.html`。
+> 权威规格：`docs/specs/玩法与美术设计-v1.2.md` 第 3 节；视觉基准：`docs/preview/art-direction-v1.7.html`；3D 预渲染摄影棚参数：`docs/specs/3D预渲染资产管线.md`。
 
 ## 什么时候用
 
