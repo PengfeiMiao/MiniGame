@@ -67,4 +67,4 @@ export const pickCell = (sx: number, sy: number) => {
 
 ## 参考实现
 
-`docs/preview/art-direction-v1.4.html` 的 `makeIso(cx, cy, tw, th, zs)` 与 `iso.pt(c, r, z)` 是当前视觉基准；Cocos 侧移植时保持同样的参数名与符号顺序，先跑往返测试再接 UI。
+`docs/preview/art-direction-v1.7.html` 的 `makeIso(cx, cy, tw, th, zs)` 与 `iso.pt(c, r, z)` 是当前视觉基准；Cocos 侧移植时保持同样的参数名与符号顺序，先跑往返测试再接 UI。
