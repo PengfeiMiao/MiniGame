@@ -29,7 +29,7 @@ describe('storage pilot manifest', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as ArtManifest;
     for (const texture of manifest.textures) {
       const dir = texture.kind === 'background' ? 'bg' : 'atlases';
-      const file = resolve(root, 'prototypes/storage/assets/art', dir, texture.file);
+      const file = resolve(root, 'prototypes/storage/assets/resources/art', dir, texture.file);
       expect(existsSync(file)).toBe(true);
       expect(readFileSync(file).length).toBe(texture.bytes);
     }

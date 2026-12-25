@@ -6,10 +6,10 @@
 
 | 资产 id / 规则 | 用途·界面 | 朝向·变体 | 来源/作者 | 许可 | 源文件 | 输出文件 / 逻辑尺寸 | 字节 | 图集 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `storage_bg_desk` | 主页背景：木质桌面 | 1（可选 2 层视差） | 自研 | 自研 | `storage/desk.blend` | `prototypes/storage/assets/art/bg/storage_bg_desk@1.5x.png` / 720×1280（源 1080×1920） | 349,810 | 独立背景 | 已合图（待 2D 接入/360px 验收） |
-| `storage_prop_suitcase_empty` | 打开的行李箱（空箱+内衬+拉链） | 1 | 自研 | 自研 | `storage/suitcase.blend` | `storage_atlas_props_01.png` 帧 (0,0,720,640) / 360×320 | 图集共 179,285 | props_01 | 已合图（待 2D 接入/360px 验收） |
+| `storage_bg_desk` | 主页背景：木质桌面 | 1（可选 2 层视差） | 自研 | 自研 | `storage/desk.blend` | `prototypes/storage/assets/resources/art/bg/storage_bg_desk@1.5x.png` / 720×1280（源 1080×1920） | 349,810 | 独立背景 | 已接入（360px 16:9 验收；tall 屏适配待做） |
+| `storage_prop_suitcase_empty` | 打开的行李箱（空箱+内衬+拉链） | 1 | 自研 | 自研 | `storage/suitcase.blend` | `resources/art/atlases/storage_atlas_props_01.png` 帧 (0,0,720,640) / 360×320 | 图集共 179,285 | props_01 | 已接入（360px 16:9 验收） |
 | `storage_prop_suitcase_closed` | 合盖态（结算/动画可选） | 1 | 自研 | 自研 | `storage/suitcase.blend` | 同上 / 约 360×320 | 待测 | props_01 | 计划 |
-| `storage_item_camera` | 箱内物品·相机（2×2 格） | `se/sw/nw/ne` × 4 | 自研 | 自研 | `storage/camera.blend` | `storage_atlas_props_01.png` 帧 4×480×480 / 240×240 | 图集共 179,285 | props_01 | 已合图（待 2D 接入/360px 验收） |
+| `storage_item_camera` | 箱内物品·相机（2×2 格） | `se/sw/nw/ne` × 4 | 自研 | 自研 | `storage/camera.blend` | `resources/art/atlases/storage_atlas_props_01.png` 帧 4×480×480 / 240×240 | 图集共 179,285 | props_01 | 已接入（360px 16:9 验收） |
 | `storage_item_headphones` | 箱内物品·耳机 | 4 朝向 | 自研 | 自研 | `storage/headphones.blend` | props_01 / 约 220×200 | 待测 | props_01 | 计划 |
 | `storage_item_shoe` | 箱内物品·跑鞋 | 4 朝向 | 自研 | 自研 | `storage/shoe.blend` | props_01 / 约 240×180 | 待测 | props_01 | 计划 |
 | `storage_item_book` | 箱内物品·书 | 4 朝向 | 自研 | 自研 | `storage/book.blend` | props_01 / 约 200×240 | 待测 | props_01 | 计划 |
@@ -25,5 +25,5 @@
 
 **图集分组：** 背景 1 张独立（1080×1920 或 2 条 ≤2048）；`storage_atlas_props_01`（行李箱 + 相机/耳机/鞋/书/毛巾）；`storage_atlas_props_02`（墨镜 + 待整理 3 件、余量）；`storage_atlas_fx_ui`（1024）。运行时贴图 ≤4 张。
 
-**360px / 同屏验收：** ☐ 未验收（首版试点源图已渲染并合图，待 Cocos 2D 接入与截图对照）  
-**性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（已建，首版试点实测 2 贴图 / 529 KB / 图集 2048×1024）
+**360px / 同屏验收：** ☑ 首版试点已验收 360px 宽（16:9，360×640 CSS @2x = 720×1280）：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)；19.5:9 等更高屏幕背景延伸/视差待做  
+**性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（已建，首版试点实测 2 贴图 / 529 KB / 图集 2048×1024；360px 截图已归档）

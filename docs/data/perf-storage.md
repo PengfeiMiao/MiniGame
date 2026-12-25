@@ -19,8 +19,16 @@
 
 **回归检查：** `packages/art/test/storage-manifest.test.ts` 读取清单并校验 schema/预算/文件字节一致；`npm run check` 通过。
 
+## 2D 精灵样板接入（Cocos web-mobile debug 构建）
+
+- 接入脚本：`prototypes/storage/assets/scripts/PilotStage.ts`（挂载在 Canvas，`resources.load` 从 `assets/resources/art/` 加载背景与 `spriteFrame`，运行时按清单 rect 切图集帧；`BgLayer`/`PropLayer` 分层避免异步加载顺序覆盖）。
+- 场景：`assets/scenes/main.scene`（720×1280 FIXED_WIDTH；Canvas 下 `Title/Subtitle/Foot` 文本已加深颜色）。
+- 360px 验收截图：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)（Chromium headless，viewport 360×640 CSS、deviceScaleFactor=2 → 720×1280 PNG；360px 宽、16:9）。
+- 验收结果：背景、行李箱、箱内相机、四朝向 `se/sw/nw/ne` 均正常显示，颜色/阴影与源渲染一致；Cocos 控制台加载场景成功，无脚本报错；仅页面有 1 条静态资源 404（待核，不影响画面）。
+- 已知限制：19.5:9（360×780）等更高屏幕上，720×1280 背景上下出现 clear color 空白带；后续需要背景延伸/视差或按设备高度裁剪方案。绘制批次未单独测（debug profiler 已隐藏）；待真机/发布构建实测。
+
 ## 待实测（尚未验收，不填假数）
 
-- 2D 精灵样板接入 Cocos 后：360px 宽与 720×1280 截图、绘制批次（目标 ≤6，硬上限 ≤10）。
-- 微信小游戏 release 构建（分包/压缩后）主包与首屏时间。
+- 更高屏幕比例（19.5:9 / 20:9）背景适配与安全区截图。
+- 绘制批次实测（目标 ≤6，硬上限 ≤10）、微信小游戏 release 构建（分包/压缩后）主包与首屏时间。
 - 真机内存/帧率（目标 60fps、低端 30fps 不塌）。
