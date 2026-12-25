@@ -1,0 +1,48 @@
+[
+  {
+    "blend": "art-source/blender/storage/desk.blend",
+    "output": "art-source/renders/storage/bg/storage_bg_desk@1.5x.png",
+    "width": 1080,
+    "height": 1920,
+    "transparent": false
+  },
+  {
+    "blend": "art-source/blender/storage/suitcase.blend",
+    "output": "art-source/renders/storage/props/storage_prop_suitcase_empty@2x.png",
+    "width": 720,
+    "height": 640,
+    "transparent": true
+  },
+  {
+    "blend": "art-source/blender/storage/camera.blend",
+    "output": "art-source/renders/storage/props/storage_item_camera_se@2x.png",
+    "width": 480,
+    "height": 480,
+    "subject_rotation_z_deg": 0,
+    "transparent": true
+  },
+  {
+    "blend": "art-source/blender/storage/camera.blend",
+    "output": "art-source/renders/storage/props/storage_item_camera_sw@2x.png",
+    "width": 480,
+    "height": 480,
+    "subject_rotation_z_deg": 90,
+    "transparent": true
+  },
+  {
+    "blend": "art-source/blender/storage/camera.blend",
+    "output": "art-source/renders/storage/props/storage_item_camera_nw@2x.png",
+    "width": 480,
+    "height": 480,
+    "subject_rotation_z_deg": 180,
+    "transparent": true
+  },
+  {
+    "blend": "art-source/blender/storage/camera.blend",
+    "output": "art-source/renders/storage/props/storage_item_camera_ne@2x.png",
+    "width": 480,
+    "height": 480,
+    "subject_rotation_z_deg": 270,
+    "transparent": true
+  }
+]

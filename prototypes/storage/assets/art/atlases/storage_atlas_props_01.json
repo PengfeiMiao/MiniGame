@@ -1,0 +1,55 @@
+{
+  "frames": {
+    "storage_prop_suitcase_empty": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 640
+      }
+    },
+    "storage_item_camera_se": {
+      "frame": {
+        "x": 720,
+        "y": 0,
+        "w": 480,
+        "h": 480
+      }
+    },
+    "storage_item_camera_sw": {
+      "frame": {
+        "x": 1200,
+        "y": 0,
+        "w": 480,
+        "h": 480
+      }
+    },
+    "storage_item_camera_nw": {
+      "frame": {
+        "x": 720,
+        "y": 480,
+        "w": 480,
+        "h": 480
+      }
+    },
+    "storage_item_camera_ne": {
+      "frame": {
+        "x": 1200,
+        "y": 480,
+        "w": 480,
+        "h": 480
+      }
+    }
+  },
+  "meta": {
+    "app": "art-source/blender/_studio/render_batch.py",
+    "image": "storage_atlas_props_01.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 2048,
+      "h": 1024
+    },
+    "scale": "2x",
+    "origin": "storage-pilot"
+  }
+}

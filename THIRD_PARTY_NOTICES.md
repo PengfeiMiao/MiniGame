@@ -65,7 +65,15 @@ Copyright (c) 2026 Kingsley1116
 改编去向：`packages/levels/src/solvers/parking.ts`。
 改动：原实现固定 6×6 与数字 id；本项目适配为任意宽高棋盘、字符串车辆 id、静态障碍格、目标车右侧出口判定、三态结果（solved/unsolvable/limit_exceeded）、布局校验与走法回放辅助函数；移除了 Next.js/React 应用外壳。决策记录见 `docs/decisions/W2-开源复用决策.md`。
 
-> 说明：`packages/levels/src/solvers/arrow.ts` 与 `packages/levels/src/solvers/storage.ts` 为独立自有实现，未复制开源代码；`tx7do/CocosGameTemplate`（MIT）仅完成核验与决策，本轮未复制其代码。
+> 说明：`packages/levels/src/solvers/arrow.ts` 与 `packages/levels/src/solvers/storage.ts` 为独立自有实现，未复制开源代码。
+
+## [tx7do/CocosGameTemplate](https://github.com/tx7do/CocosGameTemplate) — MIT
+
+Copyright (c) 2026 Bobo
+
+使用来源：`assets/home/scenes/main.scene` 的通用 Canvas + Camera 场景节点结构（commit `226bdcd123f7311d9ca2f1acb952c5e38c4521e87950dd0006239c3787dc1ae1`）。
+改编去向：`prototypes/storage/assets/scenes/main.scene`。
+改动：移除模板自定义业务脚本组件，改为 720×1280 空壳场景并加入三行通用 `cc.Label`；未复制模板平台层/大厅/热更/构建脚本。`prototypes/storage` 工程模板来自 Cocos Creator 3.8.8 自带 `empty-2d`。决策记录见 `docs/decisions/W2-开源复用决策.md`。
 
 ## MIT License（适用于以上标注 MIT 的作品）
 

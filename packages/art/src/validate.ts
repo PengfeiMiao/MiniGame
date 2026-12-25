@@ -20,7 +20,7 @@ type UnknownRecord = Record<string, unknown>;
 const ISO_DATE_TIME =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 
-const FILE_NAME_PATTERN = /^[a-z0-9][a-z0-9_]*\.png$/;
+const FILE_NAME_PATTERN = /^[a-z0-9][a-z0-9_]*(@(?:1x|1\.5x|2x))?\.png$/;
 
 export interface ValidateArtManifestOptions {
   /** Test-only / higher-level override of the per-game internal budget. */
@@ -108,7 +108,7 @@ function validateTextures(
     if (fileOk) {
       const file = texture['file'] as string;
       if (!FILE_NAME_PATTERN.test(file)) {
-        v.add(`${path}.file`, 'must be lowercase snake_case .png');
+        v.add(`${path}.file`, 'must be lowercase snake_case .png (optional @1x/@1.5x/@2x suffix)');
       }
       if (!file.startsWith(`${game}_`)) {
         v.add(`${path}.file`, `must start with ${game}_`);

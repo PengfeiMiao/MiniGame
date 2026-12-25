@@ -11,14 +11,18 @@ Job list format:
     "output": "art-source/renders/storage/props/storage_item_camera_se@2x.png",
     "width": 640,
     "height": 640,
-    "hide": ["REF_CalibrationBoard"]
+    "hide": ["REF_CalibrationBoard"],
+    "subject_rotation_z_deg": 90,
+    "transparent": true
   }
 ]
 
 Each job opens its .blend (which should be built from _studio/studio.blend),
 sets the output size, keeps the studio orthographic camera, adjusts ortho_scale
 so 1 logical cell stays calibrated at 2x source scale, renders RGBA PNG, then
-restores the starting file.
+restores the starting file. Optional keys: `subject_rotation_z_deg` rotates the
+`SubjectRoot` empty around +Z (for 4-direction prop renders); `transparent`
+defaults to true (set false for opaque backgrounds).
 """
 
 from __future__ import annotations
@@ -45,8 +49,10 @@ def parse_args() -> argparse.Namespace:
 
 
 def render_job(job: dict) -> None:
-    blend_path = Path(job["blend"])
-    output_path = Path(job["output"])
+    # Resolve before opening the .blend: Blender changes the working directory
+    # when loading files, which would otherwise redirect relative output paths.
+    blend_path = Path(job["blend"]).resolve()
+    output_path = Path(job["output"]).resolve()
     if not blend_path.exists():
         raise FileNotFoundError(f"blend not found: {blend_path}")
 
@@ -57,7 +63,14 @@ def render_job(job: dict) -> None:
     scene.render.resolution_x = width
     scene.render.resolution_y = height
     scene.render.resolution_percentage = 100
-    scene.render.film_transparent = True
+    transparent = bool(job.get("transparent", True))
+    scene.render.film_transparent = transparent
+    if "subject_rotation_z_deg" in job:
+        subject = bpy.data.objects.get("SubjectRoot")
+        if subject is None:
+            raise RuntimeError("job requested subject_rotation_z_deg but SubjectRoot object is missing")
+        subject.rotation_euler[2] = math.radians(float(job["subject_rotation_z_deg"]))
+        bpy.context.view_layer.update()
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.image_settings.color_depth = "8"
