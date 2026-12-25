@@ -34,6 +34,7 @@
 - [事件词典 v1（W1 草案）](./specs/事件词典-v1.md)
 - [关卡 Schema v1（W1 草案）](./specs/关卡schema-v1.md)
 - [开源同类实现与复用调研（W1）](./specs/开源同类实现调研-W1.md)
+- [W2 开源复用决策（求解器与 Cocos 模板）](./decisions/W2-开源复用决策.md)
 - [小样本测试 SOP 与预注册评分表 v0.1](./testing/小样本测试SOP与预注册评分表-v0.1.md)
 
 | 目录 | 用途 |

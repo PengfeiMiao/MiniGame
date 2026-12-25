@@ -55,6 +55,18 @@ Copyright (c) 2026 John Shin
 
 ---
 
+---
+
+## [Kingsley1116/unblock-me-solver](https://github.com/Kingsley1116/unblock-me-solver) — MIT
+
+Copyright (c) 2026 Kingsley1116
+
+使用来源：`src/lib/solver.ts`（BFS 最优求解核心，commit `0349391a66367164db4accd006c908563caa6f9b`）。
+改编去向：`packages/levels/src/solvers/parking.ts`。
+改动：原实现固定 6×6 与数字 id；本项目适配为任意宽高棋盘、字符串车辆 id、静态障碍格、目标车右侧出口判定、三态结果（solved/unsolvable/limit_exceeded）、布局校验与走法回放辅助函数；移除了 Next.js/React 应用外壳。决策记录见 `docs/decisions/W2-开源复用决策.md`。
+
+> 说明：`packages/levels/src/solvers/arrow.ts` 与 `packages/levels/src/solvers/storage.ts` 为独立自有实现，未复制开源代码；`tx7do/CocosGameTemplate`（MIT）仅完成核验与决策，本轮未复制其代码。
+
 ## MIT License（适用于以上标注 MIT 的作品）
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
