@@ -14,7 +14,7 @@
 | 物品整格 4 朝向精灵 | 物品贴图（原计划：耳机/鞋/书/毛巾/墨镜/水杯/水瓶/吹风机等） | 4 朝向 | 自研（待做） | 自研 | — | props_02 / 待定 | 待测 | props_02 | 计划（当前可玩版用程序化等距色块 + 徽章图标，见 W5） |
 | `storage_fx_shadow` | 可移动物品共享柔边阴影 | 1 | 自研（程序/渲染） | 自研 | — | fx_ui / 128×128 | 待测 | fx_ui | 计划（当前用 Graphics 偏移软阴影） |
 | `storage_fx_spark` | 落位/完成粒子（2～3 帧） | 3 | 自研 | 自研 | — | fx_ui / 64×64 | 待测 | fx_ui | 计划（当前用代码圆点/彩带） |
-| `storage_icon_app` | 小游戏图标/分享海报图标 | 1 | 自研 | 自研 | — | icon / 512×512 | 待测 | fx_ui | 计划 |
+| `storage_icon_app` | 微信小游戏头像（游戏类注册）；后续可作分享海报图标 | 1 | 自研（复用行李箱/图标/桌面渲染合成） | 自研 | `docs/assets/app-icon/storage-app-icon-master-576.png` | `docs/assets/app-icon/storage-app-icon-144.png` / 144×144（母版 576×576） | 52,953（144）；母版 698,520 | 不占运行时图集 | 已生成（144×144 规范；见 `docs/assets/app-icon/storage-app-icon.md`） |
 | 音效 · `storage_sfx_*`（7 个） | 拾起/旋转/落位/非法/合盖/过关/按钮（见下表） | 7 条单声道 22.05kHz 16-bit WAV | 自研（程序合成） | 自研 / CC0-equivalent | `scripts/build-storage-audio.mjs` | `assets/resources/audio/storage_sfx_<action>.wav` / 源文件同字节 | 合计 85,866 B | 不占图集 | 已接入（Cocos AudioSource.playOneShot；`storage-audio.test.ts` 校验；未在真机试听） |
 | UI（矢量/9-slice） | HUD、关卡选择、结算弹窗 | — | 自研 | 自研 | `prototypes/storage/assets/scripts/game/theme.ts` 等代码 | — | — | 不占图集 | 已接入（360px 截图验收） |
 
