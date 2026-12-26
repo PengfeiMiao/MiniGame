@@ -353,7 +353,7 @@ export class StorageStage extends Component {
   private balanceBubbleNorm = 0;
   private tutorialRoot: Node | null = null;
   private tutorialActive = false;
-  private tutorialKind: 'none' | 'level1' | 'level2' = 'none';
+  private tutorialKind: 'none' | 'level1' | 'level2' | 'balance' = 'none';
   private tutorialSwayNode: Node | null = null;
 
   start(): void {
@@ -2232,6 +2232,163 @@ export class StorageStage extends Component {
       this.setupLevel1Guide();
     } else if (this.levelIndex === 1) {
       this.setupLevel2RotateCue();
+    } else if (this.levelIndex === 5) {
+      this.setupBalanceTutorial();
+    }
+  }
+
+  /** Level 6: intro card explaining weight chips, centre-of-mass marker, balance band and gauge. */
+  private setupBalanceTutorial(): void {
+    if (!this.gameLayer || !this.config?.balance?.enabled) return;
+    this.tutorialActive = true;
+    this.tutorialKind = 'balance';
+    this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+
+    const cardW = 566;
+    const cardH = 352;
+    const card = makeNode('BalanceTutorialCard', this.tutorialRoot, cardW, cardH, 0, this.boardCenterY + 4);
+    const g = card.addComponent(Graphics);
+    drawRoundRect(g, -cardW / 2, -cardH / 2 - 10, cardW, cardH, 30, PALETTE.ink, 26);
+    drawRoundRect(g, -cardW / 2, -cardH / 2 - 6, cardW, cardH, 30, PALETTE.lip, 255);
+    drawRoundRect(g, -cardW / 2, -cardH / 2, cardW, cardH, 30, PALETTE.cream, 252, PALETTE.wallDark, 255, 2.5);
+    drawRoundRect(g, -cardW / 2 + 30, cardH / 2 - 16, cardW - 60, 7, 3.5, '#FFFFFF', 220);
+
+    addLabel(card, 'BalanceTutTitle', '认识重心', 32, PALETTE.ink, 300, 42, 0, 132, { bold: true });
+    addLabel(card, 'BalanceTutSub', '把重物放中间，让重心落在金色虚线框里', 20, PALETTE.brown, 500, 28, 0, 94, {
+      bold: true,
+    });
+
+    const rowY = [50, 8, -34, -76];
+    const iconX = -224;
+    const textX = -196;
+    const rowTexts = [
+      '重量标签：数字越大，物品越重',
+      '重心点：所有物品重量的中心',
+      '金色虚线框：重心落在框内才平衡',
+      '平衡仪：气泡在绿带内显示「稳」',
+    ];
+    rowTexts.forEach((text, index) => {
+      addLabel(card, `BalanceTutRow_${index}`, text, 21, PALETTE.ink, 440, 30, textX + 220, rowY[index]!, {
+        bold: true,
+        align: 'left',
+      });
+    });
+
+    // Row 1 icon: weight chip (same look as in-game weight badge).
+    const weightIcon = makeNode('TutWeightIcon', card, 40, 40, iconX, rowY[0]!);
+    const wg = weightIcon.addComponent(Graphics);
+    wg.fillColor = hexColor(PALETTE.orange, 255);
+    wg.circle(0, 0, 16);
+    wg.fill();
+    wg.lineWidth = 2.6;
+    wg.strokeColor = hexColor(PALETTE.cream, 255);
+    wg.circle(0, 0, 16);
+    wg.stroke();
+    addLabel(weightIcon, 'TutWeightText', '5', 20, PALETTE.cream, 32, 32, 0, 0, { bold: true });
+
+    // Row 2 icon: centre-of-mass marker (gold ball + crosshair).
+    const comIcon = makeNode('TutComIcon', card, 44, 44, iconX, rowY[1]!);
+    const cg = comIcon.addComponent(Graphics);
+    cg.lineWidth = 4;
+    cg.strokeColor = hexColor(PALETTE.gold, 255);
+    cg.moveTo(-19, 0);
+    cg.lineTo(19, 0);
+    cg.moveTo(0, -19);
+    cg.lineTo(0, 19);
+    cg.stroke();
+    cg.fillColor = hexColor(PALETTE.gold, 255);
+    cg.circle(0, 0, 9);
+    cg.fill();
+    cg.lineWidth = 3;
+    cg.strokeColor = hexColor(PALETTE.ink, 255);
+    cg.circle(0, 0, 9);
+    cg.stroke();
+
+    // Row 3 icon: dashed gold balance band (small diamond).
+    const zoneIcon = makeNode('TutZoneIcon', card, 48, 44, iconX, rowY[2]!);
+    const zg = zoneIcon.addComponent(Graphics);
+    zg.lineWidth = 3.5;
+    zg.strokeColor = hexColor('#F0B429', 255);
+    const dash = 7;
+    const gap = 5;
+    const corners = [
+      { x: 0, y: 16 },
+      { x: 21, y: 0 },
+      { x: 0, y: -16 },
+      { x: -21, y: 0 },
+    ];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i]!;
+      const b = corners[(i + 1) % 4]!;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      const ux = dx / len;
+      const uy = dy / len;
+      let t = 0;
+      while (t < len) {
+        const e = Math.min(len, t + dash);
+        zg.moveTo(a.x + ux * t, a.y + uy * t);
+        zg.lineTo(a.x + ux * e, a.y + uy * e);
+        zg.stroke();
+        t = e + gap;
+      }
+    }
+
+    // Row 4 icon: mini balance gauge.
+    const gaugeIcon = makeNode('TutGaugeIcon', card, 56, 40, iconX, rowY[3]!);
+    const gg = gaugeIcon.addComponent(Graphics);
+    drawRoundRect(gg, -26, -15, 52, 30, 15, PALETTE.mint, 255, PALETTE.mintBorder, 255, 2);
+    drawRoundRect(gg, -19, -5, 38, 10, 5, PALETTE.cream, 255, PALETTE.mintTrackBorder, 255, 1.5);
+    drawRoundRect(gg, -9, -3, 18, 6, 3, PALETTE.mintBand, 255);
+    gg.fillColor = hexColor('#3FA66B', 255);
+    gg.circle(0, 0, 5.5);
+    gg.fill();
+    gg.lineWidth = 2;
+    gg.strokeColor = hexColor(PALETTE.ink, 255);
+    gg.circle(0, 0, 5.5);
+    gg.stroke();
+
+    addLabel(card, 'BalanceTutHint', '拖动任意物品开始，提示会自动收起', 18, PALETTE.inkSoft, 460, 26, 0, -140, {
+      bold: true,
+    });
+
+    // Pulsing gold rings around the real balance gauge and the first weighted tray item's chip.
+    const pulse = (node: Node): void => {
+      const opacity = node.addComponent(UIOpacity);
+      opacity.opacity = 255;
+      tween(opacity)
+        .repeatForever(
+          tween(opacity)
+            .to(0.5, { opacity: 90 }, { easing: 'sineInOut' })
+            .to(0.5, { opacity: 255 }, { easing: 'sineInOut' }),
+        )
+        .start();
+    };
+    if (this.balanceBadgeNode) {
+      const ring = makeNode('TutGaugeRing', this.tutorialRoot, 176, 86, this.canvasW / 2 - 22 - 79, this.hudY);
+      const rg = ring.addComponent(Graphics);
+      rg.lineWidth = 4;
+      rg.strokeColor = hexColor(PALETTE.gold, 255);
+      rg.roundRect(-88, -43, 176, 86, 43);
+      rg.stroke();
+      pulse(ring);
+    }
+    const firstWeighted = this.game?.getTrayItemIds().find((id) => this.itemById(id)?.item.weight !== undefined);
+    if (firstWeighted) {
+      const slot = this.traySlotFor(firstWeighted);
+      if (slot) {
+        const bottom = footprintBottomPoint(slot.layout.cam, slot.cells);
+        const bx = slot.x + bottom.x + Math.abs(slot.layout.cam.tw) * 0.3;
+        const by = slot.y + bottom.y - Math.abs(slot.layout.cam.th) * 0.3;
+        const ring = makeNode('TutWeightRing', this.tutorialRoot, 56, 56, bx, by);
+        const rg = ring.addComponent(Graphics);
+        rg.lineWidth = 4;
+        rg.strokeColor = hexColor(PALETTE.gold, 255);
+        rg.circle(0, 0, 25);
+        rg.stroke();
+        pulse(ring);
+      }
     }
   }
 

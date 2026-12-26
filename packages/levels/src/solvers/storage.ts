@@ -57,6 +57,11 @@ export interface StorageSolveOptions {
    * both axes (e.g. 0.35 for ±35% box width). Omit to accept any placement.
    */
   balanceToleranceRatio?: number;
+  /**
+   * Already-placed items that stay fixed while solving the remaining items. Their weight and
+   * centroid participate in the center-of-mass check so hints keep a balanced completion reachable.
+   */
+  fixedItems?: ReadonlyArray<{ cells: readonly GridCell[]; weight?: number }>;
 }
 
 function cellKey(x: number, y: number): string {
@@ -178,19 +183,24 @@ function generateCandidates(item: StorageItem, width: number, height: number, bl
 function centerOfMassOf(
   puzzle: StoragePuzzle,
   placed: ReadonlyArray<Candidate | null>,
+  fixedItems: ReadonlyArray<{ cells: readonly GridCell[]; weight?: number }> = [],
 ): { x: number; y: number } {
   let totalWeight = 0;
   let sumX = 0;
   let sumY = 0;
-  puzzle.items.forEach((item, index) => {
-    const candidate = placed[index];
-    if (!candidate) return;
-    const weight = item.weight ?? 1;
-    const cx = candidate.cells.reduce((sum, cell) => sum + cell.x + 0.5, 0) / candidate.cells.length;
-    const cy = candidate.cells.reduce((sum, cell) => sum + cell.y + 0.5, 0) / candidate.cells.length;
+  const add = (cells: readonly GridCell[], weight: number): void => {
+    if (cells.length === 0) return;
+    const cx = cells.reduce((sum, cell) => sum + cell.x + 0.5, 0) / cells.length;
+    const cy = cells.reduce((sum, cell) => sum + cell.y + 0.5, 0) / cells.length;
     totalWeight += weight;
     sumX += weight * cx;
     sumY += weight * cy;
+  };
+  for (const fixed of fixedItems) add(fixed.cells, fixed.weight ?? 1);
+  puzzle.items.forEach((item, index) => {
+    const candidate = placed[index];
+    if (!candidate) return;
+    add(candidate.cells, item.weight ?? 1);
   });
   return totalWeight > 0 ? { x: sumX / totalWeight, y: sumY / totalWeight } : { x: 0, y: 0 };
 }
@@ -218,6 +228,7 @@ export function solveStorage(puzzle: StoragePuzzle, options: StorageSolveOptions
   const { width, height } = puzzle.board;
   const limit = options.maxNodes ?? 500_000;
   const tolerance = options.balanceToleranceRatio;
+  const fixedItems = options.fixedItems ?? [];
 
   let blockedMask = 0n;
   for (const cell of puzzle.board.blocked ?? []) {
@@ -242,7 +253,7 @@ export function solveStorage(puzzle: StoragePuzzle, options: StorageSolveOptions
       return;
     }
     if (placedCount === puzzle.items.length) {
-      const center = centerOfMassOf(puzzle, placed);
+      const center = centerOfMassOf(puzzle, placed, fixedItems);
       if (tolerance === undefined || isBalanced(puzzle, center, tolerance)) {
         solution = {
           placements: puzzle.items.map((item, index) => {

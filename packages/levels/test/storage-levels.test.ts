@@ -139,7 +139,7 @@ describe.skipIf(updateMode)('storage 24-level set', () => {
       expect(level.difficulty_tier).toBe(expectedTier);
     });
 
-    // Levels 1–6: tutorial boards / item counts, no balance, no move limit.
+    // Levels 1–5: tutorial boards / item counts, no balance, no move limit.
     expect([1, 2, 3, 4, 5].map((n) => [lv(n).board.width, lv(n).board.height, levelItems(lv(n)).length])).toEqual([
       [6, 6, 3],
       [6, 6, 4],
@@ -147,18 +147,26 @@ describe.skipIf(updateMode)('storage 24-level set', () => {
       [6, 6, 6],
       [6, 6, 7],
     ]);
-    expect([lv(6).board.width, lv(6).board.height, levelItems(lv(6)).length]).toEqual([7, 7, 8]);
-    for (let n = 1; n <= 6; n++) {
+    for (let n = 1; n <= 5; n++) {
       expect(lv(n).content['balance']).toBeUndefined();
       expect(lv(n).content['move_limit']).toBeUndefined();
       expect(lv(n).rules.some((rule) => rule.includes('balance') || rule.includes('move_limit'))).toBe(false);
+    }
+    // Level 6: balance tutorial — 7×7, few weighted items, ±35% balance band, no move limit.
+    expect([lv(6).board.width, lv(6).board.height, levelItems(lv(6)).length]).toEqual([7, 7, 4]);
+    expect(levelBalance(lv(6))).toEqual({ enabled: true, tolerance_ratio: 0.35 });
+    expect(lv(6).rules).toContain('storage.balance');
+    expect(lv(6).content['move_limit']).toBeUndefined();
+    for (const item of levelItems(lv(6))) {
+      expect(item.weight).toBeGreaterThanOrEqual(1);
+      expect(item.weight).toBeLessThanOrEqual(5);
     }
     // New elements introduced in tutorial levels.
     expect(itemShapeKeys(lv(2)).some((key) => ['L3', 'L4', 'T4'].includes(key))).toBe(true);
     expect(itemShapeKeys(lv(3)).some((key) => ['bar4', 'bar5'].includes(key))).toBe(true);
     expect(itemShapeKeys(lv(4)).some((key) => ['L3', 'L4', 'L5'].includes(key))).toBe(true);
     expect(lv(5).board.blocked_cells?.length ?? 0).toBeGreaterThan(0);
-    expect([['square'], ['L4', 'L5'], ['bar3', 'bar4']].every((group) =>
+    expect([['square'], ['bar3']].every((group) =>
       itemShapeKeys(lv(6)).some((key) => group.includes(key)),
     )).toBe(true);
 

@@ -40,7 +40,8 @@ describe('StorageGame', () => {
     expect(win.events).toContainEqual({ type: 'won' });
     expect(game.getState().status).toBe('won');
     expect(game.getState().moves).toBe(2);
-    expect(game.getStars()).toBe(2);
+    // No balance rule on this config: a clean (no-undo) clear earns 3 stars.
+    expect(game.getStars()).toBe(3);
     expect(game.getHint()).toBeNull();
     expect(game.place('dot', 0, 0, 0)).toMatchObject({ ok: false, reason: 'game_not_playing' });
   });

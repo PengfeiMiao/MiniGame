@@ -477,9 +477,19 @@ export class StorageGame {
     // Prefer a balanced completion when the level has balance enabled so
     // following hints keeps 3★ reachable; fall back if the current partial
     // placement can no longer be balanced.
+    const fixedItems = Object.values(this.state.placements).map((placement) => {
+      const item = this.items.get(placement.itemId);
+      return {
+        cells: placement.cells.map((cell) => ({ ...cell })),
+        ...(item?.weight !== undefined ? { weight: item.weight } : {}),
+      };
+    });
     const result = this.balanceEnabled
       ? (() => {
-          const balanced = solveStorage(puzzle, { balanceToleranceRatio: this.toleranceRatio });
+          const balanced = solveStorage(puzzle, {
+            balanceToleranceRatio: this.toleranceRatio,
+            fixedItems,
+          });
           return balanced.status === 'solved' ? balanced : solveStorage(puzzle);
         })()
       : solveStorage(puzzle);
@@ -522,13 +532,16 @@ export class StorageGame {
     );
   }
 
-  /** 1★ pass; 2★ no undo; 3★ no undo + balanced (level 7+ balance levels only). */
+  /**
+   * 1★ pass; 2★ no undo; 3★ no undo + balanced.
+   * Balance only gates the third star on balance levels; levels without the balance rule
+   * award 3★ for a clean (no-undo) clear.
+   */
   getStars(): 0 | 1 | 2 | 3 {
     if (this.state.status !== 'won') return 0;
-    let stars: 1 | 2 | 3 = 1;
-    if (this.state.undoCount === 0) stars = 2;
-    if (stars === 2 && this.isBalanced()) stars = 3;
-    return stars;
+    if (this.state.undoCount > 0) return 1;
+    if (!this.balanceEnabled) return 3;
+    return this.isBalanced() ? 3 : 2;
   }
 
   private pushHistory(): void {

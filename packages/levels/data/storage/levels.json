@@ -814,7 +814,8 @@
     "difficulty_tier": "tutorial",
     "rules": [
       "storage.drag_place",
-      "storage.rotate"
+      "storage.rotate",
+      "storage.balance"
     ],
     "board": {
       "width": 7,
@@ -845,6 +846,7 @@
               "y": 1
             }
           ],
+          "weight": 4,
           "sprite": "brush"
         },
         {
@@ -855,18 +857,15 @@
               "y": 0
             },
             {
-              "x": 0,
-              "y": 1
-            },
-            {
-              "x": 0,
-              "y": 2
-            },
-            {
               "x": 1,
-              "y": 2
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
             }
           ],
+          "weight": 4,
           "sprite": "shoe"
         },
         {
@@ -879,12 +878,9 @@
             {
               "x": 1,
               "y": 0
-            },
-            {
-              "x": 2,
-              "y": 0
             }
           ],
+          "weight": 5,
           "sprite": "earphone"
         },
         {
@@ -897,105 +893,22 @@
             {
               "x": 1,
               "y": 0
-            },
-            {
-              "x": 2,
-              "y": 0
-            },
-            {
-              "x": 3,
-              "y": 0
             }
           ],
+          "weight": 3,
           "sprite": "scarf"
-        },
-        {
-          "id": "item-5",
-          "cells": [
-            {
-              "x": 0,
-              "y": 0
-            },
-            {
-              "x": 1,
-              "y": 0
-            },
-            {
-              "x": 2,
-              "y": 0
-            },
-            {
-              "x": 3,
-              "y": 0
-            }
-          ],
-          "sprite": "razor"
-        },
-        {
-          "id": "item-6",
-          "cells": [
-            {
-              "x": 1,
-              "y": 0
-            },
-            {
-              "x": 2,
-              "y": 0
-            },
-            {
-              "x": 0,
-              "y": 1
-            },
-            {
-              "x": 1,
-              "y": 1
-            }
-          ],
-          "sprite": "umbrella"
-        },
-        {
-          "id": "item-7",
-          "cells": [
-            {
-              "x": 0,
-              "y": 0
-            },
-            {
-              "x": 0,
-              "y": 1
-            },
-            {
-              "x": 0,
-              "y": 2
-            },
-            {
-              "x": 1,
-              "y": 2
-            }
-          ],
-          "sprite": "sunglasses"
-        },
-        {
-          "id": "item-8",
-          "cells": [
-            {
-              "x": 0,
-              "y": 0
-            },
-            {
-              "x": 1,
-              "y": 0
-            }
-          ],
-          "sprite": "towel"
         }
       ],
-      "allow_rotation": true
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
     },
     "solver_meta": {
       "status": "verified",
-      "min_steps": 8,
-      "reference_steps": 8,
+      "min_steps": 4,
+      "reference_steps": 4,
       "solution": [
         {
           "type": "place",
@@ -1007,49 +920,21 @@
         {
           "type": "place",
           "item_id": "item-2",
-          "x": 4,
-          "y": 3,
-          "rotation": 0
-        },
-        {
-          "type": "place",
-          "item_id": "item-3",
-          "x": 3,
-          "y": 2,
-          "rotation": 0
-        },
-        {
-          "type": "place",
-          "item_id": "item-4",
           "x": 2,
           "y": 0,
           "rotation": 0
         },
         {
           "type": "place",
-          "item_id": "item-5",
-          "x": 2,
-          "y": 1,
+          "item_id": "item-3",
+          "x": 5,
+          "y": 0,
           "rotation": 0
         },
         {
           "type": "place",
-          "item_id": "item-6",
+          "item_id": "item-4",
           "x": 0,
-          "y": 2,
-          "rotation": 0
-        },
-        {
-          "type": "place",
-          "item_id": "item-7",
-          "x": 0,
-          "y": 4,
-          "rotation": 0
-        },
-        {
-          "type": "place",
-          "item_id": "item-8",
-          "x": 2,
           "y": 3,
           "rotation": 0
         }
@@ -1058,9 +943,9 @@
       "checked_by": "storage-solver@0.1.0"
     },
     "authoring": {
-      "expected_difficulty": 2,
+      "expected_difficulty": 1,
       "playtest_count": 0,
-      "notes": "引导关最后一关：7×7 棋盘 + 组合形状，仍不启用重量与平衡。"
+      "notes": "引导关：重心玩法首次出现——重量标签（1–5）、重心点、金色虚线平衡区（±35%）与平衡仪；把重物放中间即可平衡拿三星。"
     }
   },
   {

@@ -48,8 +48,9 @@ describe('storage level set ↔ StorageGame', () => {
         expect(game.isBalanced(), level.id).toBe(true);
         expect(game.getStars(), level.id).toBe(3);
       } else {
+        // Levels without the balance rule still award 3★ for a clean (no-undo) clear.
         expect(game.isBalanced(), level.id).toBe(false);
-        expect(game.getStars(), level.id).toBe(2);
+        expect(game.getStars(), level.id).toBe(3);
       }
       if (config.moveLimit !== undefined) {
         expect(game.getState().moves, level.id).toBeLessThanOrEqual(config.moveLimit);
@@ -58,10 +59,10 @@ describe('storage level set ↔ StorageGame', () => {
     }
   });
 
-  it('level 7+ hint paths lead to a balanced 3-star win', () => {
+  it('balance levels (6+) hint paths lead to a balanced 3-star win', () => {
     for (const level of STORAGE_LEVELS.filter((item) => {
       const number = Number(item.id.slice(-3));
-      return number === 7 || number === 13 || number === 19 || number === 24;
+      return number === 6 || number === 7 || number === 13 || number === 19 || number === 24;
     })) {
       const config = storageLevelToConfig(level);
       const game = new StorageGame(config);
