@@ -88,9 +88,9 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 247,612 + 126,137 + 249,618 = **757,394 B（≈0.72 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
 | Web 360×640@2x 流程 | 首页→第 7 关 8 步 3★→结算 | 通过；另测第 1 关 6×6（36 点）、第 15 关 8×8（64 点）平衡关、390×844 高屏、四边/四角边界放置与近侧遮挡；无脚本/引擎报错（仅 favicon 404） | ✅ |
 | 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
-| 微信 release 总体积（P1 v3 + 裁剪） | ≤4 MB（主包） | **3,068,470 B（2.93 MB / 2.93 MiB）**，`build Task Finished`（5 s） | ✅ |
-| 抖音 release 总体积（P1 v3 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **3,042,313 B（2.90 MB / 2.90 MiB）**，`build Task Finished`（5 s） | ✅ |
-| 微信预览包 | — | `cli preview` 成功，预览包 **3,041,606 B（2.9 MB）**，已生成新二维码 | ✅ |
+| 微信 release 总体积（P1 v3 + 裁剪） | ≤4 MB（主包） | **3,068,283 B（2.93 MB / 2.93 MiB）**，`build Task Finished`（5 s） | ✅ |
+| 抖音 release 总体积（P1 v3 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **3,042,126 B（2.90 MB / 2.90 MiB）**，`build Task Finished`（5 s） | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **3,041,420 B（2.9 MB）**，已生成新二维码 | ✅ |
 | 抖音预览 | — | `douyinide create-preview-qrcode` 返回 `ok: true`，已生成新二维码 | ✅ |
 | 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
 

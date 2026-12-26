@@ -915,41 +915,21 @@ export class StorageStage extends Component {
       // the board boundary, the whole ghost + footprint is lifted above the rim (no clipping).
       this.arrangeBoardOverlays(outsideBoard);
     } else {
-      // Board item: drop on the desk / completely outside → back to tray; inside the board →
-      // move to the target cells when legal, otherwise snap back to the original spot.
-      const overTray = y <= this.trayTop + 24;
-      if (overTray) {
-        drag.valid = true;
-        const w = Math.min(360, Math.abs(cam.tw) * 4.6);
-        drawRoundRect(
-          highlightGraphics,
-          -w / 2,
-          this.trayTop - 38,
-          w,
-          52,
-          26,
-          PALETTE.mintBand,
-          220,
-          PALETTE.cream,
-          255,
-          3,
-        );
-        this.setGhostIcon(drag.ghostNode, '', 0, 0, 0, 0);
-        this.arrangeBoardOverlays(false);
-      } else {
-        const check = this.canPlaceAt(drag.itemId, anchor.x, anchor.y, drag.rotation);
-        drag.valid = check.ok || completelyOutside;
-        const warnRed = !check.ok && !completelyOutside;
-        if (!completelyOutside) {
-          const markColor = check.ok ? '#4FD08A' : '#FF2D2D';
-          for (const cell of cells) {
-            drawCellFill(highlightGraphics, cam, cell.x, cell.y, markColor, check.ok ? 80 : 100);
-            drawCellOutline(highlightGraphics, cam, cell.x, cell.y, markColor, 255, 4.5);
-          }
+      // Board item: same preview rules as tray drag — completely outside the box returns to the
+      // waiting list (no dedicated drop zone); inside the board it moves when legal, otherwise
+      // snaps back to its original spot.
+      const check = this.canPlaceAt(drag.itemId, anchor.x, anchor.y, drag.rotation);
+      drag.valid = check.ok || completelyOutside;
+      const warnRed = !check.ok && !completelyOutside;
+      if (!completelyOutside) {
+        const markColor = check.ok ? '#4FD08A' : '#FF2D2D';
+        for (const cell of cells) {
+          drawCellFill(highlightGraphics, cam, cell.x, cell.y, markColor, check.ok ? 80 : 100);
+          drawCellOutline(highlightGraphics, cam, cell.x, cell.y, markColor, 255, 4.5);
         }
-        drawGhostFootprint(completelyOutside ? 195 : warnRed ? 205 : 205, warnRed ? '#FF2D2D' : color);
-        this.arrangeBoardOverlays(outsideBoard);
       }
+      drawGhostFootprint(completelyOutside ? 195 : 205, warnRed ? '#FF2D2D' : color);
+      this.arrangeBoardOverlays(outsideBoard);
     }
   }
 
@@ -1038,7 +1018,7 @@ export class StorageStage extends Component {
     const completelyOutside =
       droppedCells.length > 0 &&
       droppedCells.every((cell) => cell.x < 0 || cell.x >= boardWidth || cell.y < 0 || cell.y >= boardHeight);
-    if (y <= this.trayTop + 24 || completelyOutside) {
+    if (completelyOutside) {
       const result = this.game.retrieve(drag.itemId);
       this.destroyDragGhost(drag);
       if (result.ok) {
@@ -1466,6 +1446,9 @@ export class StorageStage extends Component {
 
     this.balanceMarkerNode = makeNode('ComMarker', this.boardGroup, 0, 0, 0, 0);
     this.balanceMarkerGraphics = this.balanceMarkerNode.addComponent(Graphics);
+    // Semi-transparent so the centre-of-mass marker stays readable without hiding items below.
+    const markerOpacity = this.balanceMarkerNode.addComponent(UIOpacity);
+    markerOpacity.opacity = 185;
 
     // Standing props live in their own layer above all floor decals (footprints, hints, marker),
     // back-to-front sorted, so a lower item's footprint can never cover an upper item's model.
@@ -1993,9 +1976,9 @@ export class StorageStage extends Component {
       bold: true,
       shrink: true,
     });
-    // Slightly translucent so the weight chip reads as an overlay label, not solid geometry.
+    // Translucent so the weight chip reads as an overlay label, not solid geometry.
     const opacity = badge.addComponent(UIOpacity);
-    opacity.opacity = 220;
+    opacity.opacity = 175;
     return badge;
   }
 
