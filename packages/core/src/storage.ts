@@ -1,6 +1,7 @@
 import {
   solveStorage,
   type GridCell,
+  type LevelDefinition,
   type LevelValidationIssue,
   type StoragePuzzle,
   type Rotation,
@@ -13,6 +14,8 @@ export interface StorageLevelItem {
   cells: GridCell[];
   /** Weight 1–5 used by the level 7+ balance differentiator. */
   weight?: number;
+  /** Optional art icon key (e.g. "camera", "cup") assigned by the level set. */
+  sprite?: string;
 }
 
 export interface StorageBalanceConfig {
@@ -138,6 +141,86 @@ function cloneState(state: StorageGameState): StorageGameState {
   };
   if (state.failureReason !== undefined) copy.failureReason = state.failureReason;
   return copy;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function parseStorageItem(raw: unknown, index: number): StorageLevelItem {
+  if (!isRecord(raw)) throw new Error(`content.items[${index}] must be an object`);
+  const id = raw['id'];
+  if (typeof id !== 'string' || id.length === 0) {
+    throw new Error(`content.items[${index}].id must be a non-empty string`);
+  }
+  const rawCells = raw['cells'];
+  if (!Array.isArray(rawCells)) throw new Error(`content.items[${index}].cells must be an array`);
+  const cells = rawCells.map((cell, cellIndex) => {
+    if (!isRecord(cell) || typeof cell['x'] !== 'number' || typeof cell['y'] !== 'number') {
+      throw new Error(`content.items[${index}].cells[${cellIndex}] must be { x: number, y: number }`);
+    }
+    return { x: cell['x'], y: cell['y'] };
+  });
+  const item: StorageLevelItem = { id, cells };
+  if (typeof raw['weight'] === 'number') item.weight = raw['weight'];
+  if (typeof raw['sprite'] === 'string') item.sprite = raw['sprite'];
+  return item;
+}
+
+/**
+ * Map a persisted storage level envelope (board + content) to the pure
+ * StorageLevelConfig consumed by StorageGame.
+ */
+export function storageLevelToConfig(level: LevelDefinition): StorageLevelConfig {
+  if (level.game !== 'storage') {
+    throw new Error(`Expected a storage level, got ${level.game}`);
+  }
+  const content = level.content;
+  const rawItems = content['items'];
+  if (!Array.isArray(rawItems)) throw new Error(`${level.id}: content.items must be an array`);
+  if (typeof content['allow_rotation'] !== 'boolean' && content['allow_rotation'] !== undefined) {
+    throw new Error(`${level.id}: content.allow_rotation must be a boolean when present`);
+  }
+  const items = rawItems.map((raw, index) => parseStorageItem(raw, index));
+
+  const board: StorageLevelConfig['board'] = {
+    width: level.board.width,
+    height: level.board.height,
+  };
+  if (level.board.blocked_cells !== undefined && level.board.blocked_cells.length > 0) {
+    board.blocked = level.board.blocked_cells.map((cell) => ({ x: cell.x, y: cell.y }));
+  }
+
+  const config: StorageLevelConfig = {
+    board,
+    items,
+    allowRotation: content['allow_rotation'] !== false,
+  };
+
+  const rawBalance = content['balance'];
+  if (rawBalance !== undefined) {
+    if (!isRecord(rawBalance)) throw new Error(`${level.id}: content.balance must be an object`);
+    const enabled = rawBalance['enabled'];
+    const tolerance = rawBalance['tolerance_ratio'];
+    if (enabled !== undefined && typeof enabled !== 'boolean') {
+      throw new Error(`${level.id}: content.balance.enabled must be a boolean`);
+    }
+    if (tolerance !== undefined && typeof tolerance !== 'number') {
+      throw new Error(`${level.id}: content.balance.tolerance_ratio must be a number`);
+    }
+    config.balance = {
+      ...(enabled !== undefined ? { enabled } : {}),
+      ...(tolerance !== undefined ? { toleranceRatio: tolerance } : {}),
+    };
+  }
+
+  const moveLimit = content['move_limit'];
+  if (moveLimit !== undefined) {
+    if (typeof moveLimit !== 'number') throw new Error(`${level.id}: content.move_limit must be a number`);
+    config.moveLimit = moveLimit;
+  }
+
+  return config;
 }
 
 export function validateStorageLevelConfig(config: StorageLevelConfig): LevelValidationIssue[] {
@@ -353,7 +436,15 @@ export class StorageGame {
         ...(item.weight !== undefined ? { weight: item.weight } : {}),
       })),
     };
-    const result = solveStorage(puzzle);
+    // Prefer a balanced completion when the level has balance enabled so
+    // following hints keeps 3★ reachable; fall back if the current partial
+    // placement can no longer be balanced.
+    const result = this.balanceEnabled
+      ? (() => {
+          const balanced = solveStorage(puzzle, { balanceToleranceRatio: this.toleranceRatio });
+          return balanced.status === 'solved' ? balanced : solveStorage(puzzle);
+        })()
+      : solveStorage(puzzle);
     if (result.status !== 'solved') return null;
     const step = result.solution.placements[0];
     if (!step) return null;

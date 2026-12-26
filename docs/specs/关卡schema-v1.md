@@ -1,6 +1,6 @@
 # 关卡 Schema v1（W1 草案）
 
-**状态：** 草案，W2 随三款玩法规格冻结  
+**状态：** 草案，W2 随三款玩法规格冻结；storage 的 `content` 字段与 24 关数据已在 [W4 决策](../decisions/W4-装箱时刻24关关卡数据.md) 中先行冻结（`board` + `content.items / allow_rotation / balance / move_limit`），parking/arrow 待冻结  
 **代码对应：** `packages/levels/src/types.ts`、`packages/levels/src/validate.ts`  
 **命名约定：** 关卡 JSON 字段统一使用 snake_case，与事件词典一致。
 

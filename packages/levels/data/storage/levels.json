@@ -1,0 +1,7692 @@
+[
+  {
+    "schema_version": 1,
+    "id": "storage-001",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "tutorial",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate"
+    ],
+    "board": {
+      "width": 6,
+      "height": 6
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "sprite": "cup"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "sprite": "razor"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "sprite": "brush"
+        }
+      ],
+      "allow_rotation": true
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 3,
+      "reference_steps": 3,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 1,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 1,
+      "playtest_count": 0,
+      "notes": "引导关：拖拽放入；物品少、空位多，无失败与广告。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-002",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "tutorial",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate"
+    ],
+    "board": {
+      "width": 6,
+      "height": 6
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "razor"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "sprite": "charger"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "camera"
+        }
+      ],
+      "allow_rotation": true
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 4,
+      "reference_steps": 4,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 2,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 1,
+      "playtest_count": 0,
+      "notes": "引导关：首次出现需要旋转才顺手的形状（L/T）。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-003",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "tutorial",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate"
+    ],
+    "board": {
+      "width": 6,
+      "height": 6
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "sprite": "hat"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "sprite": "towel"
+        }
+      ],
+      "allow_rotation": true
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 5,
+      "reference_steps": 5,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 1,
+      "playtest_count": 0,
+      "notes": "引导关：长条首次出现，练习旋转长条。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-004",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "tutorial",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate"
+    ],
+    "board": {
+      "width": 6,
+      "height": 6
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "sprite": "razor"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "sprite": "brush"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "sprite": "camera"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "book"
+        }
+      ],
+      "allow_rotation": true
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 6,
+      "reference_steps": 6,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 3,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 1,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 1,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 2,
+      "playtest_count": 0,
+      "notes": "引导关：L 形首次出现，练习拐角摆放。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-005",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "tutorial",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells"
+    ],
+    "board": {
+      "width": 6,
+      "height": 6,
+      "blocked_cells": [
+        {
+          "x": 2,
+          "y": 5
+        },
+        {
+          "x": 4,
+          "y": 5
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "sprite": "socks"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "cup"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "charger"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "sprite": "earphone"
+        }
+      ],
+      "allow_rotation": true
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 7,
+      "reference_steps": 7,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 3,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 2,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 1,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 2,
+      "playtest_count": 0,
+      "notes": "引导关：障碍格首次出现，障碍格不可覆盖。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-006",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "tutorial",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "brush"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "sprite": "razor"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "sprite": "towel"
+        }
+      ],
+      "allow_rotation": true
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 8,
+      "reference_steps": 8,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 2,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 2,
+          "y": 3,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 2,
+      "playtest_count": 0,
+      "notes": "引导关最后一关：7×7 棋盘 + 组合形状，仍不启用重量与平衡。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-007",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "book"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 8,
+      "reference_steps": 8,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 4,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 2,
+      "playtest_count": 0,
+      "notes": "差异点首次出现：物品带重量 1–5，平衡区 ±35%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-008",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 1,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "shoe"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 9,
+      "reference_steps": 9,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 4,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 5,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 3,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 2,
+      "playtest_count": 0,
+      "notes": "T/U 形与重量平衡；平衡区 ±35%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-009",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "book"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 9,
+      "reference_steps": 9,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 3,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 2,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 5,
+          "y": 1,
+          "rotation": 90
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 5,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "T 形与 U 形同时出现；空间变紧，平衡区 ±35%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-010",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 4,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "camera"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 10,
+      "reference_steps": 10,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 5,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 3,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 4,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 3,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "物品数增至 10，T/U 形与重量平衡；平衡区 ±35%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-011",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "camera"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 10,
+      "reference_steps": 10,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 3,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 5,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 4,
+          "y": 2,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "T+U 组合与 10 件物品，空间继续收紧；平衡区 ±35%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-012",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 3,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 1,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "sunglasses"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.35
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 10,
+      "reference_steps": 10,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 3,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 5,
+          "y": 2,
+          "rotation": 180
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 3,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 2,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 0,
+          "y": 5,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "进阶段收尾：10 件物品，T+U，平衡区 ±35%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-013",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7,
+      "blocked_cells": [
+        {
+          "x": 3,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 2,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "razor"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.3
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 10,
+      "reference_steps": 10,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 1,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 2,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 3,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "障碍格增至 2 个，平衡区收紧至 ±30%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-014",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 7,
+      "height": 7,
+      "blocked_cells": [
+        {
+          "x": 6,
+          "y": 0
+        },
+        {
+          "x": 4,
+          "y": 3
+        },
+        {
+          "x": 2,
+          "y": 4
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 1,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 2,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "shoe"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.28
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 10,
+      "reference_steps": 10,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 3,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 5,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 1,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "障碍格 3 个，平衡区收紧至 ±28%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-015",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 2,
+          "y": 4
+        },
+        {
+          "x": 5,
+          "y": 7
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "hat"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.25
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 11,
+      "reference_steps": 11,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 4,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 6,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 1,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 6,
+          "y": 2,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 3,
+      "playtest_count": 0,
+      "notes": "8×8 棋盘首次出现，11 件物品，障碍 3 个，平衡区 ±25%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-016",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 5,
+          "y": 1
+        },
+        {
+          "x": 5,
+          "y": 3
+        },
+        {
+          "x": 5,
+          "y": 4
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "book"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 2,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 1,
+          "sprite": "hairdryer"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.22
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 11,
+      "reference_steps": 11,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 4,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 1,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 6,
+          "y": 3,
+          "rotation": 180
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 4,
+      "playtest_count": 0,
+      "notes": "障碍格 4 个，平衡区收紧至 ±22%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-017",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 3,
+          "y": 0
+        },
+        {
+          "x": 4,
+          "y": 4
+        },
+        {
+          "x": 7,
+          "y": 5
+        },
+        {
+          "x": 5,
+          "y": 7
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 1,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "shoe"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.18
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 12,
+      "reference_steps": 12,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 5,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 3,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 5,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 1,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 0,
+          "y": 1,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 4,
+      "playtest_count": 0,
+      "notes": "物品数增至 12，障碍 4 个，平衡区 ±18%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-018",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "intermediate",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 7,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 3
+        },
+        {
+          "x": 7,
+          "y": 3
+        },
+        {
+          "x": 1,
+          "y": 4
+        },
+        {
+          "x": 7,
+          "y": 4
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "book"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 3,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "bottle"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.15
+      }
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 12,
+      "reference_steps": 12,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 5,
+          "y": 2,
+          "rotation": 90
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 3,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 2,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 7,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 0,
+          "y": 5,
+          "rotation": 90
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 6,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 2,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 6,
+          "y": 5,
+          "rotation": 180
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 4,
+      "playtest_count": 0,
+      "notes": "进阶段收尾：8×8、12 件、障碍 5 个，平衡区 ±15%。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-019",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "challenge",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance",
+      "storage.move_limit"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 2,
+          "y": 5
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 1,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 4,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "book"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 4,
+          "sprite": "hairdryer"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.1
+      },
+      "move_limit": 14
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 12,
+      "reference_steps": 12,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 1,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 4,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 4,
+          "y": 6,
+          "rotation": 90
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 4,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 6,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 4,
+      "playtest_count": 0,
+      "notes": "挑战段：平衡区 ±10%，全部形状族，操作上限 = 物品数 + 2。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-020",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "challenge",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance",
+      "storage.move_limit"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 2,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 5
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 4,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "book"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "wallet"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.1
+      },
+      "move_limit": 14
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 12,
+      "reference_steps": 12,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 2,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 3,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 0,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 5,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 7,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 6,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 4,
+          "y": 2,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 4,
+      "playtest_count": 0,
+      "notes": "挑战段：平衡区 ±10%，操作上限 14；空间更紧。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-021",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "challenge",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance",
+      "storage.move_limit"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 5,
+          "y": 0
+        },
+        {
+          "x": 6,
+          "y": 7
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 3,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "book"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-13",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "earphone"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.1
+      },
+      "move_limit": 15
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 13,
+      "reference_steps": 13,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 3,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 2,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 6,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 0,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 3,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 4,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-13",
+          "x": 3,
+          "y": 6,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 4,
+      "playtest_count": 0,
+      "notes": "挑战段：13 件物品，平衡区 ±10%，操作上限 15。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-022",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "challenge",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance",
+      "storage.move_limit"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 5,
+          "y": 0
+        },
+        {
+          "x": 4,
+          "y": 2
+        },
+        {
+          "x": 4,
+          "y": 6
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 3,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "hairdryer"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 1,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            }
+          ],
+          "weight": 2,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "socks"
+        },
+        {
+          "id": "item-13",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "brush"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.1
+      },
+      "move_limit": 15
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 13,
+      "reference_steps": 13,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 3,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 4,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 5,
+          "y": 6,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 6,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-13",
+          "x": 4,
+          "y": 4,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 5,
+      "playtest_count": 0,
+      "notes": "挑战段：13 件、障碍 3 个，平衡区 ±10%，操作上限 15。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-023",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "challenge",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance",
+      "storage.move_limit"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 1,
+          "y": 2
+        },
+        {
+          "x": 6,
+          "y": 5
+        },
+        {
+          "x": 5,
+          "y": 6
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 4,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "book"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 3,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "umbrella"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "cup"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-13",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "sunglasses"
+        },
+        {
+          "id": "item-14",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 3,
+          "sprite": "hairdryer"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.1
+      },
+      "move_limit": 16
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 14,
+      "reference_steps": 14,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 3,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 2,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 0,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 3,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 2,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 7,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 3,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 6,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-13",
+          "x": 6,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-14",
+          "x": 2,
+          "y": 5,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 5,
+      "playtest_count": 0,
+      "notes": "挑战段：14 件物品，平衡区 ±10%，操作上限 16。"
+    }
+  },
+  {
+    "schema_version": 1,
+    "id": "storage-024",
+    "game": "storage",
+    "version": 1,
+    "theme": "suitcase",
+    "difficulty_tier": "challenge",
+    "rules": [
+      "storage.drag_place",
+      "storage.rotate",
+      "storage.blocked_cells",
+      "storage.balance",
+      "storage.move_limit"
+    ],
+    "board": {
+      "width": 8,
+      "height": 8,
+      "blocked_cells": [
+        {
+          "x": 2,
+          "y": 1
+        },
+        {
+          "x": 7,
+          "y": 3
+        },
+        {
+          "x": 4,
+          "y": 5
+        },
+        {
+          "x": 3,
+          "y": 7
+        }
+      ]
+    },
+    "goal": {
+      "type": "place_all"
+    },
+    "content": {
+      "items": [
+        {
+          "id": "item-1",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "earphone"
+        },
+        {
+          "id": "item-2",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            },
+            {
+              "x": 2,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "snack"
+        },
+        {
+          "id": "item-3",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "hat"
+        },
+        {
+          "id": "item-4",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 2,
+          "sprite": "bottle"
+        },
+        {
+          "id": "item-5",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 2,
+          "sprite": "charger"
+        },
+        {
+          "id": "item-6",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "book"
+        },
+        {
+          "id": "item-7",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 4,
+          "sprite": "brush"
+        },
+        {
+          "id": "item-8",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "wallet"
+        },
+        {
+          "id": "item-9",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            },
+            {
+              "x": 3,
+              "y": 0
+            },
+            {
+              "x": 4,
+              "y": 0
+            }
+          ],
+          "weight": 1,
+          "sprite": "towel"
+        },
+        {
+          "id": "item-10",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 0,
+              "y": 2
+            },
+            {
+              "x": 1,
+              "y": 2
+            }
+          ],
+          "weight": 3,
+          "sprite": "shoe"
+        },
+        {
+          "id": "item-11",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "weight": 5,
+          "sprite": "camera"
+        },
+        {
+          "id": "item-12",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            }
+          ],
+          "weight": 3,
+          "sprite": "scarf"
+        },
+        {
+          "id": "item-13",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 1,
+              "y": 0
+            },
+            {
+              "x": 2,
+              "y": 0
+            }
+          ],
+          "weight": 2,
+          "sprite": "razor"
+        },
+        {
+          "id": "item-14",
+          "cells": [
+            {
+              "x": 0,
+              "y": 0
+            },
+            {
+              "x": 0,
+              "y": 1
+            },
+            {
+              "x": 1,
+              "y": 1
+            }
+          ],
+          "weight": 5,
+          "sprite": "sunglasses"
+        }
+      ],
+      "allow_rotation": true,
+      "balance": {
+        "enabled": true,
+        "tolerance_ratio": 0.1
+      },
+      "move_limit": 16
+    },
+    "solver_meta": {
+      "status": "verified",
+      "min_steps": 14,
+      "reference_steps": 14,
+      "solution": [
+        {
+          "type": "place",
+          "item_id": "item-1",
+          "x": 0,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-2",
+          "x": 0,
+          "y": 3,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-3",
+          "x": 4,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-4",
+          "x": 0,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-5",
+          "x": 5,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-6",
+          "x": 5,
+          "y": 5,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-7",
+          "x": 3,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-8",
+          "x": 7,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-9",
+          "x": 2,
+          "y": 0,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-10",
+          "x": 3,
+          "y": 4,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-11",
+          "x": 3,
+          "y": 1,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-12",
+          "x": 6,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-13",
+          "x": 0,
+          "y": 2,
+          "rotation": 0
+        },
+        {
+          "type": "place",
+          "item_id": "item-14",
+          "x": 0,
+          "y": 6,
+          "rotation": 0
+        }
+      ],
+      "checked_at": "2026-12-26T00:00:00.000Z",
+      "checked_by": "storage-solver@0.1.0"
+    },
+    "authoring": {
+      "expected_difficulty": 5,
+      "playtest_count": 0,
+      "notes": "最终关：14 件、障碍 4 个，全部形状族，平衡区 ±10%，操作上限 16。"
+    }
+  }
+]
