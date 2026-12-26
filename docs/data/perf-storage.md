@@ -59,7 +59,8 @@
 | Web 预览音效加载 | 7 条全部可加载 | `audioLoaded=7`，流程无音频报错 | ✅（headless 未试听） |
 | 微信 release（`debug=false`） | 微信主包 ≤4MB | 总 **3.79 MB**：assets 1,152.8 KB + cocos-js 2,541.1 KB + src 28.7 KB（57 文件） | ✅ 体积 |
 | 抖音 release（`debug=false`） | 抖音 ≤20MB | 总 **4.13 MB**：assets 1,152.8 KB + cocos-js 2,922.8 KB + src 47.6 KB（56 文件） | ✅ 体积 |
-| 开发者工具导入 / 真机 | 两端各 1 台 | 未通过：微信需有效 AppID（当前工程 appid 报"不存在/非开发者"）；抖音账号可用 AppID 列表为空（详见 W6） | ☐ 阻塞 |
+| 开发者工具导入与预览 | 两端均可编译预览 | 微信 `cli open` + `cli preview` 成功（预览包 3,957,115 B / 3.8 MB）；抖音 `douyinide create-preview-qrcode` 返回 `ok: true` 并生成二维码（详见 W6 §3） | ✅ 预览 |
+| 真机扫码（安全区/音效/帧率/内存/绘制批次） | 两端各 1 台 | 预览二维码已生成，待用户真机扫码执行 | ☐ 待用户 |
 
 Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`，已 gitignore）：
 
