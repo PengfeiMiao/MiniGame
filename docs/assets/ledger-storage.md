@@ -25,5 +25,5 @@
 
 **图集分组：** 背景 1 张独立（1080×1920 或 2 条 ≤2048）；`storage_atlas_props_01`（行李箱 + 相机/耳机/鞋/书/毛巾）；`storage_atlas_props_02`（墨镜 + 待整理 3 件、余量）；`storage_atlas_fx_ui`（1024）。运行时贴图 ≤4 张。
 
-**360px / 同屏验收：** ☑ 首版试点已验收 360px 宽（16:9，360×640 CSS @2x = 720×1280）：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)；19.5:9 等更高屏幕背景延伸/视差待做  
+**360px / 同屏验收：** ☑ 首版试点已验收 360px 宽：16:9 [storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)（360×640 CSS @2x = 720×1280）、19.5:9 [storage-pilot-360x780.png](../testing/screenshots/storage-pilot-360x780.png)（360×780 CSS @2x = 720×1560，背景按 Canvas 覆盖缩放无空白带）  
 **性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（已建，首版试点实测 2 贴图 / 529 KB / 图集 2048×1024；360px 截图已归档）

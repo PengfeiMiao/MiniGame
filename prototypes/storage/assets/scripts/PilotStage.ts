@@ -47,7 +47,13 @@ export class PilotStage extends Component {
         console.error('[PilotStage] background load failed', err);
         return;
       }
-      this.addSprite('BgDesk', frame, 0, 0, 720, 1280, this.bgRoot);
+      // Cover the whole canvas on taller screens (19.5:9 / 20:9) by scaling and
+      // cropping the wood texture horizontally instead of showing clear-color bands.
+      const canvasTransform = this.node.getComponent(UITransform);
+      const canvasWidth = canvasTransform?.width ?? 720;
+      const canvasHeight = canvasTransform?.height ?? 1280;
+      const scale = Math.max(canvasWidth / 720, canvasHeight / 1280);
+      this.addSprite('BgDesk', frame, 0, 0, 720 * scale, 1280 * scale, this.bgRoot);
     });
 
     resources.load('art/atlases/storage_atlas_props_01/spriteFrame', SpriteFrame, (err, atlasBase) => {

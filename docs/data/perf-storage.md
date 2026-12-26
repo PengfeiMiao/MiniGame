@@ -23,12 +23,14 @@
 
 - 接入脚本：`prototypes/storage/assets/scripts/PilotStage.ts`（挂载在 Canvas，`resources.load` 从 `assets/resources/art/` 加载背景与 `spriteFrame`，运行时按清单 rect 切图集帧；`BgLayer`/`PropLayer` 分层避免异步加载顺序覆盖）。
 - 场景：`assets/scenes/main.scene`（720×1280 FIXED_WIDTH；Canvas 下 `Title/Subtitle/Foot` 文本已加深颜色）。
-- 360px 验收截图：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)（Chromium headless，viewport 360×640 CSS、deviceScaleFactor=2 → 720×1280 PNG；360px 宽、16:9）。
-- 验收结果：背景、行李箱、箱内相机、四朝向 `se/sw/nw/ne` 均正常显示，颜色/阴影与源渲染一致；Cocos 控制台加载场景成功，无脚本报错；仅页面有 1 条静态资源 404（待核，不影响画面）。
-- 已知限制：19.5:9（360×780）等更高屏幕上，720×1280 背景上下出现 clear color 空白带；后续需要背景延伸/视差或按设备高度裁剪方案。绘制批次未单独测（debug profiler 已隐藏）；待真机/发布构建实测。
+- 360px 验收截图：
+  - 16:9：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)（360×640 CSS @2x → 720×1280）
+  - 19.5:9：[storage-pilot-360x780.png](../testing/screenshots/storage-pilot-360x780.png)（360×780 CSS @2x → 720×1560）
+- 验收结果：背景、行李箱、箱内相机、四朝向 `se/sw/nw/ne` 均正常显示；`PilotStage` 按 Canvas 实际宽高对背景做 cover 缩放（保持宽高比、横向裁切桌面纹理），19.5:9 下无 clear color 空白带；Cocos 控制台加载场景成功，无脚本报错。唯一 404 已定位为浏览器请求 `/favicon.ico`（不影响游戏）。
+- 绘制批次未单独测（debug profiler 已隐藏）；待真机/发布构建实测。
 
 ## 待实测（尚未验收，不填假数）
 
-- 更高屏幕比例（19.5:9 / 20:9）背景适配与安全区截图。
+- 20:9 / 平板等特殊比例安全区与背景细节取舍。
 - 绘制批次实测（目标 ≤6，硬上限 ≤10）、微信小游戏 release 构建（分包/压缩后）主包与首屏时间。
 - 真机内存/帧率（目标 60fps、低端 30fps 不塌）。
