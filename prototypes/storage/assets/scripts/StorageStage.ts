@@ -355,6 +355,12 @@ export class StorageStage extends Component {
   private tutorialActive = false;
   private tutorialKind: 'none' | 'level1' | 'level2' | 'balance' = 'none';
   private tutorialSwayNode: Node | null = null;
+  private balanceHelpRoot: Node | null = null;
+  private balanceHelpCard: Node | null = null;
+  private balanceHelpRings: Node | null = null;
+  private balanceHelpMinButton: GameButton | null = null;
+  private balanceHelpPillButton: GameButton | null = null;
+  private balanceHelpExpanded = true;
 
   start(): void {
     try {
@@ -603,7 +609,7 @@ export class StorageStage extends Component {
   private hitButton(buttons: readonly GameButton[], x: number, y: number): GameButton | null {
     for (let i = buttons.length - 1; i >= 0; i--) {
       const button = buttons[i]!;
-      if (button.contains(x, y)) return button;
+      if (button.enabled && button.contains(x, y)) return button;
     }
     return null;
   }
@@ -1190,6 +1196,9 @@ export class StorageStage extends Component {
     this.refreshCanvasSize();
     this.screen = 'home';
     this.clearTutorial();
+    this.clearBalanceHelp();
+    this.tutorialKind = 'none';
+    this.tutorialActive = false;
     this.clearHint();
     this.gameLayer.active = false;
     this.resultLayer.active = false;
@@ -1393,6 +1402,9 @@ export class StorageStage extends Component {
     if (!this.level || !this.config || !this.game) return;
     this.clearTutorial();
     clearLayer(this.gameLayer);
+    this.clearBalanceHelp();
+    this.tutorialKind = 'none';
+    this.tutorialActive = false;
     this.placedNodes.clear();
     this.trayNodes.clear();
     this.gameButtons = [];
@@ -2204,6 +2216,8 @@ export class StorageStage extends Component {
   // ------------------------------------------------------- tutorial & polish
 
   private clearTutorial(): void {
+    // Level 6 balance help is a persistent, minimizable widget (cleared with the game layer).
+    if (this.tutorialKind === 'balance') return;
     if (this.tutorialSwayNode && this.tutorialSwayNode.isValid) {
       Tween.stopAllByTarget(this.tutorialSwayNode);
       this.tutorialSwayNode.angle = 0;
@@ -2237,16 +2251,20 @@ export class StorageStage extends Component {
     }
   }
 
-  /** Level 6: intro card explaining weight chips, centre-of-mass marker, balance band and gauge. */
+  /** Level 6: minimizable "重心规则" help card (expanded card ↔ floating pill under the gauge). */
   private setupBalanceTutorial(): void {
     if (!this.gameLayer || !this.config?.balance?.enabled) return;
+    this.clearBalanceHelp();
     this.tutorialActive = true;
     this.tutorialKind = 'balance';
-    this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+    this.balanceHelpExpanded = true;
+    const root = makeNode('BalanceHelp', this.gameLayer, 0, 0, 0, 0);
+    this.balanceHelpRoot = root;
 
     const cardW = 566;
     const cardH = 352;
-    const card = makeNode('BalanceTutorialCard', this.tutorialRoot, cardW, cardH, 0, this.boardCenterY + 4);
+    const cardY = this.boardCenterY + 4;
+    const card = makeNode('BalanceTutorialCard', root, cardW, cardH, 0, cardY);
     const g = card.addComponent(Graphics);
     drawRoundRect(g, -cardW / 2, -cardH / 2 - 10, cardW, cardH, 30, PALETTE.ink, 26);
     drawRoundRect(g, -cardW / 2, -cardH / 2 - 6, cardW, cardH, 30, PALETTE.lip, 255);
@@ -2349,11 +2367,12 @@ export class StorageStage extends Component {
     gg.circle(0, 0, 5.5);
     gg.stroke();
 
-    addLabel(card, 'BalanceTutHint', '拖动任意物品开始，提示会自动收起', 18, PALETTE.inkSoft, 460, 26, 0, -140, {
+    addLabel(card, 'BalanceTutHint', '点右上角按钮可收起，随时点「重心规则」再看', 18, PALETTE.inkSoft, 460, 26, 0, -140, {
       bold: true,
     });
 
     // Pulsing gold rings around the real balance gauge and the first weighted tray item's chip.
+    const ringsRoot = makeNode('BalanceHelpRings', root, 0, 0, 0, 0);
     const pulse = (node: Node): void => {
       const opacity = node.addComponent(UIOpacity);
       opacity.opacity = 255;
@@ -2366,7 +2385,7 @@ export class StorageStage extends Component {
         .start();
     };
     if (this.balanceBadgeNode) {
-      const ring = makeNode('TutGaugeRing', this.tutorialRoot, 176, 86, this.canvasW / 2 - 22 - 79, this.hudY);
+      const ring = makeNode('TutGaugeRing', ringsRoot, 176, 86, this.canvasW / 2 - 22 - 79, this.hudY);
       const rg = ring.addComponent(Graphics);
       rg.lineWidth = 4;
       rg.strokeColor = hexColor(PALETTE.gold, 255);
@@ -2381,7 +2400,7 @@ export class StorageStage extends Component {
         const bottom = footprintBottomPoint(slot.layout.cam, slot.cells);
         const bx = slot.x + bottom.x + Math.abs(slot.layout.cam.tw) * 0.3;
         const by = slot.y + bottom.y - Math.abs(slot.layout.cam.th) * 0.3;
-        const ring = makeNode('TutWeightRing', this.tutorialRoot, 56, 56, bx, by);
+        const ring = makeNode('TutWeightRing', ringsRoot, 56, 56, bx, by);
         const rg = ring.addComponent(Graphics);
         rg.lineWidth = 4;
         rg.strokeColor = hexColor(PALETTE.gold, 255);
@@ -2390,6 +2409,129 @@ export class StorageStage extends Component {
         pulse(ring);
       }
     }
+
+    // Minimize button at the card's top-right corner.
+    const minBtn = new GameButton({
+      parent: root,
+      name: 'BalanceHelpMinimize',
+      text: '',
+      x: cardW / 2 - 34,
+      y: cardY + cardH / 2 - 34,
+      w: 88,
+      h: 88,
+      fontSize: 20,
+      radius: 44,
+      labelColor: PALETTE.ink,
+      customDraw: (bg) => {
+        bg.fillColor = hexColor(PALETTE.ink, 20);
+        bg.circle(0, -8, 23);
+        bg.fill();
+        bg.fillColor = hexColor(PALETTE.lip, 255);
+        bg.circle(0, -4, 23);
+        bg.fill();
+        bg.fillColor = hexColor(PALETTE.cream, 255);
+        bg.circle(0, 0, 22);
+        bg.fill();
+        bg.lineWidth = 2.5;
+        bg.strokeColor = hexColor(PALETTE.wallDark, 255);
+        bg.circle(0, 0, 22);
+        bg.stroke();
+        bg.lineWidth = 4.5;
+        bg.strokeColor = hexColor(PALETTE.ink, 255);
+        bg.moveTo(-9, 0);
+        bg.lineTo(9, 0);
+        bg.stroke();
+      },
+      onTap: () => {
+        this.sfx.play('button', 0.6);
+        this.setBalanceHelpExpanded(false);
+      },
+    });
+    minBtn.label.node.active = false;
+    this.balanceHelpMinButton = minBtn;
+    this.gameButtons.push(minBtn);
+
+    // Floating "重心规则" pill right below the balance gauge (collapsed state).
+    const pillX = this.canvasW / 2 - 22 - 79;
+    const pillY = this.hudY - 34 - 5 - 12 - 22;
+    const pillBtn = new GameButton({
+      parent: root,
+      name: 'BalanceHelpPill',
+      text: '重心规则',
+      x: pillX,
+      y: pillY,
+      w: 168,
+      h: 88,
+      fontSize: 20,
+      radius: 22,
+      labelColor: PALETTE.ink,
+      customDraw: (bg) => {
+        const pw = 148;
+        const ph = 44;
+        drawRoundRect(bg, -pw / 2, -ph / 2 - 5, pw, ph, 22, PALETTE.lip, 255);
+        drawRoundRect(bg, -pw / 2, -ph / 2, pw, ph, 22, PALETTE.cream, 255, PALETTE.wallDark, 255, 2.5);
+        bg.lineWidth = 3;
+        bg.strokeColor = hexColor(PALETTE.gold, 255);
+        bg.moveTo(-52, 0);
+        bg.lineTo(-36, 0);
+        bg.moveTo(-44, -8);
+        bg.lineTo(-44, 8);
+        bg.stroke();
+        bg.fillColor = hexColor(PALETTE.gold, 255);
+        bg.circle(-44, 0, 5.5);
+        bg.fill();
+        bg.lineWidth = 2;
+        bg.strokeColor = hexColor(PALETTE.ink, 255);
+        bg.circle(-44, 0, 5.5);
+        bg.stroke();
+      },
+      onTap: () => {
+        this.sfx.play('button', 0.6);
+        this.setBalanceHelpExpanded(true);
+      },
+    });
+    pillBtn.label.node.setPosition(12, 0, 0);
+    this.balanceHelpPillButton = pillBtn;
+    this.gameButtons.push(pillBtn);
+
+    this.balanceHelpCard = card;
+    this.balanceHelpRings = ringsRoot;
+    this.applyBalanceHelpState();
+  }
+
+  private setBalanceHelpExpanded(expanded: boolean): void {
+    this.balanceHelpExpanded = expanded;
+    this.applyBalanceHelpState();
+  }
+
+  private applyBalanceHelpState(): void {
+    const expanded = this.balanceHelpExpanded;
+    if (this.balanceHelpCard?.isValid) this.balanceHelpCard.active = expanded;
+    if (this.balanceHelpRings?.isValid) this.balanceHelpRings.active = expanded;
+    if (this.balanceHelpMinButton) {
+      this.balanceHelpMinButton.node.active = expanded;
+      this.balanceHelpMinButton.setEnabled(expanded);
+    }
+    if (this.balanceHelpPillButton) {
+      this.balanceHelpPillButton.node.active = !expanded;
+      this.balanceHelpPillButton.setEnabled(!expanded);
+    }
+  }
+
+  private clearBalanceHelp(): void {
+    if (this.balanceHelpMinButton) {
+      this.gameButtons = this.gameButtons.filter((button) => button !== this.balanceHelpMinButton);
+      this.balanceHelpMinButton = null;
+    }
+    if (this.balanceHelpPillButton) {
+      this.gameButtons = this.gameButtons.filter((button) => button !== this.balanceHelpPillButton);
+      this.balanceHelpPillButton = null;
+    }
+    if (this.balanceHelpRoot && this.balanceHelpRoot.isValid) this.balanceHelpRoot.destroy();
+    this.balanceHelpRoot = null;
+    this.balanceHelpCard = null;
+    this.balanceHelpRings = null;
+    this.balanceHelpExpanded = true;
   }
 
   /** Level 1: a looping finger dot slides from the first tray item to the solver target cells (no text). */
@@ -2853,6 +2995,8 @@ export class StorageStage extends Component {
       progress: this.progress,
       tutorialActive: this.tutorialActive,
       tutorialKind: this.tutorialKind,
+      balanceHelpExpanded: this.balanceHelpExpanded,
+      hasBalanceHelp: Boolean(this.balanceHelpRoot && this.balanceHelpRoot.isValid),
       boardTilt: this.boardPivot ? this.boardPivot.angle : 0,
       balanceBubbleNorm: this.balanceBubbleNorm,
       balanceOut: this.lastBalanceOut,
