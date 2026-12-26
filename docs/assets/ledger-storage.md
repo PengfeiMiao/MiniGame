@@ -36,3 +36,13 @@
 **真机反馈：** 微信/抖音真机扫码均成功进入游戏，关卡基本交互正常（用户实测 2026-12-26）；音效试听、安全区与真机性能待补。  
 **性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（3 贴图 / 778,713 B + 7 音效 / 85,866 B；debug、release 与微信预览包体积已记，绘制批次与真机细分项待补测）  
 **音效与发布记录：** [W6 决策](../decisions/W6-装箱时刻音效与发布构建验证.md)
+
+## P1 视觉重构新增资产（2026-12-26，W8）
+
+| 资产 | 用途 | 运行时文件 | 来源（可复现） | 字节 | 许可 |
+| --- | --- | --- | --- | --- | --- |
+| P1 暖阳木桌背景 | 首页与游戏页共用背景 | `prototypes/storage/assets/resources/art/bg/storage_bg_desk@1.5x.png`（覆盖旧背景） | `art-source/backgrounds/storage_bg_warmdesk.html` + 该目录 README 的 Chrome headless 烘焙命令 | 134,027 B（1080×1920） | 自研（v1.2 色板） |
+| Z · 圆润橙边轻旅箱板 | 第 1–24 关行李箱板；7×7 点阵 + 深绿内衬 | `prototypes/storage/assets/resources/art/board/storage_board_z@2x.png` + `.meta` | `art-source/blender/storage/build_suitcase_ad.py --only z` → `art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.png/.json` | 261,170 B（560×520 @2x，透明 PNG） | 自研（Blender 程序几何） |
+
+- P1 运行时实际加载的美术标签：背景 134,027 B + Z 行李箱板 261,170 B + 物品图标图集 249,618 B = **644,815 B（≈0.61MB）**；旧 `storage_atlas_props_01` 175.1KB 仍在资源目录与 manifest 中但运行时不再加载。
+- 新资产与视觉验收截图：`docs/testing/screenshots/storage-redesign-{home,level1,level7-empty,level7-dragging,level7-mid,level7-win,level8x8,tall-home,tall-level7}.png`；详见 [W8 决策](../decisions/W8-装箱时刻P1暖阳木桌视觉重构与落地.md)。

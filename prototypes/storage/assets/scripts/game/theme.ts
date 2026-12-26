@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Layers, Node, UITransform, tween, Vec3 } from 'cc';
+import { Color, Graphics, Label, Layers, Node, UITransform, tween, Vec2, Vec3 } from 'cc';
 
 /** Shared visual tokens and zh-CN copy for the storage prototype. */
 export const DESIGN_WIDTH = 720;
@@ -7,28 +7,44 @@ export const SAFE_BOTTOM = 100;
 export const MIN_HIT = 88;
 
 export const PALETTE = {
-  ink: '#1B2333',
-  inkSoft: '#4A5568',
-  cream: '#FFF8EC',
-  creamDim: '#F1E4CC',
-  wall: '#F3E3C4',
-  wallDark: '#D9C29A',
-  gold: '#F5B83D',
-  goldDark: '#A96B10',
-  green: '#3FA66B',
-  greenDark: '#235E42',
+  // v1.2 / P1 warm-sunny wooden desk palette.
+  ink: '#2B211A',
+  inkSoft: '#8C7A6B',
+  cream: '#FFFCF5',
+  creamDim: '#FFF4E1',
+  wall: '#F5EBDD',
+  wallDark: '#E6D2B4',
+  gold: '#FFC940',
+  goldDark: '#9A6B10',
+  green: '#66BB6A',
+  greenDark: '#2E8C5C',
   red: '#E05252',
   redDark: '#9E2F2F',
-  blue: '#3B82C4',
-  blueDark: '#255A8E',
-  overlay: '#0F1420',
+  blue: '#4FC3F7',
+  blueDark: '#2B7FA8',
+  overlay: '#2B211A',
   liner: '#3A7D63',
-  linerDark: '#25523F',
+  linerDark: '#23503E',
   linerLine: '#CFE5C8',
   blocked: '#6B4526',
   blockedLine: '#D2A36B',
-  disabled: '#9AA0A8',
-  trayWood: '#8A5A32',
+  disabled: '#B6A590',
+  trayWood: '#C9A97A',
+  orange: '#FF7A2F',
+  orangeDark: '#D95E18',
+  orangeLip: '#C45512',
+  brown: '#6B4C36',
+  lip: '#C9A97A',
+  lipSoft: '#D8C7AE',
+  cardStroke: '#E5CDA8',
+  disabledFill: '#EDE2D2',
+  disabledStroke: '#D9C7AD',
+  disabledLip: '#D4C1A5',
+  mint: '#EAF6EF',
+  mintDark: '#2E6B54',
+  mintBorder: '#9FD4B9',
+  mintTrackBorder: '#8FCBAE',
+  mintBand: '#8EDFA4',
 } as const;
 
 export const ITEM_COLORS = ['#FF7A2F', '#4FC3F7', '#66BB6A', '#FFC940', '#EC6F9B', '#B388FF'] as const;
@@ -84,7 +100,10 @@ export const TIER_LABEL: Record<string, string> = {
 export const TEXT = {
   title: '装箱时刻',
   subtitle: '把行李稳稳装进箱子',
-  homeHint: '点击关卡开始收纳 · 拖拽入箱 · 点击旋转',
+  homeHint: '拖拽入箱 · 点击旋转 · 放稳拿三星',
+  deskRemaining: (n: number) => `桌面上还有 ${n} 件待整理`,
+  cleared: '已通关',
+  collected: '已收集',
   levelTitle: (n: number) => `第 ${n} 关`,
   remaining: (n: number) => `剩余 ${n} 件`,
   moves: (used: number, limit: number) => `步数 ${used}/${limit}`,
@@ -157,6 +176,11 @@ export interface LabelOptions {
   bold?: boolean;
   align?: 'left' | 'center' | 'right';
   shrink?: boolean;
+  outline?: string;
+  outlineWidth?: number;
+  shadow?: string;
+  shadowX?: number;
+  shadowY?: number;
 }
 
 export function addLabel(
@@ -188,6 +212,17 @@ export function addLabel(
   if (options.shrink) {
     label.overflow = Label.Overflow.SHRINK;
     label.enableWrapText = false;
+  }
+  if (options.outline) {
+    label.enableOutline = true;
+    label.outlineColor = hexColor(options.outline);
+    label.outlineWidth = options.outlineWidth ?? 4;
+  }
+  if (options.shadow) {
+    label.enableShadow = true;
+    label.shadowColor = hexColor(options.shadow);
+    label.shadowOffset = new Vec2(options.shadowX ?? 0, options.shadowY ?? -4);
+    label.shadowBlur = 0;
   }
   return label;
 }
@@ -223,18 +258,39 @@ export interface ButtonStyle {
   fill: string;
   text: string;
   stroke?: string;
+  lip?: string;
   disabledFill?: string;
   disabledText?: string;
+  disabledStroke?: string;
+  disabledLip?: string;
 }
 
 export type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'green' | 'danger';
 
 const BUTTON_STYLES: Record<ButtonVariant, ButtonStyle> = {
-  primary: { fill: PALETTE.gold, text: PALETTE.ink, stroke: PALETTE.goldDark },
-  secondary: { fill: PALETTE.cream, text: PALETTE.ink, stroke: PALETTE.wallDark },
-  dark: { fill: '#2F3B4F', text: PALETTE.cream, stroke: '#1A2333' },
-  green: { fill: PALETTE.green, text: '#FFFFFF', stroke: PALETTE.greenDark },
-  danger: { fill: PALETTE.red, text: '#FFFFFF', stroke: PALETTE.redDark },
+  primary: {
+    fill: PALETTE.orange,
+    text: PALETTE.cream,
+    stroke: PALETTE.orangeDark,
+    lip: PALETTE.orangeLip,
+    disabledFill: PALETTE.disabledFill,
+    disabledText: PALETTE.disabled,
+    disabledStroke: PALETTE.disabledStroke,
+    disabledLip: PALETTE.disabledLip,
+  },
+  secondary: {
+    fill: PALETTE.cream,
+    text: PALETTE.ink,
+    stroke: '#E0C7A2',
+    lip: PALETTE.lip,
+    disabledFill: PALETTE.disabledFill,
+    disabledText: PALETTE.disabled,
+    disabledStroke: PALETTE.disabledStroke,
+    disabledLip: PALETTE.disabledLip,
+  },
+  dark: { fill: '#3A2C22', text: PALETTE.cream, stroke: PALETTE.ink, lip: '#1D1510' },
+  green: { fill: PALETTE.green, text: '#FFFFFF', stroke: '#4A9E4E', lip: '#3F8E44' },
+  danger: { fill: PALETTE.red, text: '#FFFFFF', stroke: '#C23E3E', lip: '#9E2F2F' },
 };
 
 export class GameButton {
@@ -329,24 +385,59 @@ export class GameButton {
     const g = this.background;
     g.clear();
     if (this.customDraw) {
-      drawRoundRect(g, -this.w / 2, -this.h / 2 - 6, this.w, this.h, this.radius, PALETTE.ink, 55);
       this.customDraw(g, this.w, this.h, this.enabled);
       this.label.color = hexColor(this.labelColor ?? style.text);
       return;
     }
     if (!this.enabled) {
-      // Shadow + disabled body: keep geometry so hit areas stay stable.
-      drawRoundRect(g, -this.w / 2, -this.h / 2 - 6, this.w, this.h, this.radius, PALETTE.ink, 40);
-      drawRoundRect(g, -this.w / 2, -this.h / 2, this.w, this.h, this.radius, style.disabledFill ?? '#B9BEC6', 255, '#8D939C', 255, 3);
-      this.label.color = hexColor(style.disabledText ?? '#6E747C');
+      // Lip + disabled body: keep geometry so hit areas stay stable.
+      drawRoundRect(g, -this.w / 2, -this.h / 2 - 6, this.w, this.h, this.radius, style.disabledLip ?? PALETTE.disabledLip, 255);
+      drawRoundRect(
+        g,
+        -this.w / 2,
+        -this.h / 2,
+        this.w,
+        this.h,
+        this.radius,
+        style.disabledFill ?? PALETTE.disabledFill,
+        255,
+        style.disabledStroke ?? PALETTE.disabledStroke,
+        255,
+        2.5,
+      );
+      this.label.color = hexColor(style.disabledText ?? PALETTE.disabled);
       return;
     }
-    drawRoundRect(g, -this.w / 2, -this.h / 2 - 6, this.w, this.h, this.radius, PALETTE.ink, 55);
-    drawRoundRect(g, -this.w / 2, -this.h / 2, this.w, this.h, this.radius, style.fill, 255, style.stroke ?? style.fill, 255, 4);
-    // Top highlight strip for a chunky commercial-cartoon look.
-    drawRoundRect(g, -this.w / 2 + 10, this.h / 2 - 20, this.w - 20, 10, 5, '#FFFFFF', 70);
-    this.label.color = hexColor(style.text);
+    // Chunky P1 button: solid bottom lip + body + top gloss.
+    drawRoundRect(g, -this.w / 2, -this.h / 2 - 6, this.w, this.h, this.radius, style.lip ?? PALETTE.lip, 255);
+    drawRoundRect(g, -this.w / 2, -this.h / 2, this.w, this.h, this.radius, style.fill, 255, style.stroke ?? style.fill, 255, 2.5);
+    drawRoundRect(g, -this.w / 2 + 14, this.h / 2 - 15, this.w - 28, 7, 3.5, '#FFFFFF', 60);
+    this.label.color = hexColor(this.labelColor ?? style.text);
   }
+}
+
+/** Tier tab embedded in the top-right corner of a card (only TL=0, TR=20, BR=0, BL=16). */
+export function drawTierTab(g: Graphics, cardW: number, cardH: number, fill: string, tabW = 58, tabH = 30): void {
+  const x1 = cardW / 2 - 2;
+  const x0 = x1 - tabW;
+  const yTop = cardH / 2 - 2;
+  const yBot = yTop - tabH;
+  g.moveTo(x0, yTop);
+  g.lineTo(x1 - 20, yTop);
+  g.quadraticCurveTo(x1, yTop, x1, yTop - 20);
+  g.lineTo(x1, yBot);
+  g.lineTo(x0 + 16, yBot);
+  g.quadraticCurveTo(x0, yBot, x0, yBot + 16);
+  g.close();
+  g.fillColor = hexColor(fill);
+  g.fill();
+}
+
+/** Soft ellipse contact shadow (Cocos Graphics, no runtime blur needed). */
+export function drawSoftEllipse(g: Graphics, x: number, y: number, rx: number, ry: number, colorHex: string, alpha: number): void {
+  g.fillColor = hexColor(colorHex, alpha);
+  g.ellipse(x, y, rx, ry);
+  g.fill();
 }
 
 /** Simple radial burst of confetti nodes for the win moment (destroyed after 0.9s). */

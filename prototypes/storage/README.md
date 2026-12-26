@@ -7,19 +7,21 @@
 
 - `assets/scenes/main.scene`：720×1280（FIXED_WIDTH）场景，Canvas + Camera；Canvas 仅挂载 `StorageStage` 组件（旧的 `PilotStage` / `PlatformProbe` 已移除并合并进主组件）。
 - `assets/scripts/StorageStage.ts`：
-  - 首页/关卡选择（24 关卡片、分档色条、解锁与星级、统计）、游玩界面（顶部 HUD + 等距行李箱 + 底部托盘 + 撤销/重开/提示操作栏）、胜利/失败结算弹窗；
-  - 接管输入：`input` 的 TOUCH_START/MOVE/END/CANCEL（Web 预览下鼠标同样生效）；拖拽入箱/回托盘、点击旋转、提示自动转朝向并高亮目标格、撤销/重开；
-  - 使用共享 `StorageGame`（`generated/game/`）+ 24 关 JSON（`generated/game/levels-data.ts`）+ `isoBoardCamera/isoPickCell/...` 等距数学；命中与拖拽吸附全部走逻辑坐标；
+  - **P1 暖阳木桌 × Z 圆润橙边轻旅箱（已选定并落地，见 [W8 决策](../../docs/decisions/W8-装箱时刻P1暖阳木桌视觉重构与落地.md)）**：首页/关卡选择（48px 橙字描边标题、行李牌进度、半透明面板 + 4×6 白色关卡卡、贴边分档标签、下一关橙框、页脚提示胶囊）；游玩界面（圆形返回键 + 72px 标题牌 + 平衡仪 HUD、Z 行李箱 Blender 渲染板、桌面待整理物品 + 贴合形状的占位预览、操作栏）；胜利/失败结算弹窗；
+  - 已放入箱内与待整理列表中的每件物品都用 `drawFootprint` 画出**占用点阵范围**：逐格填充物品主色 + 只描外轮廓（奶油白内线 + 同色外晕），L/T/U/长条等不规则多格形状沿真实多格外形闭合，不用外接矩形；待整理物品在桌面上同时显示占位预览与模型；
+  - 接管输入：`input` 的 TOUCH_START/MOVE/END/CANCEL（Web 预览下鼠标同样生效）；拖拽入箱/回桌面、点击旋转、提示自动转朝向并高亮目标格、撤销/重开；
+  - 使用共享 `StorageGame`（`generated/game/`）+ 24 关 JSON（`generated/game/levels-data.ts`）+ `isoPickCell/isoBoardPoint/...` 等距数学；行李箱板相机按 Z 渲染的 7×7 点阵投影标定（`suitcaseBoardCamera`，镜像负 `tw/th`），6×6 / 7×7 / 8×8 棋盘共用同一菱形区域；
   - 平台：`createDefaultPlatformAdapter()`（wx→微信、tt→抖音、预览→mock）；进度存 `storage.progress.v1`；埋点由 `AnalyticsReporter` 校验后上报 `first_open/session_start/session_end/level_start/level_complete/level_fail/level_exit/hint_request`。
   - 调试钩子：`globalThis.__storageStage.debugState()` / `debugOpenLevel(n)`（仅本地验证用，上线前移除）。
-- `assets/scripts/game/theme.ts`：色板、zh-CN 文案表、`GameButton`、圆角面板/彩带。
-- `assets/scripts/game/iso-graphics.ts`：60° 等距三面明暗色块、行李箱内衬/网格、障碍格、平衡区虚线、重心标记、高亮。
+- `assets/scripts/game/theme.ts`：P1 色板（`#F5EBDD / #FFFCF5 / #FF7A2F / #FFC940 / #2B211A / #8C7A6B` 等）、zh-CN 文案表、`GameButton`（彩色底唇 + 顶部高光）、`drawTierTab`、`drawSoftEllipse`、圆角面板/彩带。
+- `assets/scripts/game/iso-graphics.ts`：`drawFootprint`（多格并集轮廓）/`footprintCentroid`/`footprintBottomPoint`、障碍格、金色虚线平衡区、重心标记、高亮。
 - `assets/scripts/game/audio.ts`：7 个动作音效（拾起/旋转/落位/非法/合盖/过关/按钮），`AudioSource.playOneShot` 播放；音频文件在 `assets/resources/audio/storage_sfx_*.wav`，由 `npm run build:storage-audio` 生成（清单 `art-source/audio/storage/sfx.manifest.json`）。
-- `assets/resources/art/`：背景 `storage_bg_desk@1.5x.png`、`storage_atlas_props_01.png`（行李箱 + 相机四朝向）、`storage_atlas_icons_01.png`（18 个物品徽章图标，1024×512，6×3 格 170px）。清单在 `art-source/manifests/storage.manifest.json`，由 `packages/art` 校验。
+- `assets/resources/art/`：背景 `bg/storage_bg_desk@1.5x.png`（P1 暖阳木桌烘焙，源 `art-source/backgrounds/storage_bg_warmdesk.html` → `art-source/renders/storage/bg/`）、`board/storage_board_z@2x.png`（Z 行李箱 560×520 Blender 渲染，源 `art-source/blender/storage/build_suitcase_ad.py --only z`）、`atlases/storage_atlas_icons_01.png`（18 个物品 3D 图标，1024×512，6×3 格 170px）；`storage_atlas_props_01.png` 为早期行李箱/相机图集，现运行时已不用但保留在清单中。清单在 `art-source/manifests/storage.manifest.json`，由 `packages/art` 校验。
 - `assets/scripts/generated/{platform,analytics,game}/`：由 `npm run sync:cocos-platform`（= `npm run sync:cocos`）从 `packages/*` 生成的只读副本（已 gitignore，构建前必须执行）；源文件以 `packages/*` 为准。
 - `settings/v2/packages/project.json`：设计分辨率 720×1280，`fitWidth=true`、`fitHeight=false`（高度自适应，布局按 Canvas 实际高度计算安全区）。
+- `settings/v2/packages/engine.json`：引擎模块裁剪（关闭 spine / dragon-bones / tiled-map / particle-2d / physics-2d / rich-text / mask / video / webview），release 包体从约 4.0–4.4MB 降到约 2.9MB。
 
-**未完成：** 整格 4 朝向物品精灵、微信/抖音开发者工具导入与真机验证（阻塞于账号 AppID / 客户端授权，见 [W6 决策](../../docs/decisions/W6-装箱时刻音效与发布构建验证.md)）、真机绘制批次实测、人工试玩抽检；详见 [W5 决策](../../docs/decisions/W5-装箱时刻Cocos交互层与图标图集.md)。
+**未完成：** 整格 4 朝向物品精灵、真机绘制批次实测、人工试玩抽检；真机扫码复测新视觉、音效试听/安全区/帧率/后台切回待补测。
 
 ## 构建命令（Windows）
 
@@ -65,11 +67,12 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 | 微信小游戏构建产物 | ✅ `build/wechatgame`（debug 约 6.96MB，未压缩引擎/分包） |
 | 抖音小游戏构建产物 | ✅ `build/bytedance-mini-game`（debug 约 7.33MB） |
 | 360px 验收截图 | ✅ `docs/testing/screenshots/storage-{home,level1,level7,level19,flow-*}-360*.png`（见 W5 决策 §4） |
+| P1 视觉重构（Z 箱体 + 暖阳木桌） | ✅ 720×1280 与 390×844 高屏截图 `docs/testing/screenshots/storage-redesign-*.png`；W8 决策 |
 | 埋点 | ✅ `AnalyticsReporter` + `PlatformAdapter.track`；mock 适配器事件已验证 |
 | 音效（7 个动作） | ✅ `StorageSfx` + `assets/resources/audio/`；Web `audioLoaded=7`，真机试听待做 |
-| Release 构建体积 | ✅ 微信 3.79MB（≤4MB）、抖音 4.13MB（≤20MB）；均 `build Task Finished` |
-| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署到本机开发者工具项目目录；微信 `cli open` + `cli preview` 成功（预览包 3.8MB）；抖音 `create-preview-qrcode` 成功生成二维码（见 W6 §3） |
-| 真机扫码与基本交互 | ✅ 微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26） |
+| Release 构建体积（P1 重构 + 引擎裁剪后） | ✅ 微信 2,947,891 B（2.81MB）、抖音 2,921,734 B（2.79MB）；均 `build Task Finished`（2026-12-26） |
+| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（2.8MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
+| 真机扫码与基本交互 | ✅ 旧版微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26）；P1 重构版待真机复测 |
 | 真机细分项（音效试听/安全区/帧率/绘制批次/后台切回） | ☐ 待补测 |
 | 真机绘制批次 / 帧率 / 首屏 | ☐ 待真机实测 |
 

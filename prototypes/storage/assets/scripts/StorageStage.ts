@@ -24,7 +24,6 @@ import {
 import {
   STORAGE_LEVELS,
   StorageGame,
-  isoBoardCamera,
   isoGridToScreen,
   isoBoardPoint,
   isoLayoutShape,
@@ -56,6 +55,8 @@ import {
   TIER_LABEL,
   addLabel,
   drawRoundRect,
+  drawSoftEllipse,
+  drawTierTab,
   hexColor,
   makeNode,
   setLabelColor,
@@ -67,26 +68,57 @@ import {
   drawBalanceMarker,
   drawBalanceZone,
   drawBlockedCell,
-  drawBoardBase,
-  drawBoardGrid,
   drawCellFill,
   drawCellOutline,
+  drawFootprint,
   drawHighlightCells,
-  drawShapeTiles,
-  drawTileAt,
+  footprintBottomPoint,
+  footprintCentroid,
 } from './game/iso-graphics';
 
 const { ccclass } = _decorator;
 
-const BOARD_MAX_SPAN = 480;
-const BOARD_PAD_X = 22;
-const BOARD_PAD_Y = 36;
-const SUITCASE_SCALE = 0.95;
-const TRAY_WIDTH = 672;
-const TRAY_HEIGHT = 210;
+// Z suitcase board render (560x520 @2x) calibration. The projected 7x7 dot grid
+// is stored in art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.json:
+//   dot[r][c] = 2x pixel centre of logical cell (col=c, row=r)
+//   column +1 -> (-29.47, +25.52) px, row +1 -> (+29.47, +25.52) px, centre dot (3,3) = (280, 256.47).
+const Z_FRAME_W = 560;
+const Z_FRAME_H = 520;
+const Z_SCALE = 1.1;
+const Z_DOT_STEP_X = 29.47;
+const Z_DOT_STEP_Y = 25.52;
+const Z_CENTER_DOT = { x: 280, y: 256.47 };
+const Z_VISIBLE_HALF_H = 224;
+const Z_DOT_OFFSET_X = (Z_FRAME_W / 2 - Z_CENTER_DOT.x) * Z_SCALE;
+const Z_DOT_OFFSET_Y = (Z_FRAME_H / 2 - Z_CENTER_DOT.y) * Z_SCALE;
+
+const SCATTER_WIDTH = 656;
+const SCATTER_HEIGHT = 250;
+const TRAY_TILTS = [-4, 5, -3, 4, -5, 3, -2, 4, -4, 3, -3, 5] as const;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
+
+const TIER_STYLE: Record<string, { tab: string; border: string; lip: string; next: string }> = {
+  tutorial: { tab: '#8EDFA4', border: '#CBE9D3', lip: '#66BB6A', next: '#66BB6A' },
+  intermediate: { tab: '#8AD8F8', border: '#C9E8F6', lip: '#4FC3F7', next: '#4FC3F7' },
+  challenge: { tab: '#FFB07A', border: '#F8D6BE', lip: '#FF7A2F', next: '#FF7A2F' },
+};
+
+/**
+ * Camera that maps any cols x rows board onto the Z suitcase's 7x7 dot area.
+ * Mirrored (negative tw/th) so logical (0,0) sits at the render's top cell and
+ * cells line up with the baked dots when cols = rows = 7; smaller/larger boards
+ * keep the same overall diamond footprint with scaled cells.
+ */
+function suitcaseBoardCamera(cols: number, rows: number, centerX: number, centerY: number): IsoCamera {
+  const baseTw = -2 * Z_DOT_STEP_X * Z_SCALE;
+  const tw = (baseTw * 7) / Math.max(cols, rows);
+  const th = (tw * Math.sqrt(3)) / 2;
+  const meanX = ((cols - rows) * tw) / 4;
+  const meanY = ((cols + rows - 2) * th) / 4;
+  return { cx: centerX - meanX, cy: centerY - meanY, tw, th, zs: 1.5 };
+}
 
 type Screen = 'boot' | 'home' | 'playing' | 'result';
 
@@ -189,16 +221,18 @@ export class StorageStage extends Component {
   private topSafe = 520;
   private bottomSafe = -540;
   private hudY = 472;
-  private hudBottom = 428;
+  private hudBottom = 422;
   private actionY = -488;
-  private trayBottom = -436;
-  private trayTop = -226;
+  private scatterBottom = -434;
+  private scatterTop = -184;
+  private trayBottom = -434;
+  private trayTop = -184;
+  private deskPillY = -152;
   private boardCenterX = 0;
-  private boardCenterY = 99;
+  private boardCenterY = 144;
 
   private bgNode: Node | null = null;
   private bgFrame: SpriteFrame | null = null;
-  private atlasBase: SpriteFrame | null = null;
   private suitcaseFrame: SpriteFrame | null = null;
   private iconFrames: Map<string, SpriteFrame> = new Map();
 
@@ -250,6 +284,9 @@ export class StorageStage extends Component {
   private undoButton: GameButton | null = null;
   private restartButton: GameButton | null = null;
   private hintButton: GameButton | null = null;
+  private deskPillNode: Node | null = null;
+  private deskPillLabel: Label | null = null;
+  private suitcaseShadowNode: Node | null = null;
 
   private readonly sfx = new StorageSfx();
   private pointerActive = false;
@@ -364,13 +401,19 @@ export class StorageStage extends Component {
     this.topSafe = this.canvasH / 2 - SAFE_TOP;
     this.bottomSafe = -this.canvasH / 2 + SAFE_BOTTOM;
     this.hudY = this.topSafe - 48;
-    this.hudBottom = this.hudY - 48;
+    this.hudBottom = this.hudY - 50;
     this.actionY = this.bottomSafe + 52;
-    this.trayBottom = this.actionY + 52;
-    this.trayTop = this.trayBottom + TRAY_HEIGHT;
-    const availableTop = this.hudBottom - 8;
-    const availableBottom = this.trayTop + 4;
-    this.boardCenterY = (availableTop + availableBottom) / 2;
+    // Bottom-up P1 game layout: action bar -> desk scatter area -> desk pill -> board.
+    this.scatterBottom = this.actionY + 44 + 10;
+    this.scatterTop = this.scatterBottom + SCATTER_HEIGHT;
+    this.trayBottom = this.scatterBottom;
+    this.trayTop = this.scatterTop;
+    this.deskPillY = this.scatterTop + 32;
+    const pillTop = this.deskPillY + 21;
+    const availableTop = this.hudBottom - 28;
+    const lowestBoardCenter = pillTop + 22 + Z_VISIBLE_HALF_H;
+    const highestBoardCenter = availableTop - Z_VISIBLE_HALF_H;
+    this.boardCenterY = Math.min(highestBoardCenter, (availableTop + lowestBoardCenter) / 2);
     this.boardCenterX = 0;
   }
 
@@ -419,18 +462,18 @@ export class StorageStage extends Component {
   }
 
   private loadAtlas(): void {
-    resources.load('art/atlases/storage_atlas_props_01/spriteFrame', SpriteFrame, (err, base) => {
-      if (err) {
-        console.error('[StorageStage] atlas load failed', err);
+    // Selected board art: Z · 圆润橙边轻旅箱 (Blender render, 560x520 @2x).
+    resources.load('art/board/storage_board_z@2x/spriteFrame', SpriteFrame, (err, frame) => {
+      if (err || !frame) {
+        console.error('[StorageStage] board load failed', err);
         return;
       }
-      this.atlasBase = base;
-      this.suitcaseFrame = this.sliceFrame(base, 0, 0, 720, 640);
+      this.suitcaseFrame = frame;
       if (this.screen === 'playing' && this.gameLayer.active && !this.suitcaseNode) {
         this.createSuitcaseNode();
       }
     });
-    // Optional item icon atlas added by the art pass; falls back to glyph badges when absent.
+    // Item prop icon atlas; falls back to glyph badges when absent.
     resources.load('art/atlases/storage_atlas_icons_01/spriteFrame', SpriteFrame, (err, base) => {
       if (err || !base) return;
       this.loadIconAtlas(base);
@@ -699,6 +742,10 @@ export class StorageStage extends Component {
     drag.highlightNode.addComponent(Graphics);
     drag.ghostNode = makeNode('DragGhost', dragParent, 0, 0, 0, 0);
     drag.ghostNode.addComponent(Graphics);
+    const ghostIcon = makeNode('GhostIcon', drag.ghostNode, 64, 64, 0, 0);
+    const ghostSprite = ghostIcon.addComponent(Sprite);
+    ghostSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    ghostIcon.active = false;
     // Pickup feedback: scale-in the ghost.
     drag.ghostNode.setScale(1.08, 1.08, 1);
     tween(drag.ghostNode).to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' }).start();
@@ -749,48 +796,68 @@ export class StorageStage extends Component {
     }));
     const color = ITEM_COLORS[entry.index % ITEM_COLORS.length]!;
     const cam = this.boardCam;
+    const drawGhostFootprint = (fillAlpha: number): void => {
+      const fp = drawFootprint(ghostGraphics, cam, cells, color, {
+        fillAlpha,
+        creamWidth: 3.8,
+        haloWidth: 6.5,
+        inset: 0.94,
+      });
+      const centroid = footprintCentroid(cam, cells);
+      const iconSize = Math.max(40, Math.min(112, Math.min(fp.width, fp.height) * 0.78));
+      this.setGhostIcon(drag.ghostNode!, entry.item.sprite ?? '', iconSize, centroid.x, centroid.y, drag.rotation);
+    };
 
     if (drag.from === 'tray') {
       const check = this.canPlaceAt(drag.itemId, anchor.x, anchor.y, drag.rotation);
       drag.valid = check.ok;
       // Target cells highlight: green when legal, red when blocked/overlapping.
       for (const cell of cells) {
-        drawCellFill(highlightGraphics, cam, cell.x, cell.y, check.ok ? '#4FD08A' : '#FF6B6B', check.ok ? 110 : 120);
-        drawCellOutline(highlightGraphics, cam, cell.x, cell.y, check.ok ? '#4FD08A' : '#FF6B6B', 255, 5);
+        drawCellFill(highlightGraphics, cam, cell.x, cell.y, check.ok ? '#4FD08A' : '#FF6B6B', check.ok ? 80 : 100);
+        drawCellOutline(highlightGraphics, cam, cell.x, cell.y, check.ok ? '#4FD08A' : '#FF6B6B', 255, 4.5);
       }
-      for (const cell of cells) {
-        drawTileAt(
-          ghostGraphics,
-          isoGridToScreen(cam, cell.x, cell.y).x,
-          isoGridToScreen(cam, cell.x, cell.y).y,
-          cam.tw,
-          cam.th,
-          color,
-          { inset: 0.92, depth: Math.max(5, cam.th * 0.16), alpha: 215 },
-        );
-      }
+      drawGhostFootprint(check.ok ? 205 : 150);
     } else {
-      // Board item: allowed drop target is the tray (retrieve); board cells only show the ghost.
+      // Board item: allowed drop target is the desk scatter area (retrieve).
       const overTray = y <= this.trayTop + 24;
       drag.valid = overTray;
       if (!overTray) {
-        for (const cell of cells) {
-          drawTileAt(
-            ghostGraphics,
-            isoGridToScreen(cam, cell.x, cell.y).x,
-            isoGridToScreen(cam, cell.x, cell.y).y,
-            cam.tw,
-            cam.th,
-            color,
-            { inset: 0.92, depth: Math.max(5, cam.th * 0.16), alpha: 205 },
-          );
-        }
+        drawGhostFootprint(190);
       } else {
-        // Draw a tray-drop hint bar where the item will land.
-        const w = Math.min(360, cam.tw * 4);
-        drawRoundRect(highlightGraphics, -w / 2, this.trayTop - 8, w, 52, 26, '#4FD08A', 150, '#FFF8EC', 220, 3);
+        // Draw a desk-drop hint bar where the item will land.
+        const w = Math.min(360, Math.abs(cam.tw) * 4.6);
+        drawRoundRect(
+          highlightGraphics,
+          -w / 2,
+          this.trayTop - 38,
+          w,
+          52,
+          26,
+          PALETTE.mintBand,
+          220,
+          PALETTE.cream,
+          255,
+          3,
+        );
       }
     }
+  }
+
+  private setGhostIcon(ghostNode: Node, spriteKey: string, size: number, x: number, y: number, rotation: StorageRotation): void {
+    const icon = ghostNode.getChildByName('GhostIcon');
+    if (!icon) return;
+    const frame = spriteKey ? this.iconFrames.get(spriteKey) : undefined;
+    const sprite = icon.getComponent(Sprite);
+    if (!frame || !sprite || size <= 0) {
+      icon.active = false;
+      return;
+    }
+    icon.active = true;
+    sprite.spriteFrame = frame;
+    icon.setPosition(x, y, 0);
+    const transform = icon.getComponent(UITransform);
+    if (transform) transform.setContentSize(size, size);
+    icon.angle = rotation;
   }
 
   private handleDrop(drag: DragState, x: number, y: number): void {
@@ -934,7 +1001,7 @@ export class StorageStage extends Component {
       this.trayRotations[hint.itemId] = hint.rotation;
       this.redrawTrayItem(hint.itemId);
     }
-    if (this.hintGraphics) drawHighlightCells(this.hintGraphics, this.boardCam, hint.cells, '#F5B83D', 130);
+    if (this.hintGraphics) drawHighlightCells(this.hintGraphics, this.boardCam, hint.cells, '#FFC940', 130);
     this.pulseHint();
     this.bounceTrayItem(hint.itemId);
     const entry = this.itemById(hint.itemId);
@@ -984,44 +1051,89 @@ export class StorageStage extends Component {
     clearLayer(this.toastLayer);
     this.toastNode = null;
 
-    const W = this.canvasW;
-    const H = this.canvasH;
-    const top = H / 2;
+    const top = this.canvasH / 2;
 
-    // Title block sits inside the top safe area (non-interactive).
-    addLabel(this.homeLayer, 'HomeTitle', TEXT.title, 64, PALETTE.ink, 620, 88, 0, top - 114, { bold: true });
-    addLabel(this.homeLayer, 'HomeSubtitle', TEXT.subtitle, 28, PALETTE.inkSoft, 620, 44, 0, top - 172);
+    // Title block (P1): chunky orange title with ink outline/shadow, brown subtitle.
+    addLabel(this.homeLayer, 'HomeTitle', TEXT.title, 48, PALETTE.orange, 420, 68, 0, top - 157, {
+      bold: true,
+      outline: PALETTE.ink,
+      outlineWidth: 4.5,
+      shadow: PALETTE.ink,
+      shadowX: 0,
+      shadowY: -4,
+    });
+    addLabel(this.homeLayer, 'HomeSubtitle', TEXT.subtitle, 26, PALETTE.brown, 620, 40, 0, top - 217, {
+      bold: true,
+    });
+
+    // Luggage-tag progress strip (slightly tilted).
+    const cleared = valuesOf(this.progress.stars).filter((value) => value > 0).length;
+    const totalStars = valuesOf(this.progress.stars).reduce((sum, value) => sum + value, 0);
+    const tagW = 392;
+    const tagH = 54;
+    const tag = makeNode('HomeTag', this.homeLayer, tagW, tagH, 0, top - 284);
+    tag.angle = -1.5;
+    const tagG = tag.addComponent(Graphics);
+    drawRoundRect(tagG, -tagW / 2, -tagH / 2 - 9, tagW, tagH, 16, PALETTE.ink, 22);
+    drawRoundRect(tagG, -tagW / 2, -tagH / 2 - 6, tagW, tagH, 16, PALETTE.lip, 255);
+    drawRoundRect(tagG, -tagW / 2, -tagH / 2, tagW, tagH, 16, PALETTE.cream, 255, PALETTE.wallDark, 255, 2);
+    tagG.fillColor = hexColor('#EAD7BC', 255);
+    tagG.circle(-tagW / 2 + 26, 0, 9);
+    tagG.fill();
+    tagG.lineWidth = 3;
+    tagG.strokeColor = hexColor(PALETTE.lip, 255);
+    tagG.circle(-tagW / 2 + 26, 0, 9);
+    tagG.stroke();
+    let cursor = -tagW / 2 + 46;
+    addLabel(tag, 'TagCleared', TEXT.cleared, 20, PALETTE.brown, 62, 28, cursor + 31, 0, { bold: true });
+    cursor += 62;
+    addLabel(tag, 'TagClearedNum', `${cleared}/${STORAGE_LEVELS.length}`, 24, PALETTE.orange, 64, 30, cursor + 32, 0, {
+      bold: true,
+    });
+    cursor += 64 + 14;
+    addLabel(tag, 'TagCollected', TEXT.collected, 20, PALETTE.brown, 62, 28, cursor + 31, 0, { bold: true });
+    cursor += 62;
+    addLabel(tag, 'TagStar', '★', 22, PALETTE.gold, 26, 28, cursor + 13, 0, {
+      bold: true,
+      outline: PALETTE.goldDark,
+      outlineWidth: 1.5,
+    });
+    cursor += 26;
+    addLabel(tag, 'TagStarNum', `${totalStars}/${STORAGE_LEVELS.length * 3}`, 24, PALETTE.orange, 76, 30, cursor + 38, 0, {
+      bold: true,
+    });
+
+    // Translucent grid panel holding the 24 level cards (4 x 6).
+    const panelW = 642;
+    const panelH = 750;
+    const panel = makeNode('LevelPanel', this.homeLayer, panelW, panelH, 0, top - 720);
+    const panelG = panel.addComponent(Graphics);
+    drawRoundRect(panelG, -panelW / 2, -panelH / 2, panelW, panelH, 34, PALETTE.cream, 128, PALETTE.lip, 115, 2);
+    drawRoundRect(panelG, -panelW / 2 + 22, panelH / 2 - 13, panelW - 44, 7, 3.5, '#FFFFFF', 150);
 
     const cols = 4;
-    const card = 128;
-    const gapX = 16;
-    const gapY = 12;
-    const startY = top - 308;
-    const totalStars = valuesOf(this.progress.stars).reduce((sum, value) => sum + value, 0);
-    const cleared = valuesOf(this.progress.stars).filter((value) => value > 0).length;
-    addLabel(
-      this.homeLayer,
-      'HomeProgress',
-      `已通关 ${cleared}/${STORAGE_LEVELS.length} · 已收集 ${totalStars}/${STORAGE_LEVELS.length * 3} 星`,
-      24,
-      PALETTE.ink,
-      620,
-      36,
-      0,
-      startY + 62 + 16,
-      { bold: true },
-    );
+    const card = 140;
+    const cardH = 102;
+    const gapX = 14;
+    const rowStep = 120;
+    let nextIndex = Math.min(STORAGE_LEVELS.length - 1, Math.max(0, this.progress.unlocked - 1));
+    for (let i = 0; i < STORAGE_LEVELS.length; i++) {
+      if (i < this.progress.unlocked && !this.progress.stars[STORAGE_LEVELS[i]!.id]) {
+        nextIndex = i;
+        break;
+      }
+    }
 
     STORAGE_LEVELS.forEach((level, index) => {
       const col = index % cols;
       const row = Math.floor(index / cols);
-      const x = -((cols - 1) * (card + gapX)) / 2 + col * (card + gapX);
-      const y = startY - row * (card + gapY + 4);
+      const x = -231 + col * (card + gapX);
+      const y = top - 418 - row * rowStep;
       const unlocked = index < this.progress.unlocked;
       const stars = this.progress.stars[level.id] ?? 0;
       const tier = level.difficulty_tier;
-      const tierColor =
-        tier === 'tutorial' ? PALETTE.green : tier === 'intermediate' ? PALETTE.blue : PALETTE.red;
+      const style = TIER_STYLE[tier] ?? TIER_STYLE.tutorial!;
+      const isNext = unlocked && index === nextIndex;
 
       const button = new GameButton({
         parent: this.homeLayer,
@@ -1030,10 +1142,11 @@ export class StorageStage extends Component {
         x,
         y,
         w: card,
-        h: card,
-        fontSize: 36,
-        labelY: 8,
+        h: cardH,
+        fontSize: unlocked ? 44 : 36,
+        labelY: unlocked ? 6 : 4,
         radius: 22,
+        labelColor: unlocked ? PALETTE.ink : '#B7A48D',
         onTap: () => {
           if (unlocked) {
             this.enterLevel(index);
@@ -1042,73 +1155,62 @@ export class StorageStage extends Component {
           }
         },
         customDraw: (g, w, h) => {
-          drawRoundRect(
-            g,
-            -w / 2,
-            -h / 2,
-            w,
-            h,
-            22,
-            unlocked ? PALETTE.cream : '#D6CFC1',
-            255,
-            unlocked ? tierColor : '#A79F90',
-            255,
-            4,
-          );
           if (unlocked) {
-            // Tier accent strip.
-            drawRoundRect(g, -w / 2 + 12, h / 2 - 20, w - 24, 10, 5, tierColor, 230);
+            // P1 card: soft shadow, tier-coloured lip, cream body, gloss and embedded tier tab.
+            drawRoundRect(g, -w / 2, -h / 2 - 15, w, h, 22, PALETTE.ink, 20);
+            drawRoundRect(g, -w / 2, -h / 2 - 7, w, h, 22, style.lip, 255);
+            drawRoundRect(g, -w / 2, -h / 2, w, h, 22, PALETTE.cream, 255, style.border, 255, 3);
+            drawRoundRect(g, -w / 2 + 9, -h / 2 + 6, w - 18, 28, 12, '#FFF4E1', 210);
+            drawRoundRect(g, -w / 2 + 14, h / 2 - 15, w - 28, 6, 3, '#FFFFFF', 235);
+            drawTierTab(g, w, h, style.tab, 58, 30);
+            if (isNext) {
+              g.lineWidth = 4;
+              g.strokeColor = hexColor(PALETTE.orange, 255);
+              g.roundRect(-w / 2 - 5, -h / 2 - 5, w + 10, h + 10, 26);
+              g.stroke();
+            }
           } else {
-            // Lock glyph drawn with primitives so it never depends on emoji fonts.
-            drawRoundRect(g, -16, -10, 32, 26, 6, '#8A8173', 255, '#5E574C', 255, 2);
-            g.lineWidth = 5;
-            g.strokeColor = hexColor('#5E574C');
-            g.circle(0, 18, 11);
-            g.stroke();
+            drawRoundRect(g, -w / 2, -h / 2 - 5, w, h, 22, PALETTE.lipSoft, 255);
+            drawRoundRect(g, -w / 2, -h / 2, w, h, 22, '#EADBC5', 255, '#C9B69A', 255, 2.5);
           }
         },
       });
+
       if (unlocked) {
-        setLabelColor(button.label, PALETTE.ink);
-        addLabel(button.node, 'TierTag', TIER_LABEL[tier] ?? '', 18, tierColor, 44, 24, -36, 32, {
+        addLabel(button.node, 'TierTag', TIER_LABEL[tier] ?? '', 14, PALETTE.ink, 44, 22, card / 2 - 2 - 29, cardH / 2 - 2 - 15, {
           bold: true,
         });
-        for (let s = 0; s < 3; s++) {
-          const filled = s < stars;
-          addLabel(
-            button.node,
-            `Star_${s}`,
-            '★',
-            24,
-            filled ? PALETTE.gold : '#C9BFA9',
-            30,
-            30,
-            (s - 1) * 26,
-            -32,
-            { bold: true },
-          );
-        }
-      } else {
-        // Locked cards show the lock glyph + label instead of the level number.
-        button.label.node.active = false;
-        addLabel(button.node, 'LockText', TEXT.locked, 18, '#5E574C', 100, 24, 0, -34);
       }
+      for (let s = 0; s < 3; s++) {
+        const filled = unlocked && s < stars;
+        addLabel(
+          button.node,
+          `Star_${s}`,
+          '★',
+          20,
+          unlocked ? (filled ? PALETTE.gold : '#E8DAC4') : '#D1C0A8',
+          26,
+          26,
+          (s - 1) * 20,
+          -30,
+          filled ? { bold: true, outline: PALETTE.goldDark, outlineWidth: 1.2 } : { bold: true },
+        );
+      }
+      if (isNext) button.node.angle = -1.5;
       this.homeButtons.push(button);
     });
 
-    addLabel(
-      this.homeLayer,
-      'HomeFooter',
-      TEXT.homeHint,
-      22,
-      PALETTE.cream,
-      680,
-      32,
-      0,
-      this.bottomSafe + 30,
-      { shrink: true },
-    );
-    void W;
+    // Footer hint pill.
+    const footW = 372;
+    const footH = 42;
+    const footY = Math.max(top - 1142, this.bottomSafe + 30);
+    const foot = makeNode('HomeFooter', this.homeLayer, footW, footH, 0, footY);
+    const footG = foot.addComponent(Graphics);
+    drawRoundRect(footG, -footW / 2, -footH / 2, footW, footH, 21, PALETTE.cream, 228, PALETTE.wallDark, 255, 2);
+    addLabel(foot, 'HomeFooterLabel', TEXT.homeHint, 21, PALETTE.inkSoft, footW - 24, 34, 0, 0, {
+      bold: true,
+      shrink: true,
+    });
   }
 
   private enterLevel(index: number): void {
@@ -1162,6 +1264,9 @@ export class StorageStage extends Component {
     this.undoButton = null;
     this.restartButton = null;
     this.hintButton = null;
+    this.deskPillNode = null;
+    this.deskPillLabel = null;
+    this.suitcaseShadowNode = null;
     this.boardPivot = null;
     this.boardGroup = null;
     this.lastBalanceOut = false;
@@ -1170,7 +1275,7 @@ export class StorageStage extends Component {
     this.computeTraySlots();
     const cols = this.config.board.width;
     const rows = this.config.board.height;
-    this.boardCam = isoBoardCamera(cols, rows, BOARD_MAX_SPAN, BOARD_MAX_SPAN, this.boardCenterX, this.boardCenterY);
+    this.boardCam = suitcaseBoardCamera(cols, rows, this.boardCenterX, this.boardCenterY);
     this.boardPivot = makeNode('BoardPivot', this.gameLayer, 0, 0, this.boardCenterX, this.boardCenterY);
     this.boardGroup = makeNode('BoardGroup', this.boardPivot, 0, 0, -this.boardCenterX, -this.boardCenterY);
 
@@ -1190,26 +1295,53 @@ export class StorageStage extends Component {
 
     this.trayRoot = makeNode('TrayLayer', this.gameLayer, 0, 0, 0, 0);
 
+    this.buildDeskPill();
     this.buildHud();
     this.buildActionBar();
     this.renderGame();
     this.setupTutorial();
   }
 
+  private buildDeskPill(): void {
+    if (!this.gameLayer) return;
+    const pillW = 320;
+    const pillH = 42;
+    const pill = makeNode('DeskPill', this.gameLayer, pillW, pillH, 0, this.deskPillY);
+    const g = pill.addComponent(Graphics);
+    drawRoundRect(g, -pillW / 2, -pillH / 2 - 6, pillW, pillH, 21, PALETTE.ink, 22);
+    drawRoundRect(g, -pillW / 2, -pillH / 2 - 4, pillW, pillH, 21, PALETTE.lip, 255);
+    drawRoundRect(g, -pillW / 2, -pillH / 2, pillW, pillH, 21, PALETTE.cream, 255, PALETTE.wallDark, 255, 2);
+    this.deskPillNode = pill;
+    this.deskPillLabel = addLabel(pill, 'DeskPillLabel', '', 21, PALETTE.brown, pillW - 28, 32, 0, 0, {
+      bold: true,
+      shrink: true,
+    });
+  }
+
   private createSuitcaseNode(): void {
     if (!this.suitcaseFrame || !this.gameLayer || this.suitcaseNode) return;
+    const parent = this.boardGroup ?? this.gameLayer;
+    // Soft baked-style contact shadow under the Z suitcase.
+    const shadow = makeNode('SuitcaseShadow', parent, 0, 0, this.boardCenterX, this.boardCenterY);
+    const sg = shadow.addComponent(Graphics);
+    drawSoftEllipse(sg, 0, -Z_VISIBLE_HALF_H + 38, 226, 40, '#5A3714', 14);
+    drawSoftEllipse(sg, 0, -Z_VISIBLE_HALF_H + 38, 190, 28, '#5A3714', 18);
+    drawSoftEllipse(sg, 0, -Z_VISIBLE_HALF_H + 38, 150, 17, '#5A3714', 20);
+    this.suitcaseShadowNode = shadow;
+
     const node = makeNode(
       'Suitcase',
-      this.boardGroup ?? this.gameLayer,
-      720 * SUITCASE_SCALE,
-      640 * SUITCASE_SCALE,
-      this.boardCenterX,
-      this.boardCenterY,
+      parent,
+      Z_FRAME_W * Z_SCALE,
+      Z_FRAME_H * Z_SCALE,
+      this.boardCenterX + Z_DOT_OFFSET_X,
+      this.boardCenterY + Z_DOT_OFFSET_Y,
     );
     const sprite = node.addComponent(Sprite);
     sprite.sizeMode = Sprite.SizeMode.CUSTOM;
     sprite.spriteFrame = this.suitcaseFrame;
-    node.setSiblingIndex(0);
+    shadow.setSiblingIndex(0);
+    node.setSiblingIndex(1);
     this.suitcaseNode = node;
   }
 
@@ -1219,8 +1351,7 @@ export class StorageStage extends Component {
     const cols = this.config.board.width;
     const rows = this.config.board.height;
     g.clear();
-    drawBoardBase(g, this.boardCam, cols, rows, BOARD_PAD_X, BOARD_PAD_Y);
-    drawBoardGrid(g, this.boardCam, cols, rows);
+    // Dots and lining are baked into the Z suitcase render; Graphics only adds gameplay marks.
     for (const cell of this.config.board.blocked ?? []) {
       drawBlockedCell(g, this.boardCam, cell.x, cell.y);
     }
@@ -1248,11 +1379,11 @@ export class StorageStage extends Component {
         const layout = isoLayoutShape(shapeAtRotation(item.cells, 0), tw, 0, 0);
         const w = layout.bounds.width + 16;
         const h = layout.bounds.height + 16;
-        if (w > TRAY_WIDTH) {
+        if (w > SCATTER_WIDTH) {
           fits = false;
           break;
         }
-        if (current.length > 0 && currentWidth + w > TRAY_WIDTH) {
+        if (current.length > 0 && currentWidth + w > SCATTER_WIDTH) {
           rows.push(current);
           totalHeight += this.rowHeight(current) + 4;
           current = [];
@@ -1266,7 +1397,7 @@ export class StorageStage extends Component {
         rows.push(current);
         totalHeight += this.rowHeight(current);
       }
-      if (totalHeight <= TRAY_HEIGHT) {
+      if (totalHeight <= SCATTER_HEIGHT) {
         chosenTw = tw;
         chosenRows = rows;
         break;
@@ -1311,41 +1442,72 @@ export class StorageStage extends Component {
     if (!this.gameLayer || !this.config || !this.level) return;
     const W = this.canvasW;
 
-    const panel = makeNode('HudPanel', this.gameLayer, W - 24, 96, 0, this.hudY);
-    const panelGraphics = panel.addComponent(Graphics);
-    drawRoundRect(panelGraphics, -(W - 24) / 2, -48 - 6, W - 24, 96, 28, PALETTE.ink, 45);
-    drawRoundRect(panelGraphics, -(W - 24) / 2, -48, W - 24, 96, 28, PALETTE.cream, 244, PALETTE.wallDark, 255, 4);
-
+    // Circular back button with a drawn chevron (P1).
     const back = new GameButton({
       parent: this.gameLayer,
       name: 'BackButton',
-      text: TEXT.backToLevels,
+      text: '',
       x: -W / 2 + 68,
       y: this.hudY,
-      w: 96,
-      h: 84,
-      fontSize: 26,
-      variant: 'secondary',
-      radius: 22,
+      w: 88,
+      h: 88,
+      fontSize: 24,
+      radius: 44,
+      labelColor: PALETTE.ink,
+      customDraw: (g) => {
+        g.fillColor = hexColor(PALETTE.ink, 22);
+        g.circle(0, -10, 42);
+        g.fill();
+        g.fillColor = hexColor(PALETTE.lip, 255);
+        g.circle(0, -6, 43);
+        g.fill();
+        g.fillColor = hexColor(PALETTE.cream, 255);
+        g.circle(0, 0, 42);
+        g.fill();
+        g.lineWidth = 2.5;
+        g.strokeColor = hexColor(PALETTE.wallDark, 255);
+        g.circle(0, 0, 42);
+        g.stroke();
+        g.lineWidth = 5.5;
+        g.strokeColor = hexColor(PALETTE.ink, 255);
+        g.moveTo(5, 11);
+        g.lineTo(-6, 0);
+        g.lineTo(5, -11);
+        g.stroke();
+      },
       onTap: () => this.leaveToHome(),
     });
+    back.label.node.active = false;
     this.gameButtons.push(back);
 
-    this.titleLabel = addLabel(this.gameLayer, 'HudTitle', TEXT.levelTitle(this.levelIndex + 1), 36, PALETTE.ink, 300, 44, 0, this.hudY + 18, {
+    // Centered plaque: 44px level title + 21px remaining/moves subtitle.
+    const plaqueW = 300;
+    const plaqueH = 92;
+    const plaque = makeNode('HudPlaque', this.gameLayer, plaqueW, plaqueH, 0, this.hudY);
+    const pg = plaque.addComponent(Graphics);
+    drawRoundRect(pg, -plaqueW / 2, -plaqueH / 2 - 10, plaqueW, plaqueH, 36, PALETTE.ink, 18);
+    drawRoundRect(pg, -plaqueW / 2, -plaqueH / 2 - 6, plaqueW, plaqueH, 36, PALETTE.lip, 255);
+    drawRoundRect(pg, -plaqueW / 2, -plaqueH / 2, plaqueW, plaqueH, 36, PALETTE.cream, 255, PALETTE.wallDark, 255, 2.5);
+    drawRoundRect(pg, -plaqueW / 2 + 26, plaqueH / 2 - 14, plaqueW - 52, 6, 3, '#FFFFFF', 210);
+    this.titleLabel = addLabel(plaque, 'HudTitle', TEXT.levelTitle(this.levelIndex + 1), 44, PALETTE.ink, plaqueW - 24, 54, 0, 10, {
       bold: true,
     });
-    this.subtitleLabel = addLabel(this.gameLayer, 'HudSubtitle', TEXT.remaining(this.config.items.length), 24, PALETTE.inkSoft, 380, 32, 0, this.hudY - 20, {
+    this.subtitleLabel = addLabel(plaque, 'HudSubtitle', TEXT.remaining(this.config.items.length), 21, PALETTE.inkSoft, plaqueW - 32, 28, 0, -26, {
+      bold: true,
       shrink: true,
     });
 
     const balance = this.config.balance;
     if (balance?.enabled) {
       const badgeW = 158;
-      const badgeH = 64;
-      const badge = makeNode('BalanceBadge', this.gameLayer, badgeW, badgeH, W / 2 - 18 - badgeW / 2, this.hudY);
+      const badgeH = 68;
+      const badge = makeNode('BalanceBadge', this.gameLayer, badgeW, badgeH, W / 2 - 22 - badgeW / 2, this.hudY);
       this.balanceBadgeGraphics = badge.addComponent(Graphics);
-      this.balanceBadgeLabel = addLabel(badge, 'BalanceTolLabel', '', 19, PALETTE.inkSoft, badgeW - 14, 24, 0, 17, { bold: true, shrink: true });
-      this.balanceStateLabel = addLabel(badge, 'BalanceStateLabel', '', 24, PALETTE.ink, 44, 30, 52, -12, { bold: true });
+      this.balanceBadgeLabel = addLabel(badge, 'BalanceTolLabel', '', 16, PALETTE.mintDark, 108, 22, -12, 18, {
+        bold: true,
+        align: 'left',
+      });
+      this.balanceStateLabel = addLabel(badge, 'BalanceStateLabel', '', 23, PALETTE.mintDark, 48, 30, 45, -11, { bold: true });
       this.balanceBadgeNode = badge;
     }
   }
@@ -1356,9 +1518,9 @@ export class StorageStage extends Component {
       parent: this.gameLayer,
       name: 'UndoButton',
       text: TEXT.undo,
-      x: -216,
+      x: -208,
       y: this.actionY,
-      w: 196,
+      w: 190,
       h: 88,
       fontSize: 30,
       variant: 'secondary',
@@ -1371,7 +1533,7 @@ export class StorageStage extends Component {
       text: TEXT.restart,
       x: 0,
       y: this.actionY,
-      w: 196,
+      w: 190,
       h: 88,
       fontSize: 30,
       variant: 'secondary',
@@ -1382,9 +1544,9 @@ export class StorageStage extends Component {
       parent: this.gameLayer,
       name: 'HintButton',
       text: TEXT.hint,
-      x: 216,
+      x: 208,
       y: this.actionY,
-      w: 196,
+      w: 190,
       h: 88,
       fontSize: 30,
       variant: 'primary',
@@ -1451,37 +1613,27 @@ export class StorageStage extends Component {
     const cam = this.boardCam!;
     const entry = this.itemById(placement.itemId)!;
     const color = ITEM_COLORS[entry.index % ITEM_COLORS.length]!;
-    const node = makeNode(`Placed_${placement.itemId}`, null, 0, 0, 0, 0);
-    const g = node.addComponent(Graphics);
-    for (const cell of placement.cells) {
-      const center = isoGridToScreen(cam, cell.x, cell.y);
-      drawTileAt(g, center.x, center.y, cam.tw, cam.th, color, {
-        inset: 0.93,
-        depth: Math.max(5, cam.th * 0.16),
-      });
-    }
-    // Icon badge at the item centroid.
-    const centers = placement.cells.map((cell) => isoGridToScreen(cam, cell.x, cell.y));
-    const cx = centers.reduce((sum, point) => sum + point.x, 0) / centers.length;
-    const cy = centers.reduce((sum, point) => sum + point.y, 0) / centers.length;
-    const iconRadius = Math.max(13, Math.min(23, cam.tw * 0.29));
-    this.createItemBadge(node, cx, cy, iconRadius, color, entry.item.sprite ?? '');
-
+    // Pivot the node on the footprint centroid so bounce/shake pulses stay centred.
+    const centroid = footprintCentroid(cam, placement.cells);
+    const node = makeNode(`Placed_${placement.itemId}`, null, 0, 0, centroid.x, centroid.y);
+    const fpNode = makeNode('Footprint', node, 0, 0, -centroid.x, -centroid.y);
+    const g = fpNode.addComponent(Graphics);
+    // Occupied-cells silhouette (exact polyomino shape) + prop model on top.
+    const fp = drawFootprint(g, cam, placement.cells, color, {
+      fillAlpha: 86,
+      creamWidth: 4,
+      haloWidth: 6.5,
+      inset: 0.955,
+    });
+    const iconSize = Math.max(46, Math.min(124, Math.min(fp.width, fp.height) * 0.8));
+    this.createPropSprite(node, 0, 0, iconSize, color, entry.item.sprite ?? '', 0);
     if (entry.item.weight !== undefined) {
-      // Weight badge at the bottom-right of the lowest (screen-bottom) cell.
-      let bottomCell = placement.cells[0]!;
-      let bottomCenter = centers[0]!;
-      placement.cells.forEach((cell, index) => {
-        if (cell.x + cell.y < bottomCell.x + bottomCell.y) {
-          bottomCell = cell;
-          bottomCenter = centers[index]!;
-        }
-      });
-      const weightRadius = Math.max(13, Math.min(19, cam.tw * 0.24));
+      const bottom = footprintBottomPoint(cam, placement.cells);
+      const weightRadius = 18;
       this.createWeightBadge(
         node,
-        bottomCenter.x + cam.tw * 0.2,
-        bottomCenter.y - cam.th * 0.22,
+        bottom.x - centroid.x + Math.abs(cam.tw) * 0.32,
+        bottom.y - centroid.y - Math.abs(cam.th) * 0.36,
         weightRadius,
         entry.item.weight,
       );
@@ -1494,31 +1646,30 @@ export class StorageStage extends Component {
     const entry = this.itemById(itemId);
     if (!slot || !entry) return null;
     const color = ITEM_COLORS[entry.index % ITEM_COLORS.length]!;
+    const layout = slot.layout;
     const node = makeNode(`Tray_${itemId}`, null, 0, 0, slot.x, slot.y);
     const g = node.addComponent(Graphics);
-    drawShapeTiles(g, slot.layout, color, {
-      inset: 0.92,
-      depth: Math.max(4, slot.tw * 0.15),
-      shadow: true,
+    // Desk contact shadow under the footprint.
+    const centroid = footprintCentroid(layout.cam, slot.cells);
+    drawSoftEllipse(g, centroid.x, centroid.y - Math.abs(layout.cam.th) * 0.34, Math.max(20, layout.bounds.width * 0.34), Math.max(7, Math.abs(layout.cam.th) * 0.2), '#6B3F16', 34);
+    // Occupancy preview in the waiting list: exact shape-hugging footprint.
+    const fp = drawFootprint(g, layout.cam, slot.cells, color, {
+      fillAlpha: 130,
+      creamWidth: 3.4,
+      haloWidth: 6,
+      inset: 0.93,
     });
-    const cellCount = slot.layout.cells.length;
-    const cx = slot.layout.cells.reduce((sum, point) => sum + point.x, 0) / cellCount;
-    const cy = slot.layout.cells.reduce((sum, point) => sum + point.y, 0) / cellCount;
-    const iconRadius = Math.max(10, Math.min(17, slot.tw * 0.34));
-    this.createItemBadge(node, cx, cy, iconRadius, color, entry.item.sprite ?? '');
+    const iconSize = Math.max(40, Math.min(120, Math.max(Math.min(fp.width, fp.height) * 1.04, slot.tw * 1.16)));
+    const rotation = this.trayRotationOf(itemId);
+    const tilt = rotation === 0 ? TRAY_TILTS[entry.index % TRAY_TILTS.length]! : 0;
+    this.createPropSprite(node, centroid.x, centroid.y, iconSize, color, entry.item.sprite ?? '', tilt + rotation);
     if (entry.item.weight !== undefined) {
-      let bottomIndex = 0;
-      for (let i = 1; i < slot.cells.length; i++) {
-        const current = slot.cells[i]!;
-        const best = slot.cells[bottomIndex]!;
-        if (current.x + current.y < best.x + best.y) bottomIndex = i;
-      }
-      const bottomPoint = slot.layout.cells[bottomIndex]!;
-      const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.28));
+      const bottom = footprintBottomPoint(layout.cam, slot.cells);
+      const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.3));
       this.createWeightBadge(
         node,
-        bottomPoint.x + slot.tw * 0.22,
-        bottomPoint.y - slot.layout.cam.th * 0.22,
+        bottom.x + Math.abs(layout.cam.tw) * 0.3,
+        bottom.y - Math.abs(layout.cam.th) * 0.3,
         weightRadius,
         entry.item.weight,
       );
@@ -1526,24 +1677,20 @@ export class StorageStage extends Component {
     return node;
   }
 
-  private createItemBadge(parent: Node, x: number, y: number, radius: number, itemColor: string, spriteKey: string): void {
-    const badge = makeNode('IconBadge', parent, radius * 2, radius * 2, x, y);
+  /** Prop model sprite; falls back to a circular glyph badge when the icon atlas is unavailable. */
+  private createPropSprite(parent: Node, x: number, y: number, size: number, itemColor: string, spriteKey: string, angleDeg: number): void {
     const frame = this.iconFrames.get(spriteKey);
-    const g = badge.addComponent(Graphics);
     if (frame) {
-      g.fillColor = hexColor(PALETTE.cream, 255);
-      g.circle(0, 0, radius);
-      g.fill();
-      g.lineWidth = 2.5;
-      g.strokeColor = shade(itemColor, 0.55);
-      g.circle(0, 0, radius);
-      g.stroke();
-      const icon = makeNode('IconSprite', badge, radius * 2.1, radius * 2.1, 0, 0);
+      const icon = makeNode('Prop', parent, size, size, x, y);
       const sprite = icon.addComponent(Sprite);
       sprite.sizeMode = Sprite.SizeMode.CUSTOM;
       sprite.spriteFrame = frame;
+      icon.angle = angleDeg;
       return;
     }
+    const badge = makeNode('IconBadge', parent, size, size, x, y);
+    const g = badge.addComponent(Graphics);
+    const radius = size * 0.46;
     g.fillColor = hexColor(PALETTE.cream, 255);
     g.circle(0, 0, radius);
     g.fill();
@@ -1552,23 +1699,27 @@ export class StorageStage extends Component {
     g.circle(0, 0, radius);
     g.stroke();
     const glyph = SPRITE_GLYPH[spriteKey] ?? '物';
-    addLabel(badge, 'Glyph', glyph, Math.round(radius * 1.08), PALETTE.ink, radius * 2, radius * 2, 0, 0, {
+    addLabel(badge, 'Glyph', glyph, Math.round(size * 0.48), PALETTE.ink, size, size, 0, 0, {
       bold: true,
       shrink: true,
     });
+    badge.angle = angleDeg;
   }
 
   private createWeightBadge(parent: Node, x: number, y: number, radius: number, weight: number): void {
     const badge = makeNode('WeightBadge', parent, radius * 2, radius * 2, x, y);
     const g = badge.addComponent(Graphics);
-    g.fillColor = hexColor('#2F3B4F', 255);
+    g.fillColor = hexColor(PALETTE.ink, 28);
+    g.circle(0, -2, radius + 1.5);
+    g.fill();
+    g.fillColor = hexColor(PALETTE.orange, 255);
     g.circle(0, 0, radius);
     g.fill();
-    g.lineWidth = 2.5;
-    g.strokeColor = hexColor(PALETTE.gold, 255);
+    g.lineWidth = 2.6;
+    g.strokeColor = hexColor(PALETTE.cream, 255);
     g.circle(0, 0, radius);
     g.stroke();
-    addLabel(badge, 'WeightText', String(weight), Math.round(radius * 1.2), PALETTE.cream, radius * 2, radius * 2, 0, 0, {
+    addLabel(badge, 'WeightText', String(weight), Math.round(radius * 1.25), PALETTE.cream, radius * 2, radius * 2, 0, 0, {
       bold: true,
       shrink: true,
     });
@@ -1578,6 +1729,9 @@ export class StorageStage extends Component {
     if (!this.config || !this.game) return;
     const remaining = this.game.getTrayItemIds().length;
     if (this.titleLabel) this.titleLabel.string = TEXT.levelTitle(this.levelIndex + 1);
+    if (this.deskPillLabel) {
+      this.deskPillLabel.string = remaining > 0 ? TEXT.deskRemaining(remaining) : '桌面已清空，准备封箱';
+    }
     if (this.subtitleLabel) {
       let text = TEXT.remaining(remaining);
       if (this.config.moveLimit !== undefined) {
@@ -1604,36 +1758,27 @@ export class StorageStage extends Component {
       const out = placedCount > 0 && !inBand;
       const g = this.balanceBadgeGraphics;
       const bw = 158;
-      const bh = 64;
+      const bh = 68;
       g.clear();
-      drawRoundRect(
-        g,
-        -bw / 2,
-        -bh / 2,
-        bw,
-        bh,
-        22,
-        out ? '#FFE8E2' : PALETTE.creamDim,
-        255,
-        out ? PALETTE.red : PALETTE.wallDark,
-        255,
-        out ? 4 : 3,
-      );
+      // P1 gauge: soft shadow + lip + mint pill body.
+      drawRoundRect(g, -bw / 2, -bh / 2 - 9, bw, bh, 34, PALETTE.ink, 20);
+      drawRoundRect(g, -bw / 2, -bh / 2 - 5, bw, bh, 34, PALETTE.lip, 255);
+      drawRoundRect(g, -bw / 2, -bh / 2, bw, bh, 34, out ? '#FFE8E2' : PALETTE.mint, 255, out ? '#E58A7A' : PALETTE.mintBorder, 255, 2.5);
       // Level tube track + tolerance band + centre tick.
-      const trackY = -12;
-      const trackW = 84;
+      const trackY = -13;
+      const trackW = 82;
       const trackX = -66;
       const trackH = 14;
-      drawRoundRect(g, trackX, trackY - trackH / 2, trackW, trackH, 7, '#E4D5B8', 255, '#CBB893', 255, 2);
-      const bandW = Math.round((trackW * 0.86) / 1.3);
-      drawRoundRect(g, trackX + trackW / 2 - bandW / 2, trackY - trackH / 2 + 2, bandW, trackH - 4, 5, '#BEE6C9', 255);
+      drawRoundRect(g, trackX, trackY - trackH / 2, trackW, trackH, 7, PALETTE.cream, 255, PALETTE.mintTrackBorder, 255, 2);
+      const bandW = 54;
+      drawRoundRect(g, trackX + trackW / 2 - bandW / 2, trackY - 4, bandW, 8, 4, PALETTE.mintBand, 255);
       g.lineWidth = 2;
-      g.strokeColor = hexColor(PALETTE.inkSoft, 190);
-      g.moveTo(trackX + trackW / 2, trackY - 9);
-      g.lineTo(trackX + trackW / 2, trackY + 9);
+      g.strokeColor = hexColor(PALETTE.mintDark, 170);
+      g.moveTo(trackX + trackW / 2, trackY - 5);
+      g.lineTo(trackX + trackW / 2, trackY + 5);
       g.stroke();
-      const bubbleX = trackX + trackW / 2 + Math.max(-1, Math.min(1, normX / 1.3)) * (trackW / 2 - 8);
-      const bubbleColor = placedCount === 0 ? PALETTE.gold : inBand ? PALETTE.green : PALETTE.red;
+      const bubbleX = trackX + trackW / 2 + Math.max(-1, Math.min(1, normX / 1.3)) * (trackW / 2 - 9);
+      const bubbleColor = placedCount === 0 ? PALETTE.gold : inBand ? '#3FA66B' : PALETTE.red;
       g.fillColor = hexColor(bubbleColor, 255);
       g.circle(bubbleX, trackY, 9);
       g.fill();
@@ -1647,7 +1792,7 @@ export class StorageStage extends Component {
         setLabelColor(this.balanceStateLabel, PALETTE.inkSoft);
       } else if (inBand) {
         this.balanceStateLabel.string = TEXT.balanceOk;
-        setLabelColor(this.balanceStateLabel, PALETTE.greenDark);
+        setLabelColor(this.balanceStateLabel, '#2E8C5C');
       } else {
         this.balanceStateLabel.string = TEXT.balanceOff;
         setLabelColor(this.balanceStateLabel, PALETTE.red);
@@ -1907,7 +2052,7 @@ export class StorageStage extends Component {
 
     const finger = makeNode('GuideFinger', this.tutorialRoot, 52, 52, start.x, start.y);
     const fg = finger.addComponent(Graphics);
-    fg.fillColor = hexColor('#1B2333', 55);
+    fg.fillColor = hexColor(PALETTE.ink, 55);
     fg.circle(2, -4, 21);
     fg.fill();
     fg.fillColor = hexColor(PALETTE.cream, 255);

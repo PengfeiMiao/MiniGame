@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "game": "storage",
-  "generated_at": "2026-12-26T14:20:00.000Z",
+  "generated_at": "2026-12-26T13:15:00.000Z",
   "textures": [
     {
       "file": "storage_bg_desk@1.5x.png",
       "kind": "background",
       "width": 1080,
       "height": 1920,
-      "bytes": 349810
+      "bytes": 134027,
+      "source_note": "art-source/backgrounds/storage_bg_warmdesk.html (baked P1 warm desk background)"
     },
     {
       "file": "storage_atlas_props_01.png",

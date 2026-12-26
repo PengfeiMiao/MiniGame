@@ -243,19 +243,19 @@ export function drawBalanceZone(
     isoBoardPoint(cam, x2, y2),
     isoBoardPoint(cam, x1, y2),
   ];
-  fillPolygon(g, polygon, hexColor('#FFD24A', 62));
-  strokeDashedPolygon(g, polygon, hexColor('#FFD24A', 250), 5, 14, 8);
+  fillPolygon(g, polygon, hexColor('#FFC940', 48));
+  strokeDashedPolygon(g, polygon, hexColor('#FFD45A', 250), 5.5, 14, 9);
   // Center crosshair marker (balance target).
   const center = isoBoardPoint(cam, cols / 2, rows / 2);
-  g.lineWidth = 4;
-  g.strokeColor = hexColor('#FFD24A', 245);
-  g.moveTo(center.x - 14, center.y);
-  g.lineTo(center.x + 14, center.y);
-  g.moveTo(center.x, center.y - 14);
-  g.lineTo(center.x, center.y + 14);
+  g.lineWidth = 4.5;
+  g.strokeColor = hexColor('#FFD45A', 250);
+  g.moveTo(center.x - 15, center.y);
+  g.lineTo(center.x + 15, center.y);
+  g.moveTo(center.x, center.y - 15);
+  g.lineTo(center.x, center.y + 15);
   g.stroke();
-  g.lineWidth = 4;
-  g.strokeColor = hexColor('#FFD24A', 235);
+  g.lineWidth = 4.5;
+  g.strokeColor = hexColor('#FFD45A', 245);
   g.circle(center.x, center.y, 11);
   g.stroke();
 }
@@ -264,9 +264,9 @@ export function drawBalanceZone(
 export function drawBalanceMarker(g: Graphics, x: number, y: number, balanced: boolean, active: boolean): void {
   g.clear();
   if (!active) return;
-  const main = balanced ? '#F5B83D' : '#E05252';
-  g.lineWidth = 4;
-  g.strokeColor = hexColor(main, 235);
+  const main = balanced ? '#FFC940' : '#E05252';
+  g.lineWidth = 4.5;
+  g.strokeColor = hexColor(main, 245);
   g.moveTo(x - 22, y);
   g.lineTo(x + 22, y);
   g.moveTo(x, y - 22);
@@ -276,10 +276,10 @@ export function drawBalanceMarker(g: Graphics, x: number, y: number, balanced: b
   g.circle(x, y, 11);
   g.fill();
   g.lineWidth = 4;
-  g.strokeColor = hexColor('#1B2333', 255);
+  g.strokeColor = hexColor('#2B211A', 255);
   g.circle(x, y, 11);
   g.stroke();
-  g.fillColor = hexColor('#FFF8EC', 255);
+  g.fillColor = hexColor('#FFFCF5', 255);
   g.circle(x - 3, y + 3, 3);
   g.fill();
 }
@@ -293,6 +293,140 @@ export function drawShapeTiles(
   for (const cell of layout.cells) {
     drawTileAt(g, cell.x, cell.y, layout.cam.tw, layout.cam.th, colorHex, options);
   }
+}
+
+export interface FootprintBounds {
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface FootprintStyle {
+  /** Fill opacity 0-255 of each occupied cell. */
+  fillAlpha?: number;
+  /** Cream inner outline colour and width. */
+  creamColor?: string;
+  creamWidth?: number;
+  /** Item-colour halo drawn under the cream outline; pass 0 to skip. */
+  haloWidth?: number;
+  /** Boundary inset toward each cell centre (0-1). */
+  inset?: number;
+}
+
+/**
+ * Draw the exact occupied footprint of an item as the union of its cells.
+ * Each cell is filled in the item colour; only edges that border an empty cell
+ * are stroked, so irregular polyominoes (L / T / U / S shapes) get a silhouette
+ * that hugs the real shape instead of a bounding rectangle. Works with the
+ * mirrored (negative-tw) suitcase camera as well as positive tray cameras.
+ */
+export function drawFootprint(
+  g: Graphics,
+  cam: IsoCamera,
+  cells: readonly { x: number; y: number }[],
+  colorHex: string,
+  style: FootprintStyle = {},
+): FootprintBounds {
+  const fillAlpha = style.fillAlpha ?? 86;
+  const creamColor = style.creamColor ?? '#FFFCF5';
+  const creamWidth = style.creamWidth ?? 4;
+  const haloWidth = style.haloWidth ?? 6.5;
+  const inset = style.inset ?? 0.96;
+  if (cells.length === 0) {
+    return { left: 0, right: 0, bottom: 0, top: 0, width: 0, height: 0 };
+  }
+  const key = (x: number, y: number): string => `${x},${y}`;
+  const occupied = new Set<string>();
+  for (const cell of cells) occupied.add(key(cell.x, cell.y));
+
+  let left = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.POSITIVE_INFINITY;
+  let top = Number.NEGATIVE_INFINITY;
+
+  // 1) Fill every occupied cell (full-size so internal seams do not show).
+  for (const cell of cells) {
+    const c00 = isoBoardPoint(cam, cell.x, cell.y);
+    const c10 = isoBoardPoint(cam, cell.x + 1, cell.y);
+    const c11 = isoBoardPoint(cam, cell.x + 1, cell.y + 1);
+    const c01 = isoBoardPoint(cam, cell.x, cell.y + 1);
+    for (const p of [c00, c10, c11, c01]) {
+      left = Math.min(left, p.x);
+      right = Math.max(right, p.x);
+      bottom = Math.min(bottom, p.y);
+      top = Math.max(top, p.y);
+    }
+    fillPolygon(g, [c00, c10, c11, c01], hexColor(colorHex, fillAlpha));
+  }
+
+  // 2) Collect boundary edges where the neighbour cell is empty.
+  const segments: Array<{ a: IsoPoint; b: IsoPoint }> = [];
+  for (const cell of cells) {
+    const center = isoGridToScreen(cam, cell.x, cell.y);
+    const c00 = isoBoardPoint(cam, cell.x, cell.y);
+    const c10 = isoBoardPoint(cam, cell.x + 1, cell.y);
+    const c11 = isoBoardPoint(cam, cell.x + 1, cell.y + 1);
+    const c01 = isoBoardPoint(cam, cell.x, cell.y + 1);
+    const shrink = (p: IsoPoint): IsoPoint => ({
+      x: center.x + (p.x - center.x) * inset,
+      y: center.y + (p.y - center.y) * inset,
+    });
+    if (!occupied.has(key(cell.x + 1, cell.y))) segments.push({ a: shrink(c10), b: shrink(c11) });
+    if (!occupied.has(key(cell.x - 1, cell.y))) segments.push({ a: shrink(c00), b: shrink(c01) });
+    if (!occupied.has(key(cell.x, cell.y + 1))) segments.push({ a: shrink(c01), b: shrink(c11) });
+    if (!occupied.has(key(cell.x, cell.y - 1))) segments.push({ a: shrink(c00), b: shrink(c10) });
+  }
+
+  const strokeSegments = (color: Color, width: number): void => {
+    if (segments.length === 0) return;
+    g.lineWidth = width;
+    g.strokeColor = color;
+    for (const seg of segments) {
+      g.moveTo(seg.a.x, seg.a.y);
+      g.lineTo(seg.b.x, seg.b.y);
+    }
+    g.stroke();
+  };
+  if (haloWidth > 0) strokeSegments(hexColor(colorHex, 255), haloWidth);
+  if (creamWidth > 0) strokeSegments(hexColor(creamColor, 255), creamWidth);
+
+  return { left, right, bottom, top, width: right - left, height: top - bottom };
+}
+
+/** Screen centroid of an item's cells (mean of cell centres). */
+export function footprintCentroid(cam: IsoCamera, cells: readonly { x: number; y: number }[]): IsoPoint {
+  if (cells.length === 0) return { x: 0, y: 0 };
+  let sx = 0;
+  let sy = 0;
+  for (const cell of cells) {
+    const p = isoGridToScreen(cam, cell.x, cell.y);
+    sx += p.x;
+    sy += p.y;
+  }
+  return { x: sx / cells.length, y: sy / cells.length };
+}
+
+/** Cell of an item nearest to the bottom of the screen, for the weight badge. */
+export function footprintBottomPoint(
+  cam: IsoCamera,
+  cells: readonly { x: number; y: number }[],
+): { x: number; y: number } {
+  let best = cells[0] ?? { x: 0, y: 0 };
+  let bestY = Number.NEGATIVE_INFINITY;
+  let bestPoint = { x: 0, y: 0 };
+  for (const cell of cells) {
+    const p = isoGridToScreen(cam, cell.x, cell.y);
+    if (p.y > bestY) {
+      bestY = p.y;
+      best = cell;
+      bestPoint = p;
+    }
+  }
+  void best;
+  return bestPoint;
 }
 
 export function drawHighlightCells(

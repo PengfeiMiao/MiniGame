@@ -76,3 +76,21 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 - 真机 Profiler 绘制批次 / 帧率 / 内存 / 首屏（微信与抖音各 1 台）；若徽章节点/Graphics 导致绘制批次偏高，优先合并图标图集并减少独立 Graphics 节点。
 - 微信小游戏 release 构建（压缩 / 分包后）主包体积（目标 ≤4MB）与首屏时间。
 - 音效接入后的响度与低端机性能。 
+
+## P1 视觉重构（Z 箱体 + 暖阳木桌）与引擎裁剪（2026-12-26 补充）
+
+| 项 | 目标 | 实测 | 结论 |
+| --- | --- | --- | --- |
+| 运行时新背景 `bg/storage_bg_desk@1.5x.png` | ≤350 KB | 1080×1920，**134,027 B**（P1 暖阳木桌烘焙，较旧木纹背景 −215 KB） | ✅ |
+| Z 行李箱板 `board/storage_board_z@2x.png` | 单边 ≤2048 | 560×520，**261,170 B**（Blender Cycles 渲染，7×7 点阵投影 JSON 标定） | ✅ |
+| 物品图标图集 `storage_atlas_icons_01.png` | ≤2048 | 1024×512，249,618 B（沿用） | ✅ |
+| 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 261,170 + 249,618 = **644,815 B（≈0.61 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
+| Web 360×640@2x 流程 | 首页→第 7 关 8 步 3★→结算 | 通过；另测第 1 关 6×6、第 15 关 8×8 平衡关、390×844 高屏；无脚本/引擎报错（仅 favicon 404） | ✅ |
+| 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
+| 微信 release 总体积（P1 + 裁剪） | ≤4 MB（主包） | **2,947,891 B（2.81 MB / 2.69 MiB）**，`build Task Finished`（28 s） | ✅ |
+| 抖音 release 总体积（P1 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **2,921,734 B（2.79 MB / 2.67 MiB）**，`build Task Finished`（28 s） | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **2,921,145 B（2.8 MB）**，已生成新二维码 | ✅ |
+| 抖音预览 | — | `douyinide create-preview-qrcode` 返回 `ok: true`，已生成新二维码 | ✅ |
+| 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
+
+> 说明：release 体积为 `build-release/<platform>/` 目录全部文件字节数合计，与开发者工具预览打包后的数字（压缩方式不同）略有差异。
