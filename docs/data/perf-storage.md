@@ -84,12 +84,12 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 运行时新背景 `bg/storage_bg_desk@1.5x.png` | ≤350 KB | 1080×1920，**134,027 B**（P1 暖阳木桌烘焙，较旧木纹背景 −215 KB） | ✅ |
 | Z 行李箱板 `board/storage_board_z@2x.png` | 单边 ≤2048 | 560×520，**261,170 B**（Blender Cycles 渲染，7×7 点阵投影 JSON 标定） | ✅ |
 | 物品图标图集 `storage_atlas_icons_01.png` | ≤2048 | 1024×512，249,618 B（沿用） | ✅ |
-| 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 261,170 + 249,618 = **644,815 B（≈0.61 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
+| 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 257,858 + 249,618 = **641,503 B（≈0.61 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
 | Web 360×640@2x 流程 | 首页→第 7 关 8 步 3★→结算 | 通过；另测第 1 关 6×6、第 15 关 8×8 平衡关、390×844 高屏；无脚本/引擎报错（仅 favicon 404） | ✅ |
 | 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
-| 微信 release 总体积（P1 + 裁剪） | ≤4 MB（主包） | **2,947,891 B（2.81 MB / 2.69 MiB）**，`build Task Finished`（28 s） | ✅ |
-| 抖音 release 总体积（P1 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **2,921,734 B（2.79 MB / 2.67 MiB）**，`build Task Finished`（28 s） | ✅ |
-| 微信预览包 | — | `cli preview` 成功，预览包 **2,921,145 B（2.8 MB）**，已生成新二维码 | ✅ |
+| 微信 release 总体积（P1 + 裁剪） | ≤4 MB（主包） | **2,944,596 B（2.81 MB / 2.68 MiB）**，`build Task Finished`（28 s） | ✅ |
+| 抖音 release 总体积（P1 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **2,918,439 B（2.78 MB / 2.66 MiB）**，`build Task Finished`（28 s） | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **2,917,872 B（2.8 MB）**，已生成新二维码 | ✅ |
 | 抖音预览 | — | `douyinide create-preview-qrcode` 返回 `ok: true`，已生成新二维码 | ✅ |
 | 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
 

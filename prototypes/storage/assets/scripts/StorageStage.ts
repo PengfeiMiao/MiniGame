@@ -79,16 +79,19 @@ import {
 const { ccclass } = _decorator;
 
 // Z suitcase board render (560x520 @2x) calibration. The projected 7x7 dot grid
-// is stored in art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.json:
+// and lining corners are stored in
+// art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.json:
 //   dot[r][c] = 2x pixel centre of logical cell (col=c, row=r)
-//   column +1 -> (-29.47, +25.52) px, row +1 -> (+29.47, +25.52) px, centre dot (3,3) = (280, 256.47).
+//   column +1 -> (-26.01, +22.53) px, row +1 -> (+26.01, +22.53) px, centre dot (3,3) = (280, 256.8).
+// The Z model uses a square 2.90-unit lining centred on the 7x7 board (2.73 units),
+// leaving an even 0.085-unit clearance on all four edges (margin in the JSON).
 const Z_FRAME_W = 560;
 const Z_FRAME_H = 520;
-const Z_SCALE = 1.1;
-const Z_DOT_STEP_X = 29.47;
-const Z_DOT_STEP_Y = 25.52;
-const Z_CENTER_DOT = { x: 280, y: 256.47 };
-const Z_VISIBLE_HALF_H = 224;
+const Z_SCALE = 1.09;
+const Z_DOT_STEP_X = 26.01;
+const Z_DOT_STEP_Y = 22.53;
+const Z_CENTER_DOT = { x: 280, y: 256.8 };
+const Z_VISIBLE_HALF_H = 225;
 const Z_DOT_OFFSET_X = (Z_FRAME_W / 2 - Z_CENTER_DOT.x) * Z_SCALE;
 const Z_DOT_OFFSET_Y = (Z_FRAME_H / 2 - Z_CENTER_DOT.y) * Z_SCALE;
 

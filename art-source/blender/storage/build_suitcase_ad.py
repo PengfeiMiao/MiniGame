@@ -187,7 +187,13 @@ def build_y(coll, root):
 
 
 def build_z(coll, root):
-    """Z · 圆润橙边轻旅箱：D 圆润轮廓 + 加厚橙色包边/提手 + 奶油高光条 + 黄色搭扣。"""
+    """Z · 圆润橙边轻旅箱：D 圆润轮廓 + 加厚橙色包边/提手 + 奶油高光条 + 黄色搭扣。
+
+    The 7x7 logical board spans 7 * 0.39 = 2.73 units. Inner lining is a square of
+    2.90 units centered on the dot grid, so every edge keeps a 0.085-unit clear
+    margin (about 6 px at 2x render / 7 px on screen) between the outer cell
+    footprint and the lining wall — no edge is tighter or looser than another.
+    """
     cream = new_material("Z_Cream", argb((0.95, 0.84, 0.64)), roughness=0.44, coat=0.3)
     cream_dark = new_material("Z_CreamDark", argb((0.80, 0.65, 0.42)), roughness=0.5, coat=0.2)
     orange = mat_orange("Z_Orange")
@@ -195,9 +201,9 @@ def build_z(coll, root):
     yellow = mat_yellow("Z_Yellow")
     lining, lining_edge, dot, zip_mat = mat_lining("Z_Lining"), mat_lining_edge("Z_LiningEdge"), mat_dot("Z_Dot", cream=True), mat_zip("Z_Zip")
 
-    ox, oy = 3.16, 2.94
+    ox, oy = 3.40, 3.40
     half_x, half_y = ox / 2, oy / 2
-    base_h, wall_h, wall_t = 0.42, 0.36, 0.26
+    base_h, wall_h, wall_t = 0.42, 0.36, 0.24
     add_rounded(coll, root, "Base", (ox, oy, base_h), (0, 0, base_h / 2), cream, bevel=0.23)
     z_wall = base_h + wall_h / 2
     add_rounded(coll, root, "RimF", (ox, wall_t, wall_h), (0, -half_y + wall_t / 2, z_wall), orange, bevel=0.14)
@@ -219,8 +225,12 @@ def build_z(coll, root):
     add_rounded(coll, root, "ZipL", (0.045, oy - 0.62, 0.035), (-half_x + 0.03, 0, rim_z + 0.065), zip_mat, bevel=0.012)
     add_rounded(coll, root, "ZipR", (0.045, oy - 0.62, 0.035), (half_x - 0.03, 0, rim_z + 0.065), zip_mat, bevel=0.012)
 
-    inner_x = ox - 2 * wall_t - 0.05
-    inner_y = oy - 2 * wall_t - 0.05
+    # Square lining exactly centered on the 7x7 dot grid (2.73 units) + 0.085 margin per side.
+    inner_x = 2.90
+    inner_y = 2.90
+    root["inner_x"] = inner_x
+    root["inner_y"] = inner_y
+    root["cell"] = 0.39
     floor_z = base_h + 0.03
     add_lining(coll, root, inner_x, inner_y, floor_z, lining, lining_edge, dot, cell=0.39)
     add_panels(coll, root, inner_x, inner_y, base_h + 0.05, wall_h - 0.10, lining_edge)
@@ -246,19 +256,29 @@ def dot_coordinates(root, scene, floor_top):
     view_w = ortho
     view_h = ortho * RES_H / RES_W
     cam_inv = cam.matrix_world.inverted()
-    cell = 0.4 if root.get("cell", 0.4) else 0.4
+
+    def project(lx, ly, z):
+        world = root.matrix_world @ Vector((lx, ly, z))
+        pc = cam_inv @ world
+        return [round((pc.x / view_w + 0.5) * RES_W, 2), round((0.5 - pc.y / view_h) * RES_H, 2)]
+
+    cell = float(root.get("cell", 0.39))
     dots = []
     for row in range(7):
-        line = []
-        for col in range(7):
-            local = Vector((-cell * 3 + col * cell, -cell * 3 + row * cell, floor_top + 0.02))
-            world = root.matrix_world @ local
-            pc = cam_inv @ world
-            px = (pc.x / view_w + 0.5) * RES_W
-            py = (0.5 - pc.y / view_h) * RES_H
-            line.append([round(px, 2), round(py, 2)])
-        dots.append(line)
-    return dots
+        dots.append([project(-cell * 3 + col * cell, -cell * 3 + row * cell, floor_top + 0.02) for col in range(7)])
+    inner_x = float(root.get("inner_x", 0.0)) or 7 * cell
+    inner_y = float(root.get("inner_y", 0.0)) or 7 * cell
+    hx, hy = inner_x / 2.0, inner_y / 2.0
+    # Lining floor corners in the same projected space: top, left, bottom, right (as seen on screen).
+    lining = [project(-hx, -hy, floor_top), project(hx, -hy, floor_top), project(hx, hy, floor_top), project(-hx, hy, floor_top)]
+    return {
+        "dots": dots,
+        "lining": lining,
+        "cell": round(cell, 4),
+        "inner": [round(inner_x, 4), round(inner_y, 4)],
+        # Clearance between the outer edge of a 7x7 board cell and the lining wall (world units).
+        "margin": round((min(inner_x, inner_y) - 7 * cell) / 2.0, 4),
+    }
 
 
 def main():
@@ -296,11 +316,11 @@ def main():
         coll, root = make_subject()
         floor_top = BUILDERS[key](coll, root)
         frame_subject(coll, root, scene)
-        dots = dot_coordinates(root, scene, floor_top)
+        geo = dot_coordinates(root, scene, floor_top)
         out_png = OUT_DIR / f"storage_suitcase_study_{key}@2x.png"
         scene.render.filepath = str(out_png)
         bpy.ops.render.render(write_still=True)
-        meta = {"key": key, "width": RES_W, "height": RES_H, "dots": dots}
+        meta = {"key": key, "width": RES_W, "height": RES_H, **geo}
         (OUT_DIR / f"storage_suitcase_study_{key}@2x.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
         print(f"[suitcase-ad] rendered {key} -> {out_png}")
         for obj in list(coll.objects):
