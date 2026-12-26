@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #1b1b1b; }
+body { font-family: "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
+.board { width: 1192px; height: 1128px; padding: 22px 40px 40px; position: relative; overflow: hidden; }
+.board-head { height: 98px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding-left: 4px; }
+.board-head .name { font-size: 34px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; }
+.board-head .tag { font-size: 19px; opacity: .92; white-space: nowrap; }
+.board-body { display: flex; gap: 32px; margin-top: 14px; }
+.slot { width: 540px; height: 960px; border-radius: 30px; overflow: hidden; position: relative; box-shadow: 0 18px 42px rgba(0,0,0,.32); }
+.slot .phone { width: 720px; height: 1280px; transform: scale(.75); transform-origin: top left; position: absolute; left: 0; top: 0; overflow: hidden; }
+.board[data-page="p1"] .board-head .name, .board[data-page="p1"] .board-head .tag { color: #FFFCF5; }
+.board[data-page="p2"] .board-head .name, .board[data-page="p2"] .board-head .tag { color: #FFFCF5; }
+.board[data-page="p3"] .board-head .name, .board[data-page="p3"] .board-head .tag { color: #FFFCF5; }
+
+.theme-p1, .theme-p2, .theme-p3 { color: #2B211A; }
+.theme-p1 .bg, .theme-p2 .bg, .theme-p3 .bg { position: absolute; inset: 0; overflow: hidden; }
+.wall { position: absolute; left: 0; right: 0; top: 0; height: 800px; background: linear-gradient(180deg, #FCF4E7 0%, #F5EBDD 60%, #F0DFC8 100%); }
+.desk { position: absolute; left: 0; right: 0; bottom: 0; height: 580px; background: linear-gradient(180deg, #F1DCBA 0%, #E4C89D 40%, #D4B280 100%); }
+.desk:before { content: ""; position: absolute; inset: 0; background-image: repeating-linear-gradient(0deg, rgba(120,80,40,.10) 0 2px, transparent 2px 118px); }
+.desk:after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 16px; background: linear-gradient(180deg, rgba(110,70,30,.20), rgba(110,70,30,0)); }
+.windowglow { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(255,233,170,.85) 0%, rgba(255,233,170,0) 68%); }
+.windowglow.w1 { width: 540px; height: 540px; right: -160px; top: -170px; }
+.windowglow.w2 { width: 380px; height: 380px; left: -130px; bottom: 330px; opacity: .7; }
+.sunball { position: absolute; width: 290px; height: 290px; border-radius: 50%; background: #FFC940; right: -80px; top: -90px; opacity: .95; }
+
+/* ---------- shared suitcase render + overlay ---------- */
+.suitcase { position: absolute; left: 34px; top: 140px; width: 652px; height: 605px; }
+.suitcase .suitcase-render { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 20px 15px rgba(90,55,20,.26)); }
+.suitcase .suitcase-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.suitcase .prop { position: absolute; object-fit: contain; filter: drop-shadow(0 5px 4px rgba(20,40,30,.42)); }
+
+/* ---------- p1 · 暖阳木桌实景 (J) ---------- */
+.theme-p1 .home-shell { position: relative; z-index: 2; padding: 128px 38px 0; text-align: center; }
+.theme-p1 h1 { display: inline-block; font-size: 48px; font-weight: 900; letter-spacing: 5px; color: #FF7A2F; -webkit-text-stroke: 6px #2B211A; paint-order: stroke fill; text-shadow: 0 5px 0 #2B211A; line-height: 1.15; transform: rotate(-1deg); }
+.theme-p1 .sub { margin-top: 18px; font-size: 26px; font-weight: 800; color: #6B4C36; letter-spacing: 2px; }
+.theme-p1 .tagstat { position: relative; display: inline-flex; align-items: center; gap: 14px; margin-top: 24px; padding: 13px 26px 13px 44px; border-radius: 16px; background: #FFFCF5; border: 2px solid #E6D2B4; box-shadow: 0 6px 0 #C9A97A, 0 12px 18px rgba(100,66,30,.16); font-size: 22px; font-weight: 800; color: #2B211A; transform: rotate(-1.5deg); }
+.theme-p1 .tagstat:before { content: ""; position: absolute; left: 14px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: #EAD7BC; border: 3px solid #C9A97A; }
+.theme-p1 .tagstat b { color: #FF7A2F; font-size: 25px; }
+.theme-p1 .tagstat .star { color: #FFC940; -webkit-text-stroke: 1.2px #9A6B10; }
+.theme-p1 .grid-wrap { position: relative; margin-top: 34px; padding: 22px 20px 26px; border-radius: 34px; background: rgba(255,252,245,.5); border: 2px solid rgba(201,169,122,.45); box-shadow: inset 0 2px 0 rgba(255,255,255,.6); }
+.theme-p1 .level-grid { width: 602px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 140px); gap: 18px 14px; }
+.theme-p1 .lvl { position: relative; width: 140px; height: 102px; border-radius: 22px; background: linear-gradient(180deg, #FFFCF5 0%, #FFF4E1 100%); border: 2px solid #E5CDA8; box-shadow: 0 7px 0 #C9A97A, 0 12px 16px rgba(100,66,30,.18); text-align: center; }
+.theme-p1 .lvl:before { content: ""; position: absolute; left: 12px; right: 12px; top: 6px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.95); }
+.theme-p1 .lvl .tier { position: absolute; right: -2px; top: -2px; height: 28px; padding: 0 11px 0 12px; border-radius: 0 20px 0 16px; font-size: 14px; font-weight: 800; line-height: 28px; color: #2B211A; letter-spacing: 1px; background: #8EDFA4; }
+.theme-p1 .lvl .num { display: block; padding-top: 20px; font-size: 44px; font-weight: 900; line-height: 1; color: #2B211A; }
+.theme-p1 .lvl .stars { display: block; margin-top: 7px; font-size: 20px; line-height: 1; letter-spacing: 2px; color: #FFC940; -webkit-text-stroke: 1.2px #9A6B10; }
+.theme-p1 .lvl .stars .off { color: #E8DAC4; -webkit-text-stroke: 0; }
+.theme-p1 .lvl.tutorial .tier { background: #8EDFA4; }
+.theme-p1 .lvl.intermediate .tier { background: #8AD8F8; }
+.theme-p1 .lvl.challenge .tier { background: #FFB07A; }
+.theme-p1 .lvl.tutorial { box-shadow: 0 7px 0 #66BB6A, 0 12px 16px rgba(70,130,80,.18); border-color: #CBE9D3; }
+.theme-p1 .lvl.intermediate { box-shadow: 0 7px 0 #4FC3F7, 0 12px 16px rgba(60,130,170,.18); border-color: #C9E8F6; }
+.theme-p1 .lvl.challenge { box-shadow: 0 7px 0 #FF7A2F, 0 12px 16px rgba(170,90,30,.18); border-color: #F8D6BE; }
+.theme-p1 .lvl.next { background: #FFF7D6; outline: 4px solid #FF7A2F; outline-offset: 2px; transform: rotate(-1.5deg) scale(1.03); }
+.theme-p1 .lvl.locked { background: #EADBC5; border: 2px dashed #C9B69A; box-shadow: 0 4px 0 #D8C7AE; }
+.theme-p1 .lvl.locked .tier { display: none; }
+.theme-p1 .lvl.locked .num { color: #B7A48D; font-size: 36px; padding-top: 18px; }
+.theme-p1 .lvl.locked .stars { color: #D1C0A8; -webkit-text-stroke: 0; }
+.theme-p1 .lvl.locked .stars .off { color: #D1C0A8; }
+.theme-p1 .home-foot { display: inline-block; margin-top: 26px; padding: 9px 22px; border-radius: 999px; background: rgba(255,252,245,.86); border: 2px solid #E6D2B4; font-size: 21px; font-weight: 700; color: #8C7A6B; }
+
+.theme-p1 .hud-back { position: absolute; z-index: 4; left: 26px; top: 54px; width: 84px; height: 84px; border-radius: 50%; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 6px 0 #C9A97A, 0 12px 18px rgba(90,55,20,.18); display: flex; align-items: center; justify-content: center; }
+.theme-p1 .hud-back svg { width: 36px; height: 36px; }
+.theme-p1 .hud-title { position: absolute; z-index: 4; left: 50%; top: 50px; transform: translateX(-50%); padding: 10px 34px 11px; border-radius: 999px; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 6px 0 #C9A97A, 0 12px 18px rgba(90,55,20,.18); text-align: center; min-width: 280px; }
+.theme-p1 .hud-title .t { font-size: 44px; font-weight: 900; color: #2B211A; line-height: 1.02; letter-spacing: 1px; }
+.theme-p1 .hud-title .s { font-size: 21px; color: #8C7A6B; font-weight: 700; margin-top: 2px; }
+.theme-p1 .gauge { position: absolute; z-index: 4; right: 22px; top: 60px; width: 158px; height: 68px; border-radius: 999px; background: #EAF6EF; border: 2.5px solid #9FD4B9; box-shadow: 0 6px 0 #C9A97A, 0 12px 18px rgba(70,100,80,.16); padding: 6px 11px; }
+.theme-p1 .gauge .gl { font-size: 16px; font-weight: 800; color: #2E6B54; line-height: 1; }
+.theme-p1 .gauge .track { position: absolute; left: 13px; bottom: 12px; width: 82px; height: 14px; border-radius: 10px; background: #FFFCF5; border: 2px solid #8FCBAE; }
+.theme-p1 .gauge .band { position: absolute; left: 18px; top: 31px; width: 56px; height: 8px; border-radius: 6px; background: #8EDFA4; }
+.theme-p1 .gauge .bubble { position: absolute; left: 55px; bottom: 10px; width: 18px; height: 18px; border-radius: 50%; background: #3FA66B; border: 2.5px solid #2B211A; }
+.theme-p1 .gauge .state { position: absolute; right: 12px; bottom: 13px; font-size: 23px; font-weight: 900; color: #2E8C5C; }
+.theme-p1 .tray-pill { position: absolute; z-index: 3; left: 50%; top: 838px; transform: translateX(-50%); padding: 8px 22px; border-radius: 999px; background: #FFFCF5; border: 2px solid #E6D2B4; box-shadow: 0 4px 0 #C9A97A; font-size: 21px; font-weight: 800; color: #5E4735; white-space: nowrap; }
+.theme-p1 .tray-pill b { color: #FF7A2F; }
+.theme-p1 .scatter-item { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; }
+.theme-p1 .scatter-item img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 10px 6px rgba(90,50,20,.34)); }
+.theme-p1 .scatter-item .w { position: absolute; right: -4px; bottom: 2px; width: 36px; height: 36px; border-radius: 50%; background: #FF7A2F; color: #FFFCF5; border: 2.5px solid #FFFCF5; box-shadow: 0 2px 4px rgba(120,50,10,.3); font-size: 21px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.theme-p1 .actions { position: absolute; z-index: 4; left: 0; right: 0; bottom: 68px; display: flex; justify-content: center; gap: 18px; }
+.theme-p1 .btn { width: 190px; height: 88px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; letter-spacing: 2px; border: 2.5px solid #E0C7A2; }
+.theme-p1 .btn.sec { background: #FFFCF5; color: #2B211A; box-shadow: 0 6px 0 #C9A97A; }
+.theme-p1 .btn.sec.dis { background: #EDE2D2; border-color: #D9C7AD; color: #B6A590; box-shadow: 0 6px 0 #D4C1A5; }
+.theme-p1 .btn.pri { background: #FF7A2F; color: #FFFCF5; border-color: #D95E18; box-shadow: 0 6px 0 #C45512; }
+
+/* ---------- p2 · 收纳手账 (K) ---------- */
+.theme-p2 .book { position: absolute; z-index: 2; left: 46px; right: 46px; top: 116px; height: 1016px; border-radius: 30px; background: #FFFCF5; border: 3px solid #E6D2B4; box-shadow: 10px 12px 0 #E8D7BE, 10px 16px 0 #C9A97A, 0 22px 30px rgba(90,55,20,.22); }
+.theme-p2 .book:before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 26px; border-radius: 27px 0 0 27px; background: linear-gradient(90deg, #2F6652 0 18px, #3A7D63 18px 26px); }
+.theme-p2 .book:after { content: ""; position: absolute; left: 36px; top: 22px; bottom: 22px; border-left: 2px dashed #E3D2B8; }
+.theme-p2 .home-shell { position: relative; z-index: 3; padding: 44px 40px 0 74px; text-align: center; }
+.theme-p2 h1 { display: inline-block; margin-top: 24px; padding: 4px 26px 6px; font-size: 48px; font-weight: 900; letter-spacing: 5px; color: #FFFCF5; background: #FF7A2F; border-radius: 16px; box-shadow: 0 5px 0 #C45512; transform: rotate(-1.5deg); line-height: 1.25; }
+.theme-p2 .sub { margin-top: 18px; font-size: 26px; font-weight: 800; color: #6B4C36; letter-spacing: 2px; }
+.theme-p2 .stamprow { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
+.theme-p2 .stampstat { padding: 10px 20px; border-radius: 14px; border: 2px dashed #C9A97A; background: #FFF6E1; font-size: 21px; font-weight: 800; color: #2B211A; }
+.theme-p2 .stampstat b { color: #FF7A2F; font-size: 24px; }
+.theme-p2 .stampstat .star { color: #FFC940; -webkit-text-stroke: 1.1px #9A6B10; }
+.theme-p2 .level-grid { width: 576px; margin: 26px auto 0; display: grid; grid-template-columns: repeat(4, 132px); gap: 16px 16px; }
+.theme-p2 .lvl { position: relative; width: 132px; height: 102px; border-radius: 14px; background: #FFFBF1; border: 3px dotted #C9A97A; box-shadow: 0 5px 0 rgba(201,169,122,.55), 0 10px 14px rgba(100,66,30,.13); text-align: center; }
+.theme-p2 .lvl .tier { position: absolute; left: -3px; top: -3px; height: 26px; padding: 0 9px 0 10px; border-radius: 14px 0 13px 0; font-size: 13px; font-weight: 800; line-height: 26px; color: #2B211A; background: #8EDFA4; letter-spacing: 1px; }
+.theme-p2 .lvl .num { display: block; padding-top: 20px; font-size: 40px; font-weight: 900; line-height: 1; color: #2B211A; }
+.theme-p2 .lvl .stars { display: block; margin-top: 8px; font-size: 19px; line-height: 1; letter-spacing: 2px; color: #FFC940; -webkit-text-stroke: 1.1px #9A6B10; }
+.theme-p2 .lvl .stars .off { color: #E8DAC4; -webkit-text-stroke: 0; }
+.theme-p2 .lvl.tutorial { background: #E9F8EC; border-color: #66BB6A; }
+.theme-p2 .lvl.intermediate { background: #E8F7FE; border-color: #4FC3F7; }
+.theme-p2 .lvl.challenge { background: #FFF0E2; border-color: #FF7A2F; }
+.theme-p2 .lvl.tutorial .tier { background: #8EDFA4; }
+.theme-p2 .lvl.intermediate .tier { background: #8AD8F8; }
+.theme-p2 .lvl.challenge .tier { background: #FFB07A; }
+.theme-p2 .lvl.next { outline: 4px solid #FFC940; outline-offset: 2px; transform: rotate(-1.5deg); }
+.theme-p2 .lvl.locked { background: #EFE4D3; border-color: #C9B69A; box-shadow: 0 3px 0 rgba(201,182,154,.5); }
+.theme-p2 .lvl.locked .tier { display: none; }
+.theme-p2 .lvl.locked .num { color: #B7A48D; font-size: 34px; padding-top: 18px; }
+.theme-p2 .lvl.locked .stars { color: #D1C0A8; -webkit-text-stroke: 0; }
+.theme-p2 .lvl.locked .stars .off { color: #D1C0A8; }
+.theme-p2 .home-foot { display: inline-block; margin-top: 26px; padding: 9px 22px; border-radius: 999px; background: #FFC940; color: #2B211A; font-size: 21px; font-weight: 900; letter-spacing: 1px; box-shadow: 0 4px 0 #D98A1A; }
+
+.theme-p2 .hud { position: absolute; z-index: 4; left: 24px; right: 24px; top: 46px; height: 100px; border-radius: 28px; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 7px 0 #C9A97A, 0 14px 20px rgba(90,55,20,.2); display: flex; align-items: center; padding: 0 14px; }
+.theme-p2 .hud:before { content: ""; position: absolute; left: 34px; top: -22px; width: 26px; height: 26px; border-radius: 50%; background: #E8D7BE; border: 4px solid #C9A97A; z-index: -1; }
+.theme-p2 .hud .back { width: 84px; height: 78px; border-radius: 20px; background: #3A7D63; color: #FFFCF5; display: flex; align-items: center; justify-content: center; font-size: 23px; font-weight: 800; }
+.theme-p2 .hud-mid { flex: 1; text-align: center; padding-right: 6px; }
+.theme-p2 .hud-mid .t { font-size: 44px; font-weight: 900; color: #2B211A; letter-spacing: 1px; line-height: 1.03; }
+.theme-p2 .hud-mid .s { font-size: 22px; color: #8C7A6B; font-weight: 700; margin-top: 2px; }
+.theme-p2 .gauge { width: 164px; height: 68px; border-radius: 20px; background: #FFF3D2; border: 2px solid #E0BE7A; padding: 6px 10px; position: relative; }
+.theme-p2 .gauge .gl { font-size: 16px; font-weight: 800; color: #7A4A12; line-height: 1; }
+.theme-p2 .gauge .track { position: absolute; left: 12px; bottom: 12px; width: 88px; height: 14px; border-radius: 10px; background: #FFFCF5; border: 2px solid #D9B56E; }
+.theme-p2 .gauge .band { position: absolute; left: 18px; top: 31px; width: 60px; height: 8px; border-radius: 6px; background: #8EDFA4; }
+.theme-p2 .gauge .bubble { position: absolute; left: 60px; bottom: 10px; width: 18px; height: 18px; border-radius: 50%; background: #3FA66B; border: 2.5px solid #2B211A; }
+.theme-p2 .gauge .state { position: absolute; right: 12px; bottom: 13px; font-size: 23px; font-weight: 900; color: #2E8C5C; }
+.theme-p2 .tray { position: absolute; z-index: 3; left: 24px; right: 24px; top: 856px; height: 242px; border-radius: 30px; background: #FFC940; border: 3px solid #D98A1A; box-shadow: 0 9px 0 #C17A12, 0 16px 24px rgba(110,66,20,.26); }
+.theme-p2 .tray:before { content: ""; position: absolute; left: 16px; right: 16px; top: 10px; height: 8px; border-radius: 8px; background: rgba(255,255,255,.5); }
+.theme-p2 .tray .tray-head { position: absolute; left: 22px; top: -17px; padding: 7px 18px; border-radius: 99px; background: #3A7D63; border: 2.5px solid #23503E; color: #FFFCF5; font-size: 20px; font-weight: 900; letter-spacing: 2px; }
+.theme-p2 .tray .tray-head b { color: #FFC940; }
+.theme-p2 .tray-items { position: absolute; left: 14px; right: 14px; top: 48px; bottom: 6px; display: flex; align-items: center; justify-content: space-around; }
+.theme-p2 .tray-item { position: relative; width: 148px; height: 146px; display: flex; align-items: center; justify-content: center; }
+.theme-p2 .tray-item img { width: 136px; height: 136px; object-fit: contain; filter: drop-shadow(0 9px 5px rgba(120,60,10,.32)); }
+.theme-p2 .tray-item .w { position: absolute; right: 4px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; background: #3A7D63; color: #FFFCF5; border: 2.5px solid #FFFCF5; font-size: 21px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.theme-p2 .actions { position: absolute; z-index: 4; left: 0; right: 0; bottom: 68px; display: flex; justify-content: center; gap: 18px; }
+.theme-p2 .btn { width: 190px; height: 88px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; letter-spacing: 2px; border: 2.5px solid #E0C7A2; }
+.theme-p2 .btn.sec { background: #FFFCF5; color: #2B211A; box-shadow: 0 6px 0 #C9A97A; }
+.theme-p2 .btn.sec.dis { background: #EDE2D2; border-color: #D9C7AD; color: #B6A590; box-shadow: 0 6px 0 #D4C1A5; }
+.theme-p2 .btn.pri { background: #FF7A2F; color: #FFFCF5; border-color: #D95E18; box-shadow: 0 6px 0 #C45512; }
+
+/* ---------- p3 · 收纳抽屉柜 (L) ---------- */
+.theme-p3 .home-shell { position: relative; z-index: 2; padding-top: 124px; text-align: center; }
+.theme-p3 h1 { display: inline-block; font-size: 48px; font-weight: 900; letter-spacing: 5px; color: #FFFCF5; background: #FF7A2F; padding: 8px 30px 10px; border-radius: 20px; border: 3px solid #C45512; box-shadow: 0 7px 0 #B94E10; transform: rotate(-1deg); line-height: 1.15; }
+.theme-p3 .sub { margin-top: 18px; font-size: 26px; font-weight: 800; color: #6B4C36; letter-spacing: 2px; }
+.theme-p3 .stats { display: inline-flex; align-items: center; gap: 18px; margin-top: 18px; padding: 11px 26px; border-radius: 999px; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 5px 0 #C9A97A; font-size: 22px; font-weight: 900; color: #2B211A; }
+.theme-p3 .stats b { color: #FF7A2F; font-size: 25px; }
+.theme-p3 .stats .star { color: #FFC940; -webkit-text-stroke: 1.2px #9A6B10; }
+.theme-p3 .cabinet { position: relative; width: 660px; margin: 24px auto 0; padding: 26px 20px 28px; border-radius: 36px; background: linear-gradient(180deg, #F8E3BC 0%, #F0D19B 100%); border: 3px solid #C9A97A; box-shadow: 0 10px 0 #B08A5A, 0 18px 26px rgba(90,55,20,.24); }
+.theme-p3 .cabinet:before { content: ""; position: absolute; left: 16px; right: 16px; top: 8px; height: 10px; border-radius: 10px; background: rgba(255,255,255,.6); }
+.theme-p3 .level-grid { width: 612px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 138px); gap: 18px 20px; }
+.theme-p3 .lvl { position: relative; width: 138px; height: 96px; border-radius: 16px; background: linear-gradient(180deg, #FFFCF5 0%, #FFF3DF 100%); border: 2.5px solid #D9B98C; box-shadow: 0 5px 0 #B08A5A, inset 0 2px 0 rgba(255,255,255,.9); text-align: center; }
+.theme-p3 .lvl .tier { position: absolute; right: -3px; top: -3px; height: 26px; padding: 0 9px 0 10px; border-radius: 0 15px 0 13px; font-size: 13px; font-weight: 800; line-height: 26px; color: #2B211A; background: #8EDFA4; letter-spacing: 1px; }
+.theme-p3 .lvl .num { display: block; padding-top: 16px; font-size: 40px; font-weight: 900; line-height: 1; color: #2B211A; }
+.theme-p3 .lvl .stars { display: block; margin-top: 4px; font-size: 17px; line-height: 1; letter-spacing: 2px; color: #FFC940; -webkit-text-stroke: 1px #9A6B10; }
+.theme-p3 .lvl .stars .off { color: #E8DAC4; -webkit-text-stroke: 0; }
+.theme-p3 .lvl .handle { position: absolute; left: 50%; bottom: 7px; width: 46px; height: 9px; margin-left: -23px; border-radius: 99px; background: #C9A97A; box-shadow: inset 0 -2px 0 rgba(90,55,20,.25); }
+.theme-p3 .lvl.tutorial .tier { background: #8EDFA4; }
+.theme-p3 .lvl.intermediate .tier { background: #8AD8F8; }
+.theme-p3 .lvl.challenge .tier { background: #FFB07A; }
+.theme-p3 .lvl.next { background: #FFF7D6; outline: 4px solid #FF7A2F; outline-offset: 2px; }
+.theme-p3 .lvl.next .handle { background: #FF7A2F; }
+.theme-p3 .lvl.locked { background: #E3D0B2; border: 2.5px dashed #B79C78; box-shadow: 0 4px 0 #C9B08C; }
+.theme-p3 .lvl.locked .tier { display: none; }
+.theme-p3 .lvl.locked .num { color: #A68E6E; font-size: 34px; padding-top: 18px; }
+.theme-p3 .lvl.locked .stars { display: none; }
+.theme-p3 .lvl.locked .handle { background: #B79C78; }
+.theme-p3 .home-foot { display: inline-block; margin-top: 24px; padding: 9px 22px; border-radius: 999px; background: #FFFCF5; border: 2px solid #E6D2B4; font-size: 21px; font-weight: 800; color: #8C7A6B; }
+
+.theme-p3 .hud { position: absolute; z-index: 4; left: 20px; right: 20px; top: 46px; height: 100px; border-radius: 30px; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 7px 0 #C9A97A, 0 14px 20px rgba(90,55,20,.2); display: flex; align-items: center; padding: 0 14px; }
+.theme-p3 .hud .back { width: 84px; height: 78px; border-radius: 22px; background: #FF7A2F; color: #FFFCF5; box-shadow: 0 4px 0 #C45512; display: flex; align-items: center; justify-content: center; font-size: 23px; font-weight: 800; }
+.theme-p3 .hud-mid { flex: 1; text-align: center; padding-right: 6px; }
+.theme-p3 .hud-mid .t { font-size: 44px; font-weight: 900; color: #2B211A; letter-spacing: 1px; line-height: 1.03; }
+.theme-p3 .hud-mid .s { font-size: 22px; color: #8C7A6B; font-weight: 700; margin-top: 2px; }
+.theme-p3 .gauge { width: 164px; height: 68px; border-radius: 22px; background: #EAF6EF; border: 2px solid #9FD4B9; padding: 6px 10px; position: relative; }
+.theme-p3 .gauge .gl { font-size: 16px; font-weight: 800; color: #2E6B54; line-height: 1; }
+.theme-p3 .gauge .track { position: absolute; left: 12px; bottom: 12px; width: 88px; height: 14px; border-radius: 10px; background: #FFFCF5; border: 2px solid #8FCBAE; }
+.theme-p3 .gauge .band { position: absolute; left: 18px; top: 31px; width: 60px; height: 8px; border-radius: 6px; background: #8EDFA4; }
+.theme-p3 .gauge .bubble { position: absolute; left: 60px; bottom: 10px; width: 18px; height: 18px; border-radius: 50%; background: #3FA66B; border: 2.5px solid #2B211A; }
+.theme-p3 .gauge .state { position: absolute; right: 12px; bottom: 13px; font-size: 23px; font-weight: 900; color: #2E8C5C; }
+.theme-p3 .tray { position: absolute; z-index: 3; left: 24px; right: 24px; top: 866px; height: 236px; border-radius: 30px; background: #3A7D63; border: 3px solid #23503E; box-shadow: 0 8px 0 #1E4435, 0 16px 24px rgba(30,60,45,.28); }
+.theme-p3 .tray .tray-head { position: absolute; left: 20px; top: -17px; padding: 7px 18px; border-radius: 99px; background: #FFC940; border: 2.5px solid #2B211A; color: #2B211A; font-size: 20px; font-weight: 900; letter-spacing: 2px; }
+.theme-p3 .tray-items { position: absolute; left: 14px; right: 14px; top: 46px; bottom: 6px; display: flex; align-items: center; justify-content: space-around; }
+.theme-p3 .tray-item { position: relative; width: 146px; height: 146px; display: flex; align-items: center; justify-content: center; }
+.theme-p3 .tray-item img { width: 134px; height: 134px; object-fit: contain; filter: drop-shadow(0 8px 5px rgba(10,30,20,.45)); }
+.theme-p3 .tray-item .w { position: absolute; right: 6px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; background: #FFC940; color: #2B211A; border: 2.5px solid #2B211A; font-size: 21px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.theme-p3 .actions { position: absolute; z-index: 4; left: 0; right: 0; bottom: 68px; display: flex; justify-content: center; gap: 18px; }
+.theme-p3 .btn { width: 190px; height: 88px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; letter-spacing: 2px; border: 2.5px solid #E0C7A2; }
+.theme-p3 .btn.sec { background: #FFFCF5; color: #2B211A; box-shadow: 0 6px 0 #C9A97A; }
+.theme-p3 .btn.sec.dis { background: #EDE2D2; border-color: #D9C7AD; color: #B6A590; box-shadow: 0 6px 0 #D4C1A5; }
+.theme-p3 .btn.pri { background: linear-gradient(180deg,#FFC940 0%,#FF9E2C 100%); color: #2B211A; border-color: #D97D12; box-shadow: 0 6px 0 #C06A0C; }
+</style></head>
+  <body><div class="board" data-page="p2" style="background:#3A7D63;">
+    <div class="board-head"><div class="name">方案 2 · 收纳手账 × 圆润橙边轻旅箱</div><div class="tag">K 手账邮票关卡版式 + A/D 混合箱体 Z：圆润奶油箱、加厚橙色包边、奶油点阵</div></div>
+    <div class="board-body"><div class="slot"><div class="phone theme-p2 home"><div class="bg"><div class="wall"></div><div class="windowglow w1"></div><div class="windowglow w2"></div><div class="desk"></div></div>
+      <div class="book"></div>
+      <div class="home-shell"><h1>装箱时刻</h1><div class="sub">把行李稳稳装进箱子</div>
+        <div class="stamprow"><span class="stampstat">已通关 <b>6</b>/24</span><span class="stampstat">已收集 <span class="star">★</span> <b>14</b>/72</span></div>
+        <div class="level-grid"><div class="lvl tutorial"><span class="tier">引导</span><span class="num">1</span><span class="stars">★★★</span></div><div class="lvl tutorial"><span class="tier">引导</span><span class="num">2</span><span class="stars">★★★</span></div><div class="lvl tutorial"><span class="tier">引导</span><span class="num">3</span><span class="stars">★★<span class="off">★</span></span></div><div class="lvl tutorial"><span class="tier">引导</span><span class="num">4</span><span class="stars">★★★</span></div><div class="lvl tutorial"><span class="tier">引导</span><span class="num">5</span><span class="stars">★★<span class="off">★</span></span></div><div class="lvl tutorial"><span class="tier">引导</span><span class="num">6</span><span class="stars">★<span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate next"><span class="tier">进阶</span><span class="num">7</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">8</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">9</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">10</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">11</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">12</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">13</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">14</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">15</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">16</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">17</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl intermediate locked"><span class="tier">进阶</span><span class="num">18</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl challenge locked"><span class="tier">挑战</span><span class="num">19</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl challenge locked"><span class="tier">挑战</span><span class="num">20</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl challenge locked"><span class="tier">挑战</span><span class="num">21</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl challenge locked"><span class="tier">挑战</span><span class="num">22</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl challenge locked"><span class="tier">挑战</span><span class="num">23</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div><div class="lvl challenge locked"><span class="tier">挑战</span><span class="num">24</span><span class="stars"><span class="off">★</span><span class="off">★</span><span class="off">★</span></span></div></div>
+        <div class="home-foot">拖拽入箱 · 点击旋转 · 放稳拿三星</div>
+      </div></div></div><div class="slot"><div class="phone theme-p2 game"><div class="bg"><div class="wall"></div><div class="windowglow w1"></div><div class="windowglow w2"></div><div class="desk"></div></div>
+      <div class="hud"><div class="back">关卡</div><div class="hud-mid"><div class="t">第 7 关</div><div class="s">剩余 4 件</div></div><div class="gauge"><div class="gl">平衡 ±35%</div><div class="track"></div><div class="band"></div><div class="bubble"></div><div class="state">稳</div></div></div>
+      <div class="suitcase">
+    <img class="suitcase-render" src="file:///D:/MiniGame/art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.png" />
+    <svg class="suitcase-overlay" viewBox="0 0 560 520">
+      <polygon points="280.0,131.4 135.6,256.5 280.0,381.5 424.4,256.5" fill="#FFC940" fill-opacity="0.18" stroke="#FFD45A" stroke-width="5" stroke-dasharray="13 9" stroke-linejoin="round"/>
+      <polygon points="280.0,128.9 221.1,179.9 280.0,231.0 338.9,179.9" fill="#4FC3F7" fill-opacity="0.32" stroke="#FFFCF5" stroke-width="3.4" stroke-linejoin="round"/><polygon points="280.0,128.9 221.1,179.9 280.0,231.0 338.9,179.9" fill="none" stroke="#4FC3F7" stroke-width="1.5" opacity="0.95"/><polygon points="162.1,179.9 103.2,231.0 132.7,256.5 191.6,205.4" fill="#B388FF" fill-opacity="0.32" stroke="#FFFCF5" stroke-width="3.4" stroke-linejoin="round"/><polygon points="162.1,179.9 103.2,231.0 132.7,256.5 191.6,205.4" fill="none" stroke="#B388FF" stroke-width="1.5" opacity="0.95"/><polygon points="397.9,179.9 338.9,231.0 397.9,282.0 456.8,231.0" fill="#EC6F9B" fill-opacity="0.32" stroke="#FFFCF5" stroke-width="3.4" stroke-linejoin="round"/><polygon points="397.9,179.9 338.9,231.0 397.9,282.0 456.8,231.0" fill="none" stroke="#EC6F9B" stroke-width="1.5" opacity="0.95"/><polygon points="309.5,256.5 250.5,307.5 280.0,333.0 338.9,282.0" fill="#FF7A2F" fill-opacity="0.32" stroke="#FFFCF5" stroke-width="3.4" stroke-linejoin="round"/><polygon points="309.5,256.5 250.5,307.5 280.0,333.0 338.9,282.0" fill="none" stroke="#FF7A2F" stroke-width="1.5" opacity="0.95"/>
+      <g opacity="0.92"><circle cx="280.0" cy="256.5" r="10" fill="none" stroke="#FFD24A" stroke-width="3.5"/><path d="M 266.0 256.5 H 294.0 M 280.0 242.5 V 270.5" stroke="#FFD24A" stroke-width="3.5" stroke-linecap="round"/></g>
+    </svg>
+    <img class="prop" src="file:///D:/MiniGame/art-source/renders/storage/props/storage_item_camera_se@2x.png" style="left:50.00%; top:34.60%; width:19.79%; transform:translate(-50%,-50%) rotate(-4deg);" /><img class="prop" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_sunglasses@2x.png" style="left:26.32%; top:41.96%; width:14.84%; transform:translate(-50%,-50%) rotate(4deg);" /><img class="prop" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_earphone@2x.png" style="left:71.05%; top:44.41%; width:19.79%; transform:translate(-50%,-50%) rotate(-3deg);" /><img class="prop" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_book@2x.png" style="left:52.63%; top:56.68%; width:14.84%; transform:translate(-50%,-50%) rotate(3deg);" />
+  </div>
+      <div class="tray"><div class="tray-head">收纳箱里还有 <b>4</b> 件</div><div class="tray-items"><div class="tray-item"><img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_towel@2x.png" /><span class="w">5</span></div><div class="tray-item"><img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_hairdryer@2x.png" /><span class="w">3</span></div><div class="tray-item"><img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_bottle@2x.png" /><span class="w">4</span></div><div class="tray-item"><img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_sunglasses@2x.png" /><span class="w">2</span></div></div></div>
+      <div class="actions"><div class="btn sec dis">撤销</div><div class="btn sec">重开</div><div class="btn pri">提示</div></div>
+    </div></div></div>
+  </div></body></html>
