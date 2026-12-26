@@ -243,19 +243,20 @@ export function drawBalanceZone(
     isoBoardPoint(cam, x2, y2),
     isoBoardPoint(cam, x1, y2),
   ];
-  fillPolygon(g, polygon, hexColor('#F5B83D', 44));
-  strokeDashedPolygon(g, polygon, hexColor('#F5B83D', 235), 4, 12, 8);
+  fillPolygon(g, polygon, hexColor('#FFD24A', 62));
+  strokeDashedPolygon(g, polygon, hexColor('#FFD24A', 250), 5, 14, 8);
   // Center crosshair marker (balance target).
   const center = isoBoardPoint(cam, cols / 2, rows / 2);
-  g.lineWidth = 3;
-  g.strokeColor = hexColor('#F5B83D', 220);
-  g.moveTo(center.x - 12, center.y);
-  g.lineTo(center.x + 12, center.y);
-  g.moveTo(center.x, center.y - 12);
-  g.lineTo(center.x, center.y + 12);
+  g.lineWidth = 4;
+  g.strokeColor = hexColor('#FFD24A', 245);
+  g.moveTo(center.x - 14, center.y);
+  g.lineTo(center.x + 14, center.y);
+  g.moveTo(center.x, center.y - 14);
+  g.lineTo(center.x, center.y + 14);
   g.stroke();
-  g.strokeColor = hexColor('#F5B83D', 200);
-  g.circle(center.x, center.y, 9);
+  g.lineWidth = 4;
+  g.strokeColor = hexColor('#FFD24A', 235);
+  g.circle(center.x, center.y, 11);
   g.stroke();
 }
 

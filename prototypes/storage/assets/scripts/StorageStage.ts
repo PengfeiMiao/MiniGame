@@ -245,8 +245,8 @@ export class StorageStage extends Component {
   private subtitleLabel: Label | null = null;
   private balanceBadgeNode: Node | null = null;
   private balanceBadgeLabel: Label | null = null;
-  private balanceDotNode: Node | null = null;
-  private balanceDotGraphics: Graphics | null = null;
+  private balanceStateLabel: Label | null = null;
+  private balanceBadgeGraphics: Graphics | null = null;
   private undoButton: GameButton | null = null;
   private restartButton: GameButton | null = null;
   private hintButton: GameButton | null = null;
@@ -255,7 +255,11 @@ export class StorageStage extends Component {
   private pointerActive = false;
   private pointer = { x: 0, y: 0 };
   private drag: DragState | null = null;
+  private boardPivot: Node | null = null;
   private boardGroup: Node | null = null;
+  private lastBalanceOut = false;
+  private lastToastText = '';
+  private balanceBubbleNorm = 0;
   private tutorialRoot: Node | null = null;
   private tutorialActive = false;
   private tutorialKind: 'none' | 'level1' | 'level2' = 'none';
@@ -587,6 +591,21 @@ export class StorageStage extends Component {
     return this.trayRotations[itemId] ?? 0;
   }
 
+  /** Convert canvas-local pointer coordinates into untilted board-local coordinates. */
+  private toBoardLocal(x: number, y: number): { x: number; y: number } {
+    const pivot = this.boardPivot;
+    if (!pivot || Math.abs(pivot.angle) < 1e-4) return { x, y };
+    const rad = (pivot.angle * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const dx = x - this.boardCenterX;
+    const dy = y - this.boardCenterY;
+    return {
+      x: dx * cos + dy * sin + this.boardCenterX,
+      y: -dx * sin + dy * cos + this.boardCenterY,
+    };
+  }
+
   private beginDrag(x: number, y: number): DragState | null {
     if (!this.game || !this.config || !this.boardCam) return null;
     const state = this.game.getState();
@@ -622,8 +641,9 @@ export class StorageStage extends Component {
       }
     }
 
-    // Placed items: pick by logical iso cell (rendering transforms never affect picking).
-    const picked = isoPickCell(this.boardCam, x, y);
+    // Placed items: pick in board-local logic coordinates (visual tilt is compensated).
+    const boardPoint = this.toBoardLocal(x, y);
+    const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
     for (const placement of valuesOf(state.placements)) {
       const hit = placement.cells.some((cell) => cell.x === picked.col && cell.y === picked.row);
       if (!hit) continue;
@@ -674,9 +694,10 @@ export class StorageStage extends Component {
       if (node) node.active = false;
     }
     this.sfx.play('pickup', 0.75);
-    drag.highlightNode = makeNode('DragHighlight', this.dragLayer, 0, 0, 0, 0);
+    const dragParent = this.boardGroup ?? this.dragLayer;
+    drag.highlightNode = makeNode('DragHighlight', dragParent, 0, 0, 0, 0);
     drag.highlightNode.addComponent(Graphics);
-    drag.ghostNode = makeNode('DragGhost', this.dragLayer, 0, 0, 0, 0);
+    drag.ghostNode = makeNode('DragGhost', dragParent, 0, 0, 0, 0);
     drag.ghostNode.addComponent(Graphics);
     // Pickup feedback: scale-in the ghost.
     drag.ghostNode.setScale(1.08, 1.08, 1);
@@ -718,7 +739,8 @@ export class StorageStage extends Component {
     ghostGraphics.clear();
     highlightGraphics.clear();
 
-    const picked = isoPickCell(this.boardCam, x, y);
+    const boardPoint = this.toBoardLocal(x, y);
+    const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
     const anchor = { x: picked.col - drag.grabCell.x, y: picked.row - drag.grabCell.y };
     drag.anchor = anchor;
     const cells = shapeAtRotation(entry.item.cells, drag.rotation).map((cell) => ({
@@ -782,7 +804,8 @@ export class StorageStage extends Component {
       return;
     }
     if (drag.from === 'tray') {
-      const picked = isoPickCell(this.boardCam, x, y);
+      const boardPoint = this.toBoardLocal(x, y);
+      const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
       const anchor = { x: picked.col - drag.grabCell.x, y: picked.row - drag.grabCell.y };
       const result = this.game.place(drag.itemId, anchor.x, anchor.y, drag.rotation);
       this.destroyDragGhost(drag);
@@ -867,7 +890,6 @@ export class StorageStage extends Component {
       }
     }
     if (state.status === 'won') {
-      this.applyWinTilt();
       this.showWinCheck();
       this.sfx.play('lid');
       this.scheduleOnce(() => this.showWinResult(), 0.28);
@@ -1135,18 +1157,22 @@ export class StorageStage extends Component {
     this.subtitleLabel = null;
     this.balanceBadgeNode = null;
     this.balanceBadgeLabel = null;
-    this.balanceDotNode = null;
-    this.balanceDotGraphics = null;
+    this.balanceStateLabel = null;
+    this.balanceBadgeGraphics = null;
     this.undoButton = null;
     this.restartButton = null;
     this.hintButton = null;
+    this.boardPivot = null;
     this.boardGroup = null;
+    this.lastBalanceOut = false;
+    this.balanceBubbleNorm = 0;
 
     this.computeTraySlots();
     const cols = this.config.board.width;
     const rows = this.config.board.height;
     this.boardCam = isoBoardCamera(cols, rows, BOARD_MAX_SPAN, BOARD_MAX_SPAN, this.boardCenterX, this.boardCenterY);
-    this.boardGroup = makeNode('BoardGroup', this.gameLayer, 0, 0, 0, 0);
+    this.boardPivot = makeNode('BoardPivot', this.gameLayer, 0, 0, this.boardCenterX, this.boardCenterY);
+    this.boardGroup = makeNode('BoardGroup', this.boardPivot, 0, 0, -this.boardCenterX, -this.boardCenterY);
 
     this.createSuitcaseNode();
 
@@ -1314,13 +1340,12 @@ export class StorageStage extends Component {
 
     const balance = this.config.balance;
     if (balance?.enabled) {
-      const badge = makeNode('BalanceBadge', this.gameLayer, 128, 56, W / 2 - 84, this.hudY);
-      const bg = badge.addComponent(Graphics);
-      drawRoundRect(bg, -64, -28, 128, 56, 28, PALETTE.creamDim, 255, PALETTE.wallDark, 255, 3);
-      const dot = makeNode('BalanceDot', badge, 22, 22, -38, 0);
-      this.balanceDotGraphics = dot.addComponent(Graphics);
-      this.balanceDotNode = dot;
-      this.balanceBadgeLabel = addLabel(badge, 'BalanceLabel', TEXT.balance, 24, PALETTE.ink, 76, 36, 18, 0, { bold: true });
+      const badgeW = 158;
+      const badgeH = 64;
+      const badge = makeNode('BalanceBadge', this.gameLayer, badgeW, badgeH, W / 2 - 18 - badgeW / 2, this.hudY);
+      this.balanceBadgeGraphics = badge.addComponent(Graphics);
+      this.balanceBadgeLabel = addLabel(badge, 'BalanceTolLabel', '', 19, PALETTE.inkSoft, badgeW - 14, 24, 0, 17, { bold: true, shrink: true });
+      this.balanceStateLabel = addLabel(badge, 'BalanceStateLabel', '', 24, PALETTE.ink, 44, 30, 52, -12, { bold: true });
       this.balanceBadgeNode = badge;
     }
   }
@@ -1452,7 +1477,7 @@ export class StorageStage extends Component {
           bottomCenter = centers[index]!;
         }
       });
-      const weightRadius = Math.max(12, Math.min(17, cam.tw * 0.21));
+      const weightRadius = Math.max(13, Math.min(19, cam.tw * 0.24));
       this.createWeightBadge(
         node,
         bottomCenter.x + cam.tw * 0.2,
@@ -1489,7 +1514,7 @@ export class StorageStage extends Component {
         if (current.x + current.y < best.x + best.y) bottomIndex = i;
       }
       const bottomPoint = slot.layout.cells[bottomIndex]!;
-      const weightRadius = Math.max(10, Math.min(15, slot.tw * 0.26));
+      const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.28));
       this.createWeightBadge(
         node,
         bottomPoint.x + slot.tw * 0.22,
@@ -1565,43 +1590,123 @@ export class StorageStage extends Component {
     if (this.restartButton) this.restartButton.setEnabled(state.status === 'playing');
     if (this.hintButton) this.hintButton.setEnabled(state.status === 'playing');
 
-    if (this.balanceBadgeNode && this.balanceBadgeLabel && this.balanceDotGraphics) {
+    if (this.balanceBadgeNode && this.balanceBadgeLabel && this.balanceStateLabel && this.balanceBadgeGraphics) {
       const placedCount = Object.keys(state.placements).length;
-      const total = this.config.items.length;
-      const balanced = this.game.isBalanced();
-      if (this.balanceDotNode) {
-        let offset = 0;
-        if (placedCount > 0) {
-          const com = this.game.getCenterOfMass();
-          const tol = this.config.balance?.toleranceRatio ?? 0.35;
-          offset = Math.max(-1, Math.min(1, (com.x - this.config.board.width / 2) / (tol * this.config.board.width)));
-        }
-        this.balanceDotNode.setPosition(-38 + offset * 12, 0, 0);
+      const tolerance = this.config.balance?.toleranceRatio ?? 0.35;
+      let normX = 0;
+      let inBand = true;
+      if (placedCount > 0) {
+        const com = this.game.getCenterOfMass();
+        normX = (com.x - this.config.board.width / 2) / (tolerance * this.config.board.width);
+        inBand = this.game.isBalanced();
       }
-      const g = this.balanceDotGraphics;
+      this.balanceBubbleNorm = Math.max(-1.3, Math.min(1.3, normX));
+      const out = placedCount > 0 && !inBand;
+      const g = this.balanceBadgeGraphics;
+      const bw = 158;
+      const bh = 64;
       g.clear();
-      const color = placedCount === 0 ? PALETTE.gold : placedCount === total ? (balanced ? PALETTE.green : PALETTE.red) : balanced ? PALETTE.green : PALETTE.gold;
-      g.fillColor = hexColor(color, 255);
-      g.circle(0, 0, 10);
-      g.fill();
-      g.lineWidth = 3;
-      g.strokeColor = hexColor(PALETTE.ink, 255);
-      g.circle(0, 0, 10);
+      drawRoundRect(
+        g,
+        -bw / 2,
+        -bh / 2,
+        bw,
+        bh,
+        22,
+        out ? '#FFE8E2' : PALETTE.creamDim,
+        255,
+        out ? PALETTE.red : PALETTE.wallDark,
+        255,
+        out ? 4 : 3,
+      );
+      // Level tube track + tolerance band + centre tick.
+      const trackY = -12;
+      const trackW = 84;
+      const trackX = -66;
+      const trackH = 14;
+      drawRoundRect(g, trackX, trackY - trackH / 2, trackW, trackH, 7, '#E4D5B8', 255, '#CBB893', 255, 2);
+      const bandW = Math.round((trackW * 0.86) / 1.3);
+      drawRoundRect(g, trackX + trackW / 2 - bandW / 2, trackY - trackH / 2 + 2, bandW, trackH - 4, 5, '#BEE6C9', 255);
+      g.lineWidth = 2;
+      g.strokeColor = hexColor(PALETTE.inkSoft, 190);
+      g.moveTo(trackX + trackW / 2, trackY - 9);
+      g.lineTo(trackX + trackW / 2, trackY + 9);
       g.stroke();
-      this.balanceBadgeLabel.string =
-        placedCount === 0 ? TEXT.balance : placedCount === total ? (balanced ? TEXT.balanceOk : TEXT.balanceOff) : TEXT.balance;
+      const bubbleX = trackX + trackW / 2 + Math.max(-1, Math.min(1, normX / 1.3)) * (trackW / 2 - 8);
+      const bubbleColor = placedCount === 0 ? PALETTE.gold : inBand ? PALETTE.green : PALETTE.red;
+      g.fillColor = hexColor(bubbleColor, 255);
+      g.circle(bubbleX, trackY, 9);
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeColor = hexColor(PALETTE.ink, 255);
+      g.circle(bubbleX, trackY, 9);
+      g.stroke();
+      this.balanceBadgeLabel.string = TEXT.balanceTolerance(Math.round(tolerance * 100));
+      if (placedCount === 0) {
+        this.balanceStateLabel.string = '—';
+        setLabelColor(this.balanceStateLabel, PALETTE.inkSoft);
+      } else if (inBand) {
+        this.balanceStateLabel.string = TEXT.balanceOk;
+        setLabelColor(this.balanceStateLabel, PALETTE.greenDark);
+      } else {
+        this.balanceStateLabel.string = TEXT.balanceOff;
+        setLabelColor(this.balanceStateLabel, PALETTE.red);
+      }
     }
   }
 
   private updateBalanceMarker(state: ReturnType<StorageGame['getState']>): void {
-    if (!this.balanceMarkerGraphics || !this.boardCam || !this.config) return;
+    if (!this.balanceMarkerGraphics || !this.boardCam || !this.config || !this.game) return;
     const balance = this.config.balance;
     this.balanceMarkerGraphics.clear();
     if (!balance?.enabled) return;
-    if (Object.keys(state.placements).length === 0) return;
-    const com = this.game!.getCenterOfMass();
+    const pivot = this.boardPivot;
+    const placedCount = Object.keys(state.placements).length;
+    if (placedCount === 0) {
+      this.lastBalanceOut = false;
+      if (pivot) {
+        Tween.stopAllByTarget(pivot);
+        tween(pivot).to(0.16, { angle: 0 }, { easing: 'quadOut' }).start();
+      }
+      return;
+    }
+    const tolerance = balance.toleranceRatio ?? 0.35;
+    const cols = this.config.board.width;
+    const rows = this.config.board.height;
+    const com = this.game.getCenterOfMass();
+    const dx = (com.x - cols / 2) / (tolerance * cols);
+    const dy = (com.y - rows / 2) / (tolerance * rows);
+    const inBand = Math.abs(dx) <= 1 + 1e-9 && Math.abs(dy) <= 1 + 1e-9;
+    const out = !inBand;
     const point = isoBoardPoint(this.boardCam, com.x, com.y);
-    drawBalanceMarker(this.balanceMarkerGraphics, point.x, point.y, this.game!.isBalanced(), true);
+    drawBalanceMarker(this.balanceMarkerGraphics, point.x, point.y, inBand, true);
+    if (out && !this.lastBalanceOut && state.status === 'playing') {
+      this.showToast(TEXT.balanceWarn);
+      this.sfx.play('invalid', 0.5);
+    }
+    this.lastBalanceOut = out;
+    if (pivot) {
+      const clampedX = Math.max(-1.3, Math.min(1.3, dx));
+      const clampedY = Math.max(-1.3, Math.min(1.3, dy));
+      const maxDeg = out ? 5.2 : 2.4;
+      let degrees = -clampedX * maxDeg;
+      if (Math.abs(clampedX) < 0.16) {
+        degrees = (dy >= 0 ? 1 : -1) * Math.max(0.25, Math.abs(clampedY)) * (out ? 4.4 : 2.0);
+      }
+      degrees = Math.max(-5.6, Math.min(5.6, degrees));
+      Tween.stopAllByTarget(pivot);
+      if (state.status === 'won' && out) {
+        const strong = degrees * 1.45;
+        tween(pivot)
+          .to(0.14, { angle: strong }, { easing: 'quadOut' })
+          .to(0.11, { angle: strong * 0.82 }, { easing: 'sineInOut' })
+          .to(0.1, { angle: strong * 1.06 }, { easing: 'sineInOut' })
+          .to(0.09, { angle: strong }, { easing: 'quadOut' })
+          .start();
+      } else {
+        tween(pivot).to(0.18, { angle: degrees }, { easing: 'quadOut' }).start();
+      }
+    }
   }
 
   // ------------------------------------------------------------------ motion
@@ -1671,6 +1776,7 @@ export class StorageStage extends Component {
   }
 
   private showToast(text: string): void {
+    this.lastToastText = text;
     if (this.toastNode && this.toastNode.isValid) this.toastNode.destroy();
     const width = Math.min(660, Math.max(220, 64 + text.length * 26));
     const node = makeNode('Toast', this.toastLayer, width, 64, 0, this.hudBottom - 36);
@@ -1903,32 +2009,6 @@ export class StorageStage extends Component {
       .start();
   }
 
-  /** Tilt the suitcase/board visual group on an unbalanced win; logical picking is unaffected. */
-  private applyWinTilt(): void {
-    if (!this.boardGroup || !this.game || !this.config || !this.boardCam) return;
-    const balance = this.config.balance;
-    if (!balance?.enabled) return;
-    if (this.game.isBalanced()) return;
-    const tolerance = balance.toleranceRatio ?? 0.35;
-    const com = this.game.getCenterOfMass();
-    const dx = (com.x - this.config.board.width / 2) / (tolerance * this.config.board.width);
-    const dy = (com.y - this.config.board.height / 2) / (tolerance * this.config.board.height);
-    const clampedX = Math.max(-1, Math.min(1, dx));
-    const clampedY = Math.max(-1, Math.min(1, dy));
-    // Heavy side sinks: right-heavy (dx > 0) rotates clockwise (negative Cocos angle).
-    let degrees = -clampedX * 2.8;
-    if (Math.abs(degrees) < 0.6) {
-      degrees = (dy >= 0 ? 1 : -1) * Math.max(0.6, Math.abs(clampedY)) * 2.2;
-    }
-    const radians = (degrees * Math.PI) / 180;
-    const by = this.boardCenterY;
-    const targetX = by * Math.sin(radians);
-    const targetY = by * (1 - Math.cos(radians));
-    tween(this.boardGroup)
-      .to(0.26, { angle: degrees, position: new Vec3(targetX, targetY, 0) }, { easing: 'quadOut' })
-      .start();
-  }
-
   private showWinCheck(): void {
     if (!this.gameLayer) return;
     const node = makeNode('WinCheck', this.gameLayer, 120, 120, this.boardCenterX, this.boardCenterY + 14);
@@ -2035,6 +2115,20 @@ export class StorageStage extends Component {
         .delay(0.3)
         .to(0.22, { scale: new Vec3(1.16, 1.16, 1) }, { easing: 'backOut' })
         .to(0.1, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
+        .start();
+    }
+
+    if (balanceEnabled && !balanced) {
+      const warn = makeNode('UnbalancedStamp', card, 190, 64, 166, 268);
+      const wg = warn.addComponent(Graphics);
+      drawRoundRect(wg, -93, -30, 186, 60, 14, '#FFF1EC', 250, PALETTE.red, 255, 5);
+      addLabel(warn, 'UnbalancedText', TEXT.resultUnbalanced, 26, PALETTE.redDark, 172, 52, 0, 0, { bold: true, shrink: true });
+      warn.angle = -10;
+      warn.setScale(0.6, 0.6, 1);
+      tween(warn)
+        .delay(0.24)
+        .to(0.2, { scale: new Vec3(1.12, 1.12, 1) }, { easing: 'backOut' })
+        .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
         .start();
     }
 
@@ -2200,8 +2294,10 @@ export class StorageStage extends Component {
       progress: this.progress,
       tutorialActive: this.tutorialActive,
       tutorialKind: this.tutorialKind,
-      boardTilt: this.boardGroup ? this.boardGroup.angle : 0,
-      balanceDotX: this.balanceDotNode ? this.balanceDotNode.position.x : null,
+      boardTilt: this.boardPivot ? this.boardPivot.angle : 0,
+      balanceBubbleNorm: this.balanceBubbleNorm,
+      balanceOut: this.lastBalanceOut,
+      toastText: this.lastToastText,
       audioLoaded: this.sfx.loadedCount(),
       trackedEvents: (() => {
         const mock = this.adapter as unknown as { getTrackedEvents?: () => { name: string }[] } | null;

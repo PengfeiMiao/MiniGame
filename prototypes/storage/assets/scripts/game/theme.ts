@@ -89,6 +89,8 @@ export const TEXT = {
   remaining: (n: number) => `剩余 ${n} 件`,
   moves: (used: number, limit: number) => `步数 ${used}/${limit}`,
   balance: '平衡',
+  balanceTolerance: (percent: number) => `平衡 ±${percent}%`,
+  balanceWarn: '重心偏了！把重物往中间挪一挪',
   balanceOk: '稳',
   balanceOff: '偏',
   backToLevels: '关卡',
