@@ -33,5 +33,6 @@
 **图集分组：** 运行时共 3 张贴图：背景 1 张独立（1080×1920，349,810 B）+ `storage_atlas_props_01`（2048×1024，179,285 B）+ `storage_atlas_icons_01`（1024×512，249,618 B）；合计 778,713 B（≤2.0MB，≤4 张预算）。`props_02` / `fx_ui` 尚未创建。
 
 **360px / 同屏验收：** ☑ 可玩原型已验收 360px 宽（16:9 360×640 CSS @2x 与 19.5:9 360×780 CSS @2x），截图见 [W5 决策](../decisions/W5-装箱时刻Cocos交互层与图标图集.md) §4；首页、第 1/7/19 关、拖拽/提示/旋转/撤销/步数耗尽失败/结算流程均通过浏览器真实拖拽回归。首版试点截图保留：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)、[storage-pilot-360x780.png](../testing/screenshots/storage-pilot-360x780.png)。  
-**性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（3 贴图 / 778,713 B + 7 音效 / 85,866 B；debug 与 release 构建体积已记，绘制批次与真机待实测）  
+**真机反馈：** 微信/抖音真机扫码均成功进入游戏，关卡基本交互正常（用户实测 2026-12-26）；音效试听、安全区与真机性能待补。  
+**性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（3 贴图 / 778,713 B + 7 音效 / 85,866 B；debug、release 与微信预览包体积已记，绘制批次与真机细分项待补测）  
 **音效与发布记录：** [W6 决策](../decisions/W6-装箱时刻音效与发布构建验证.md)

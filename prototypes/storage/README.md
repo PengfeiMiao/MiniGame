@@ -69,7 +69,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 | 音效（7 个动作） | ✅ `StorageSfx` + `assets/resources/audio/`；Web `audioLoaded=7`，真机试听待做 |
 | Release 构建体积 | ✅ 微信 3.79MB（≤4MB）、抖音 4.13MB（≤20MB）；均 `build Task Finished` |
 | 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署到本机开发者工具项目目录；微信 `cli open` + `cli preview` 成功（预览包 3.8MB）；抖音 `create-preview-qrcode` 成功生成二维码（见 W6 §3） |
-| 真机扫码验收（安全区/音效/帧率/绘制批次） | ☐ 预览二维码已生成，待真机扫码 |
+| 真机扫码与基本交互 | ✅ 微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26） |
+| 真机细分项（音效试听/安全区/帧率/绘制批次/后台切回） | ☐ 待补测 |
 | 真机绘制批次 / 帧率 / 首屏 | ☐ 待真机实测 |
 
 ## 许可

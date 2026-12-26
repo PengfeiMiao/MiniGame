@@ -60,7 +60,8 @@
 | 微信 release（`debug=false`） | 微信主包 ≤4MB | 总 **3.79 MB**：assets 1,152.8 KB + cocos-js 2,541.1 KB + src 28.7 KB（57 文件） | ✅ 体积 |
 | 抖音 release（`debug=false`） | 抖音 ≤20MB | 总 **4.13 MB**：assets 1,152.8 KB + cocos-js 2,922.8 KB + src 47.6 KB（56 文件） | ✅ 体积 |
 | 开发者工具导入与预览 | 两端均可编译预览 | 微信 `cli open` + `cli preview` 成功（预览包 3,957,115 B / 3.8 MB）；抖音 `douyinide create-preview-qrcode` 返回 `ok: true` 并生成二维码（详见 W6 §3） | ✅ 预览 |
-| 真机扫码（安全区/音效/帧率/内存/绘制批次） | 两端各 1 台 | 预览二维码已生成，待用户真机扫码执行 | ☐ 待用户 |
+| 真机扫码进入与基本交互 | 两端各 1 台 | ✅ 微信/抖音真机扫码均成功进入游戏，关卡基本交互正常（用户实测 2026-12-26） | ✅ 基本通过 |
+| 真机细分项（音效试听/安全区/帧率/内存/绘制批次/后台切回） | 两端各 1 台 | 待补测并记录设备型号与数值 | ☐ 待补 |
 
 Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`，已 gitignore）：
 
