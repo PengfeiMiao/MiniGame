@@ -42,7 +42,8 @@
 | 资产 | 用途 | 运行时文件 | 来源（可复现） | 字节 | 许可 |
 | --- | --- | --- | --- | --- | --- |
 | P1 暖阳木桌背景 | 首页与游戏页共用背景 | `prototypes/storage/assets/resources/art/bg/storage_bg_desk@1.5x.png`（覆盖旧背景） | `art-source/backgrounds/storage_bg_warmdesk.html` + 该目录 README 的 Chrome headless 烘焙命令 | 134,027 B（1080×1920） | 自研（v1.2 色板） |
-| Z · 圆润橙边轻旅箱板 | 第 1–24 关行李箱板；7×7 点阵 + 深绿内衬 | `prototypes/storage/assets/resources/art/board/storage_board_z@2x.png` + `.meta` | `art-source/blender/storage/build_suitcase_ad.py --only z` → `art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.png/.json` | 257,858 B（560×520 @2x，透明 PNG；v2 方形内衬与 7×7 棋盘同心，四边净空一致） | 自研（Blender 程序几何） |
+| Z · 圆润橙边轻旅箱板 | 第 1–24 关行李箱底板；2.90 方形深绿内衬（不含白点，点由 Cocos Graphics 按各尺寸格心逐格绘制） | `prototypes/storage/assets/resources/art/board/storage_board_z@2x.png` + `.meta` | `art-source/blender/storage/build_suitcase_ad.py --only z` → `art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.png/.json` | 247,612 B（560×520 @2x，透明 PNG；v3 棋盘铺满内衬） | 自研（Blender 程序几何） |
+| Z 近侧箱沿前景层 | 3D 遮挡层：盖在足迹/物品/幽灵之上，使左下/右下边缘的放置被箱沿遮住一部分 | `prototypes/storage/assets/resources/art/board/storage_board_z_front@2x.png` + `.meta` | 同一 Blender 脚本 `--only z` 输出 `art-source/renders/storage/suitcase-studies/storage_suitcase_study_z_front@2x.png`（隐藏非近侧对象后以同相机再渲） | 126,137 B（560×520 @2x，透明 PNG） | 自研（Blender 程序几何） |
 
-- P1 运行时实际加载的美术标签：背景 134,027 B + Z 行李箱板 257,858 B + 物品图标图集 249,618 B = **641,503 B（≈0.61MB）**；旧 `storage_atlas_props_01` 175.1KB 仍在资源目录与 manifest 中但运行时不再加载。
-- 新资产与视觉验收截图：`docs/testing/screenshots/storage-redesign-{home,level1,level7-empty,level7-dragging,level7-mid,level7-win,level8x8,tall-home,tall-level7}.png`；详见 [W8 决策](../decisions/W8-装箱时刻P1暖阳木桌视觉重构与落地.md)。
+- P1 运行时实际加载的美术标签：背景 134,027 B + Z 行李箱板 247,612 B + Z 近侧箱沿前景层 126,137 B + 物品图标图集 249,618 B = **757,394 B（≈0.72MB）**；旧 `storage_atlas_props_01` 175.1KB 仍在资源目录与 manifest 中但运行时不再加载。
+- 新资产与视觉验收截图：`docs/testing/screenshots/storage-redesign-{home,level1,level7-empty,level7-dragging,level7-mid,level7-win,level8x8,tall-home,tall-level7,edgeA-topLeft,edgeB-topRight,edgeC-bottomLeft,edgeD-bottomRight,edges-four-corners}.png`；详见 [W8 决策](../decisions/W8-装箱时刻P1暖阳木桌视觉重构与落地.md)。

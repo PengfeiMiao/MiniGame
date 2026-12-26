@@ -47,11 +47,12 @@ def add_rounded(coll, root, name, size, loc, mat, bevel=0.08, rotation=(0.0, 0.0
 def add_lining(coll, root, inner_x, inner_y, floor_z, mat_floor, mat_edge, mat_dot, cell=0.4, dot_r=0.035):
     add_box("LiningFloor", (inner_x, inner_y, 0.07), (0.0, 0.0, floor_z), mat_floor, coll, root, bevel=0.02)
     top = floor_z + 0.035
-    for col in range(7):
-        for row in range(7):
-            x = -cell * 3 + col * cell
-            y = -cell * 3 + row * cell
-            add_cyl(f"GridDot_{col}_{row}", dot_r, 0.022, (x, y, top + 0.02), mat_dot, coll, root, vertices=18, bevel=0.006)
+    if dot_r > 0:
+        for col in range(7):
+            for row in range(7):
+                x = -cell * 3 + col * cell
+                y = -cell * 3 + row * cell
+                add_cyl(f"GridDot_{col}_{row}", dot_r, 0.022, (x, y, top + 0.02), mat_dot, coll, root, vertices=18, bevel=0.006)
     # soft inner wall trim strip
     t = 0.04
     h = 0.16

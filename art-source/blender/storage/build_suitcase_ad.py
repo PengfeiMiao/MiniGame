@@ -193,6 +193,11 @@ def build_z(coll, root):
     2.90 units centered on the dot grid, so every edge keeps a 0.085-unit clear
     margin (about 6 px at 2x render / 7 px on screen) between the outer cell
     footprint and the lining wall — no edge is tighter or looser than another.
+
+    Dots are NOT baked into this render (dot_r=0): Cocos Graphics draws one dot
+    per logical cell centre for the active board size, so every white dot is the
+    centre of a placeable cell on 6x6, 7x7 and 8x8 levels alike. The projected
+    cell-centre coordinates are still exported in the JSON for reference.
     """
     cream = new_material("Z_Cream", argb((0.95, 0.84, 0.64)), roughness=0.44, coat=0.3)
     cream_dark = new_material("Z_CreamDark", argb((0.80, 0.65, 0.42)), roughness=0.5, coat=0.2)
@@ -232,7 +237,7 @@ def build_z(coll, root):
     root["inner_y"] = inner_y
     root["cell"] = 0.39
     floor_z = base_h + 0.03
-    add_lining(coll, root, inner_x, inner_y, floor_z, lining, lining_edge, dot, cell=0.39)
+    add_lining(coll, root, inner_x, inner_y, floor_z, lining, lining_edge, dot, cell=0.39, dot_r=0.0)
     add_panels(coll, root, inner_x, inner_y, base_h + 0.05, wall_h - 0.10, lining_edge)
 
     for sx in (-1, 1):
@@ -247,6 +252,29 @@ def build_z(coll, root):
 
 
 BUILDERS = {"x": build_x, "y": build_y, "z": build_z}
+
+# Near-side (positive local x / positive local y) parts of the Z suitcase that overlap the
+# floor in the 2.5D projection and must be composited above items and footprints.
+Z_FOREGROUND_EXACT = {
+    "RimB",
+    "RimR",
+    "PipeB",
+    "ZipB",
+    "ZipR",
+    "InnerTrimB",
+    "InnerTrimR",
+    "PanelB",
+    "PanelR",
+}
+
+
+def z_is_foreground(obj):
+    name = obj.name
+    if name in Z_FOREGROUND_EXACT:
+        return True
+    if name.startswith("Corner_") or name.startswith("Stud_"):
+        return not name.endswith("_-1_-1")
+    return False
 
 
 def dot_coordinates(root, scene, floor_top):
@@ -323,6 +351,17 @@ def main():
         meta = {"key": key, "width": RES_W, "height": RES_H, **geo}
         (OUT_DIR / f"storage_suitcase_study_{key}@2x.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
         print(f"[suitcase-ad] rendered {key} -> {out_png}")
+        if key == "z":
+            # Near-rim foreground layer (same camera/root transform): drawn above footprints and
+            # items in Cocos so placements at the bottom-left / bottom-right edges are partially
+            # occluded by the near walls and rim, matching the 3D view.
+            for obj in coll.objects:
+                if not z_is_foreground(obj):
+                    obj.hide_render = True
+            out_front = OUT_DIR / "storage_suitcase_study_z_front@2x.png"
+            scene.render.filepath = str(out_front)
+            bpy.ops.render.render(write_still=True)
+            print(f"[suitcase-ad] rendered z front -> {out_front}")
         for obj in list(coll.objects):
             bpy.data.objects.remove(obj, do_unlink=True)
         bpy.data.collections.remove(coll)

@@ -87,11 +87,18 @@ const { ccclass } = _decorator;
 // leaving an even 0.085-unit clearance on all four edges (margin in the JSON).
 const Z_FRAME_W = 560;
 const Z_FRAME_H = 520;
-const Z_SCALE = 1.09;
+const Z_SCALE = 1.18;
 const Z_DOT_STEP_X = 26.01;
 const Z_DOT_STEP_Y = 22.53;
 const Z_CENTER_DOT = { x: 280, y: 256.8 };
-const Z_VISIBLE_HALF_H = 225;
+const Z_VISIBLE_HALF_H = 242;
+// The Z lining is a 2.90-unit square; the logical board fills it up to a 0.01-unit gap so the
+// occupiable area equals the lining floor (red-line range). On the near (bottom-left / bottom-right)
+// sides the foreground rim overlay covers the outer strip of edge footprints, like real 3D depth.
+const Z_LINING_UNITS = 2.90;
+const Z_BOARD_MARGIN_UNITS = 0.01;
+const Z_CELL_UNITS = 0.39;
+const Z_BOARD_FIT = (Z_LINING_UNITS - 2 * Z_BOARD_MARGIN_UNITS) / (7 * Z_CELL_UNITS);
 const Z_DOT_OFFSET_X = (Z_FRAME_W / 2 - Z_CENTER_DOT.x) * Z_SCALE;
 const Z_DOT_OFFSET_Y = (Z_FRAME_H / 2 - Z_CENTER_DOT.y) * Z_SCALE;
 
@@ -115,7 +122,7 @@ const TIER_STYLE: Record<string, { tab: string; border: string; lip: string; nex
  * keep the same overall diamond footprint with scaled cells.
  */
 function suitcaseBoardCamera(cols: number, rows: number, centerX: number, centerY: number): IsoCamera {
-  const baseTw = -2 * Z_DOT_STEP_X * Z_SCALE;
+  const baseTw = -2 * Z_DOT_STEP_X * Z_SCALE * Z_BOARD_FIT;
   const tw = (baseTw * 7) / Math.max(cols, rows);
   const th = (tw * Math.sqrt(3)) / 2;
   const meanX = ((cols - rows) * tw) / 4;
@@ -237,6 +244,7 @@ export class StorageStage extends Component {
   private bgNode: Node | null = null;
   private bgFrame: SpriteFrame | null = null;
   private suitcaseFrame: SpriteFrame | null = null;
+  private suitcaseFrontFrame: SpriteFrame | null = null;
   private iconFrames: Map<string, SpriteFrame> = new Map();
 
   private homeLayer!: Node;
@@ -290,6 +298,7 @@ export class StorageStage extends Component {
   private deskPillNode: Node | null = null;
   private deskPillLabel: Label | null = null;
   private suitcaseShadowNode: Node | null = null;
+  private suitcaseFrontNode: Node | null = null;
 
   private readonly sfx = new StorageSfx();
   private pointerActive = false;
@@ -471,10 +480,19 @@ export class StorageStage extends Component {
         console.error('[StorageStage] board load failed', err);
         return;
       }
-      this.suitcaseFrame = frame;
+      // Cocos auto-trims transparent borders on image assets; rebuild a full-canvas frame so the
+      // render is never stretched to its trimmed bounding box (keeps dot/camera calibration exact).
+      this.suitcaseFrame = this.fullFrameFrom(frame, Z_FRAME_W, Z_FRAME_H);
       if (this.screen === 'playing' && this.gameLayer.active && !this.suitcaseNode) {
         this.createSuitcaseNode();
       }
+    });
+    // Near-rim foreground layer: composited above footprints/items so bottom-edge placements
+    // are partially occluded by the walls and rim (3D depth).
+    resources.load('art/board/storage_board_z_front@2x/spriteFrame', SpriteFrame, (err, frame) => {
+      if (err || !frame) return;
+      this.suitcaseFrontFrame = this.fullFrameFrom(frame, Z_FRAME_W, Z_FRAME_H);
+      if (this.screen === 'playing' && this.gameLayer.active) this.createSuitcaseFrontNode();
     });
     // Item prop icon atlas; falls back to glyph badges when absent.
     resources.load('art/atlases/storage_atlas_icons_01/spriteFrame', SpriteFrame, (err, base) => {
@@ -495,6 +513,17 @@ export class StorageStage extends Component {
       this.iconFrames.set(key, this.sliceFrame(base, col * cellW, row * cellH, cellW, cellH));
     });
     if (this.screen === 'playing') this.renderGame();
+  }
+
+  /** Full-texture SpriteFrame with an explicit rect, bypassing Cocos' auto-trimmed frame rect. */
+  private fullFrameFrom(base: SpriteFrame, w: number, h: number): SpriteFrame {
+    const frame = new SpriteFrame();
+    frame.texture = base.texture;
+    frame.rect = new Rect(0, 0, w, h);
+    frame.originalSize = new Size(w, h);
+    frame.offset = new Vec2(0, 0);
+    frame.rotated = false;
+    return frame;
   }
 
   private sliceFrame(base: SpriteFrame, x: number, y: number, w: number, h: number): SpriteFrame {
@@ -749,6 +778,10 @@ export class StorageStage extends Component {
     const ghostSprite = ghostIcon.addComponent(Sprite);
     ghostSprite.sizeMode = Sprite.SizeMode.CUSTOM;
     ghostIcon.active = false;
+    // Keep the near-rim overlay above the freshly created highlight + ghost nodes.
+    if (this.suitcaseFrontNode?.isValid && this.boardGroup) {
+      this.suitcaseFrontNode.setSiblingIndex(this.boardGroup.children.length - 1);
+    }
     // Pickup feedback: scale-in the ghost.
     drag.ghostNode.setScale(1.08, 1.08, 1);
     tween(drag.ghostNode).to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' }).start();
@@ -874,9 +907,15 @@ export class StorageStage extends Component {
       return;
     }
     if (drag.from === 'tray') {
-      const boardPoint = this.toBoardLocal(x, y);
-      const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
-      const anchor = { x: picked.col - drag.grabCell.x, y: picked.row - drag.grabCell.y };
+      // Drop exactly where the ghost was last shown: touch-end coordinates can drift a few
+      // pixels on phones and flip isoPickCell to a neighbouring cell, which used to reject a
+      // placement that looked valid on screen.
+      let anchor = drag.anchor;
+      if (!anchor) {
+        const boardPoint = this.toBoardLocal(x, y);
+        const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
+        anchor = { x: picked.col - drag.grabCell.x, y: picked.row - drag.grabCell.y };
+      }
       const result = this.game.place(drag.itemId, anchor.x, anchor.y, drag.rotation);
       this.destroyDragGhost(drag);
       if (result.ok) {
@@ -890,8 +929,9 @@ export class StorageStage extends Component {
       }
       return;
     }
-    // Board item dragged back to tray → retrieve; anything else snaps back.
-    if (y <= this.trayTop + 24) {
+    // Board item dragged back to the desk → retrieve; use the last ghost state for the same
+    // WYSIWYG reason (drag.valid mirrors the on-screen desk-drop hint bar).
+    if (drag.valid || y <= this.trayTop + 24) {
       const result = this.game.retrieve(drag.itemId);
       this.destroyDragGhost(drag);
       if (result.ok) {
@@ -1270,6 +1310,7 @@ export class StorageStage extends Component {
     this.deskPillNode = null;
     this.deskPillLabel = null;
     this.suitcaseShadowNode = null;
+    this.suitcaseFrontNode = null;
     this.boardPivot = null;
     this.boardGroup = null;
     this.lastBalanceOut = false;
@@ -1295,6 +1336,9 @@ export class StorageStage extends Component {
 
     this.balanceMarkerNode = makeNode('ComMarker', this.boardGroup, 0, 0, 0, 0);
     this.balanceMarkerGraphics = this.balanceMarkerNode.addComponent(Graphics);
+
+    // Near-rim overlay goes last inside boardGroup (above dots, footprints, items and markers).
+    this.createSuitcaseFrontNode();
 
     this.trayRoot = makeNode('TrayLayer', this.gameLayer, 0, 0, 0, 0);
 
@@ -1348,13 +1392,48 @@ export class StorageStage extends Component {
     this.suitcaseNode = node;
   }
 
+  private createSuitcaseFrontNode(): void {
+    if (!this.suitcaseFrontFrame || !this.boardGroup || !this.gameLayer) return;
+    if (this.suitcaseFrontNode && this.suitcaseFrontNode.isValid) return;
+    const node = makeNode(
+      'SuitcaseFront',
+      this.boardGroup,
+      Z_FRAME_W * Z_SCALE,
+      Z_FRAME_H * Z_SCALE,
+      this.boardCenterX + Z_DOT_OFFSET_X,
+      this.boardCenterY + Z_DOT_OFFSET_Y,
+    );
+    const sprite = node.addComponent(Sprite);
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.spriteFrame = this.suitcaseFrontFrame;
+    node.setSiblingIndex(this.boardGroup.children.length - 1);
+    this.suitcaseFrontNode = node;
+  }
+
   private drawBoardBaseGraphics(): void {
     if (!this.boardBaseGraphics || !this.boardCam || !this.config) return;
     const g = this.boardBaseGraphics;
     const cols = this.config.board.width;
     const rows = this.config.board.height;
     g.clear();
-    // Dots and lining are baked into the Z suitcase render; Graphics only adds gameplay marks.
+    // The Z suitcase render ships a clean lining; every white dot is drawn here at the
+    // centre of a logical cell, so dots always equal placeable cell centres for 6x6 / 7x7 / 8x8.
+    const dotRadius = Math.max(3.1, Math.min(4.4, Math.abs(this.boardCam.tw) * 0.066));
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const center = isoGridToScreen(this.boardCam, col, row);
+        g.fillColor = hexColor('#1E3B2C', 80);
+        g.ellipse(center.x, center.y - dotRadius * 0.35, dotRadius * 1.05, dotRadius * 0.95);
+        g.fill();
+        g.fillColor = hexColor('#EFE0B8', 255);
+        g.circle(center.x, center.y, dotRadius);
+        g.fill();
+        g.fillColor = hexColor('#FFF8E6', 235);
+        g.circle(center.x - dotRadius * 0.28, center.y + dotRadius * 0.3, dotRadius * 0.46);
+        g.fill();
+      }
+    }
+    // Blocked cells cover their dots; balance band is drawn above the dots.
     for (const cell of this.config.board.blocked ?? []) {
       drawBlockedCell(g, this.boardCam, cell.x, cell.y);
     }

@@ -16,7 +16,7 @@
 - `assets/scripts/game/theme.ts`：P1 色板（`#F5EBDD / #FFFCF5 / #FF7A2F / #FFC940 / #2B211A / #8C7A6B` 等）、zh-CN 文案表、`GameButton`（彩色底唇 + 顶部高光）、`drawTierTab`、`drawSoftEllipse`、圆角面板/彩带。
 - `assets/scripts/game/iso-graphics.ts`：`drawFootprint`（多格并集轮廓）/`footprintCentroid`/`footprintBottomPoint`、障碍格、金色虚线平衡区、重心标记、高亮。
 - `assets/scripts/game/audio.ts`：7 个动作音效（拾起/旋转/落位/非法/合盖/过关/按钮），`AudioSource.playOneShot` 播放；音频文件在 `assets/resources/audio/storage_sfx_*.wav`，由 `npm run build:storage-audio` 生成（清单 `art-source/audio/storage/sfx.manifest.json`）。
-- `assets/resources/art/`：背景 `bg/storage_bg_desk@1.5x.png`（P1 暖阳木桌烘焙，源 `art-source/backgrounds/storage_bg_warmdesk.html` → `art-source/renders/storage/bg/`）、`board/storage_board_z@2x.png`（Z 行李箱 560×520 Blender 渲染，源 `art-source/blender/storage/build_suitcase_ad.py --only z`）、`atlases/storage_atlas_icons_01.png`（18 个物品 3D 图标，1024×512，6×3 格 170px）；`storage_atlas_props_01.png` 为早期行李箱/相机图集，现运行时已不用但保留在清单中。清单在 `art-source/manifests/storage.manifest.json`，由 `packages/art` 校验。
+- `assets/resources/art/`：背景 `bg/storage_bg_desk@1.5x.png`（P1 暖阳木桌烘焙，源 `art-source/backgrounds/storage_bg_warmdesk.html` → `art-source/renders/storage/bg/`）、`board/storage_board_z@2x.png`（Z 行李箱底板 560×520 Blender 渲染，无烘焙白点）+ `board/storage_board_z_front@2x.png`（近侧箱沿前景遮挡层），源均为 `art-source/blender/storage/build_suitcase_ad.py --only z`、`atlases/storage_atlas_icons_01.png`（18 个物品 3D 图标，1024×512，6×3 格 170px）；`storage_atlas_props_01.png` 为早期行李箱/相机图集，现运行时已不用但保留在清单中。清单在 `art-source/manifests/storage.manifest.json`，由 `packages/art` 校验。
 - `assets/scripts/generated/{platform,analytics,game}/`：由 `npm run sync:cocos-platform`（= `npm run sync:cocos`）从 `packages/*` 生成的只读副本（已 gitignore，构建前必须执行）；源文件以 `packages/*` 为准。
 - `settings/v2/packages/project.json`：设计分辨率 720×1280，`fitWidth=true`、`fitHeight=false`（高度自适应，布局按 Canvas 实际高度计算安全区）。
 - `settings/v2/packages/engine.json`：引擎模块裁剪（关闭 spine / dragon-bones / tiled-map / particle-2d / physics-2d / rich-text / mask / video / webview），release 包体从约 4.0–4.4MB 降到约 2.9MB。
@@ -70,8 +70,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 | P1 视觉重构（Z 箱体 + 暖阳木桌） | ✅ 720×1280 与 390×844 高屏截图 `docs/testing/screenshots/storage-redesign-*.png`；W8 决策 |
 | 埋点 | ✅ `AnalyticsReporter` + `PlatformAdapter.track`；mock 适配器事件已验证 |
 | 音效（7 个动作） | ✅ `StorageSfx` + `assets/resources/audio/`；Web `audioLoaded=7`，真机试听待做 |
-| Release 构建体积（P1 重构 + 引擎裁剪后） | ✅ 微信 2,944,596 B（2.81MB）、抖音 2,918,439 B（2.78MB）；均 `build Task Finished`（2026-12-26） |
-| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（2.8MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
+| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,063,009 B（2.92MB）、抖音 3,036,852 B（2.90MB）；均 `build Task Finished`（2026-12-26） |
+| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,036,250 B / 2.9MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
 | 真机扫码与基本交互 | ✅ 旧版微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26）；P1 重构版待真机复测 |
 | 真机细分项（音效试听/安全区/帧率/绘制批次/后台切回） | ☐ 待补测 |
 | 真机绘制批次 / 帧率 / 首屏 | ☐ 待真机实测 |
