@@ -25,6 +25,8 @@ npm-debug.log*
 Thumbs.db
 
 # Cocos Creator generated directories
+prototypes/*/assets/scripts/generated/
+prototypes/*/assets/scripts/generated.meta
 prototypes/*/library/
 prototypes/*/local/
 prototypes/*/temp/
