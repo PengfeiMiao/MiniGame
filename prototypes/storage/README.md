@@ -70,8 +70,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 | P1 视觉重构（Z 箱体 + 暖阳木桌） | ✅ 720×1280 与 390×844 高屏截图 `docs/testing/screenshots/storage-redesign-*.png`；W8 决策 |
 | 埋点 | ✅ `AnalyticsReporter` + `PlatformAdapter.track`；mock 适配器事件已验证 |
 | 音效（7 个动作） | ✅ `StorageSfx` + `assets/resources/audio/`；Web `audioLoaded=7`，真机试听待做 |
-| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,074,429 B（2.93MB）、抖音 3,048,272 B（2.91MB）；均 `build Task Finished`（2026-12-26） |
-| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,047,573 B / 2.9MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
+| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,074,518 B（2.93MB）、抖音 3,048,361 B（2.91MB）；均 `build Task Finished`（2026-12-26） |
+| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,047,662 B / 2.9MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
 | 真机扫码与基本交互 | ✅ 旧版微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26）；P1 重构版待真机复测 |
 | 真机细分项（音效试听/安全区/帧率/绘制批次/后台切回） | ☐ 待补测 |
 | 真机绘制批次 / 帧率 / 首屏 | ☐ 待真机实测 |

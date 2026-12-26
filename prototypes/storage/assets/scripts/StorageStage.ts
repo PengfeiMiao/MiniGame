@@ -808,6 +808,10 @@ export class StorageStage extends Component {
 
   private activateDragGhost(drag: DragState): void {
     this.clearTutorial();
+    // Level 6: starting a drag auto-collapses the balance help card into the floating pill.
+    if (this.tutorialKind === 'balance' && this.balanceHelpExpanded) {
+      this.setBalanceHelpExpanded(false);
+    }
     // Hide the source node while dragging; the ghost is drawn in the top drag layer.
     if (drag.from === 'tray') {
       const node = this.trayNodes.get(drag.itemId);
