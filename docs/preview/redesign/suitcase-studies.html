@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Microsoft YaHei", sans-serif; background: #2B211A; }
+.board { width: 1240px; height: 1420px; padding: 34px 42px 42px; background: #F5EBDD; position: relative; overflow: hidden; }
+.board:before { content: ""; position: absolute; inset: 0; background: radial-gradient(600px 500px at 88% 0%, rgba(255,201,64,.5), transparent 65%), radial-gradient(500px 500px at 0% 100%, rgba(58,125,99,.18), transparent 65%); }
+.head { position: relative; z-index: 2; display: flex; align-items: baseline; gap: 18px; padding: 2px 4px 22px; }
+.head h1 { white-space: nowrap; font-size: 34px; font-weight: 900; color: #2B211A; letter-spacing: 1px; }
+.head p { font-size: 19px; color: #7A6552; font-weight: 600; }
+.grid { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.card { border-radius: 28px; background: linear-gradient(180deg, #FFFCF5 0%, #FFF4E2 100%); border: 2.5px solid #E6D2B4; box-shadow: 0 8px 0 #C9A97A, 0 18px 26px rgba(100,66,30,.18); padding: 14px 20px 18px; }
+.stage { position: relative; height: 372px; border-radius: 20px; background: radial-gradient(340px 260px at 50% 46%, #FFF8E8 0%, #F4E7D2 60%, #EFDDBE 100%); border: 2px solid #EAD8BC; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.stage:after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 14px; height: 26px; border-radius: 50%; background: rgba(80,50,20,.18); filter: blur(8px); }
+.stage img { width: 420px; height: 390px; object-fit: contain; position: relative; z-index: 1; filter: drop-shadow(0 12px 10px rgba(70,45,20,.25)); }
+.meta { padding: 14px 4px 0; }
+.row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.row h2 { font-size: 27px; font-weight: 900; color: #2B211A; letter-spacing: .5px; }
+.row .tag { padding: 4px 10px; border-radius: 99px; background: #FFC940; color: #2B211A; font-size: 15px; font-weight: 800; }
+.meta p { font-size: 18px; line-height: 1.5; color: #6B5542; font-weight: 500; }
+.foot { position: relative; z-index: 2; margin-top: 20px; text-align: center; font-size: 18px; color: #7A6552; font-weight: 600; }
+</style></head><body>
+<div class="board">
+  <div class="head"><h1>行李箱主体模型 · 4 款方向</h1><p>Blender 正交摄影棚 60° 等距实拍渲染 · 自研模型 · 透明 PNG 可直接接入 Cocos 图集</p></div>
+  <div class="grid">
+    
+      <div class="card">
+        <div class="stage"><img src="file:///D:/MiniGame/art-source/renders/storage/suitcase-studies/storage_suitcase_study_a@2x.png" /></div>
+        <div class="meta">
+          <div class="row"><h2>A · 奶油手绘软箱</h2><span class="tag">软壳</span><span class="tag">最贴规格</span><span class="tag">百搭</span></div>
+          <p>圆角软壳 + 厚皮革包边 + 四角皮革护角与黄铜铆钉 + 弧形提手，最贴近 v1.2「米色箱体、包边、拉链、金属扣」的手绘感。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="stage"><img src="file:///D:/MiniGame/art-source/renders/storage/suitcase-studies/storage_suitcase_study_b@2x.png" /></div>
+        <div class="meta">
+          <div class="row"><h2>B · 硬壳竖纹登机箱</h2><span class="tag">硬壳</span><span class="tag">铝框</span><span class="tag">现代</span></div>
+          <p>浅奶油硬壳 + 银色铝框 + 竖向壳筋 + 橙色伸缩拉杆，硬朗现代，和软箱/皮箱造型区分最大。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="stage"><img src="file:///D:/MiniGame/art-source/renders/storage/suitcase-studies/storage_suitcase_study_c@2x.png" /></div>
+        <div class="meta">
+          <div class="row"><h2>C · 复古黄铜皮箱</h2><span class="tag">复古</span><span class="tag">皮革</span><span class="tag">黄铜</span></div>
+          <p>深棕皮革箱体 + 黄铜三角护角 + 皮革搭扣带 + 铜钉铆接，复古旅行感最强，配色偏稳重。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="stage"><img src="file:///D:/MiniGame/art-source/renders/storage/suitcase-studies/storage_suitcase_study_d@2x.png" /></div>
+        <div class="meta">
+          <div class="row"><h2>D · 橙边圆润轻旅箱</h2><span class="tag">撞色</span><span class="tag">圆润</span><span class="tag">最活泼</span></div>
+          <p>奶油圆润箱体 + 橙色包边/提手 + 黄色搭扣与铆钉，最活泼明亮，和暖色主视觉、橙黄按钮呼应最好。</p>
+        </div>
+      </div>
+  </div>
+  <div class="foot">内衬统一为 v1.2 深绿 #3A7D63 + 7×7 点阵；选定后可按方案替换配色/材质并重新渲染透明 PNG（2x 源图）。</div>
+</div>
+</body></html>
