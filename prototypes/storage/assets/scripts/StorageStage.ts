@@ -26,7 +26,6 @@ import {
   StorageGame,
   isoGridToScreen,
   isoBoardPoint,
-  isoLayoutShape,
   isoPickCell,
   storageLevelToConfig,
   type GridCell,
@@ -129,6 +128,44 @@ function suitcaseBoardCamera(cols: number, rows: number, centerX: number, center
   const meanX = ((cols - rows) * tw) / 4;
   const meanY = ((cols + rows - 2) * th) / 4;
   return { cx: centerX - meanX, cy: centerY - meanY, tw, th, zs: 1.5 };
+}
+
+/**
+ * Tray layout using the SAME mirrored camera orientation as the Z board (negative tw/th).
+ * Keeps the waiting-list footprint preview identical to how the shape will occupy the box at
+ * the same rotation, so rotating in the tray rotates in the same screen direction as on the board.
+ */
+function isoMirrorLayout(
+  cells: readonly GridCell[],
+  tw: number,
+  centerX: number,
+  centerY: number,
+): IsoShapeLayout {
+  if (cells.length === 0) {
+    return {
+      cam: { cx: centerX, cy: centerY, tw: -tw, th: -tw * 0.8660254, zs: 1.5 },
+      cells: [],
+      bounds: { left: 0, right: 0, bottom: 0, top: 0, width: 0, height: 0 },
+    };
+  }
+  const th = tw * Math.sqrt(3) / 2;
+  const raw = cells.map((cell) => ({
+    x: (cell.x - cell.y) * (-tw / 2),
+    y: (cell.x + cell.y) * (-th / 2),
+  }));
+  const halfW = tw / 2;
+  const halfH = th / 2;
+  const left = Math.min(...raw.map((p) => p.x)) - halfW;
+  const right = Math.max(...raw.map((p) => p.x)) + halfW;
+  const bottom = Math.min(...raw.map((p) => p.y)) - halfH;
+  const top = Math.max(...raw.map((p) => p.y)) + halfH;
+  const dx = centerX - (left + right) / 2;
+  const dy = centerY - (bottom + top) / 2;
+  return {
+    cam: { cx: dx, cy: dy, tw: -tw, th: -th, zs: 1.5 },
+    cells: raw.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+    bounds: { left: left + dx, right: right + dx, bottom: bottom + dy, top: top + dy, width: right - left, height: top - bottom },
+  };
 }
 
 type Screen = 'boot' | 'home' | 'playing' | 'result';
@@ -702,7 +739,7 @@ export class StorageStage extends Component {
       ) {
         const rotation = this.trayRotationOf(itemId);
         const cells = shapeAtRotation(this.itemById(itemId)!.item.cells, rotation);
-        const layout = isoLayoutShape(cells, slot.tw, 0, 0);
+        const layout = isoMirrorLayout(cells, slot.tw, 0, 0);
         const grab = this.nearestShapeCell(layout, cells, x - slot.x, y - slot.y);
         return {
           itemId,
@@ -1528,7 +1565,7 @@ export class StorageStage extends Component {
       let totalHeight = 0;
       let fits = true;
       for (const item of items) {
-        const layout = isoLayoutShape(shapeAtRotation(item.cells, 0), tw, 0, 0);
+        const layout = isoMirrorLayout(shapeAtRotation(item.cells, 0), tw, 0, 0);
         const w = layout.bounds.width + 16;
         const h = layout.bounds.height + 16;
         if (w > SCATTER_WIDTH) {
@@ -1572,7 +1609,7 @@ export class StorageStage extends Component {
         if (!item) continue;
         const rotation = this.trayRotationOf(entry.id);
         const cells = shapeAtRotation(item.cells, rotation);
-        const layout = isoLayoutShape(cells, chosenTw, 0, 0);
+        const layout = isoMirrorLayout(cells, chosenTw, 0, 0);
         this.traySlots[entry.id] = {
           x: cx,
           y: centerY,
@@ -2043,7 +2080,7 @@ export class StorageStage extends Component {
     if (!item || !slot) return;
     const rotation = this.trayRotationOf(itemId);
     const cells = shapeAtRotation(item.cells, rotation);
-    const layout = isoLayoutShape(cells, slot.tw, 0, 0);
+    const layout = isoMirrorLayout(cells, slot.tw, 0, 0);
     this.traySlots[itemId] = { ...slot, layout, cells, bounds: { ...layout.bounds } };
     if (!this.game?.getTrayItemIds().includes(itemId)) return;
     const old = this.trayNodes.get(itemId);
