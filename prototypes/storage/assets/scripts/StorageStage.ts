@@ -13,6 +13,7 @@ import {
   Size,
   Sprite,
   SpriteFrame,
+  Tween,
   tween,
   UIOpacity,
   UITransform,
@@ -147,6 +148,17 @@ function nextRotation(rotation: StorageRotation): StorageRotation {
   return ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % ROTATIONS.length]!;
 }
 
+function hasMultipleOrientations(cells: readonly GridCell[]): boolean {
+  const seen = new Set<string>();
+  for (const rotation of ROTATIONS) {
+    const signature = shapeAtRotation(cells, rotation)
+      .map((cell) => `${cell.x},${cell.y}`)
+      .join(';');
+    seen.add(signature);
+  }
+  return seen.size > 1;
+}
+
 function valuesOf<T>(record: Record<string, T> | undefined): T[] {
   return record ? Object.keys(record).map((key) => record[key]!) : [];
 }
@@ -243,7 +255,11 @@ export class StorageStage extends Component {
   private pointerActive = false;
   private pointer = { x: 0, y: 0 };
   private drag: DragState | null = null;
-  private tutorialRotateShown = false;
+  private boardGroup: Node | null = null;
+  private tutorialRoot: Node | null = null;
+  private tutorialActive = false;
+  private tutorialKind: 'none' | 'level1' | 'level2' = 'none';
+  private tutorialSwayNode: Node | null = null;
 
   start(): void {
     try {
@@ -648,6 +664,7 @@ export class StorageStage extends Component {
   }
 
   private activateDragGhost(drag: DragState): void {
+    this.clearTutorial();
     // Hide the source node while dragging; the ghost is drawn in the top drag layer.
     if (drag.from === 'tray') {
       const node = this.trayNodes.get(drag.itemId);
@@ -813,13 +830,10 @@ export class StorageStage extends Component {
     if (drag.from === 'tray') {
       const rotation = nextRotation(this.trayRotationOf(drag.itemId));
       this.trayRotations[drag.itemId] = rotation;
+      this.clearTutorial();
       this.sfx.play('rotate');
       this.redrawTrayItem(drag.itemId);
       this.bounceTrayItem(drag.itemId);
-      if (this.levelIndex === 1 && !this.tutorialRotateShown) {
-        this.tutorialRotateShown = true;
-        this.showToast(TEXT.toastTutorialRotate);
-      }
       return;
     }
     const result = this.game.rotatePlaced(drag.itemId);
@@ -841,6 +855,7 @@ export class StorageStage extends Component {
     focusItemId?: string,
   ): void {
     if (!this.game) return;
+    this.clearTutorial();
     this.clearHint();
     const state = this.game.getState();
     this.renderGame();
@@ -852,6 +867,8 @@ export class StorageStage extends Component {
       }
     }
     if (state.status === 'won') {
+      this.applyWinTilt();
+      this.showWinCheck();
       this.sfx.play('lid');
       this.scheduleOnce(() => this.showWinResult(), 0.28);
     } else if (state.status === 'failed') {
@@ -862,6 +879,7 @@ export class StorageStage extends Component {
   private onUndoTap(): void {
     if (!this.game || this.game.getState().status !== 'playing') return;
     if (!this.game.undo()) return;
+    this.clearTutorial();
     this.clearHint();
     this.renderGame();
     this.showToast('已撤销上一步');
@@ -876,6 +894,7 @@ export class StorageStage extends Component {
   private onHintTap(): void {
     if (!this.game || !this.boardCam || !this.config || !this.level) return;
     if (this.game.getState().status !== 'playing') return;
+    this.clearTutorial();
     const hint = this.game.getHint();
     this.hintsUsed++;
     this.analytics?.track('hint_request', {
@@ -894,6 +913,7 @@ export class StorageStage extends Component {
       this.redrawTrayItem(hint.itemId);
     }
     if (this.hintGraphics) drawHighlightCells(this.hintGraphics, this.boardCam, hint.cells, '#F5B83D', 130);
+    this.pulseHint();
     this.bounceTrayItem(hint.itemId);
     const entry = this.itemById(hint.itemId);
     const spriteKey = entry?.item.sprite ?? '';
@@ -903,6 +923,27 @@ export class StorageStage extends Component {
 
   private clearHint(): void {
     if (this.hintGraphics) this.hintGraphics.clear();
+    if (this.hintNode) {
+      const opacity = this.hintNode.getComponent(UIOpacity);
+      if (opacity) {
+        Tween.stopAllByTarget(opacity);
+        opacity.opacity = 255;
+      }
+    }
+  }
+
+  private pulseHint(): void {
+    if (!this.hintNode) return;
+    const opacity = this.hintNode.getComponent(UIOpacity) ?? this.hintNode.addComponent(UIOpacity);
+    Tween.stopAllByTarget(opacity);
+    opacity.opacity = 255;
+    tween(opacity)
+      .repeatForever(
+        tween(opacity)
+          .to(0.45, { opacity: 120 }, { easing: 'sineInOut' })
+          .to(0.45, { opacity: 255 }, { easing: 'sineInOut' }),
+      )
+      .start();
   }
 
   // ------------------------------------------------------------------ screens
@@ -910,6 +951,7 @@ export class StorageStage extends Component {
   private showHome(): void {
     this.refreshCanvasSize();
     this.screen = 'home';
+    this.clearTutorial();
     this.clearHint();
     this.gameLayer.active = false;
     this.resultLayer.active = false;
@@ -1076,6 +1118,7 @@ export class StorageStage extends Component {
 
   private buildGameLayer(): void {
     if (!this.level || !this.config || !this.game) return;
+    this.clearTutorial();
     clearLayer(this.gameLayer);
     this.placedNodes.clear();
     this.trayNodes.clear();
@@ -1097,24 +1140,26 @@ export class StorageStage extends Component {
     this.undoButton = null;
     this.restartButton = null;
     this.hintButton = null;
+    this.boardGroup = null;
 
     this.computeTraySlots();
     const cols = this.config.board.width;
     const rows = this.config.board.height;
     this.boardCam = isoBoardCamera(cols, rows, BOARD_MAX_SPAN, BOARD_MAX_SPAN, this.boardCenterX, this.boardCenterY);
+    this.boardGroup = makeNode('BoardGroup', this.gameLayer, 0, 0, 0, 0);
 
     this.createSuitcaseNode();
 
-    const baseNode = makeNode('BoardBase', this.gameLayer, 0, 0, 0, 0);
+    const baseNode = makeNode('BoardBase', this.boardGroup, 0, 0, 0, 0);
     this.boardBaseGraphics = baseNode.addComponent(Graphics);
     this.drawBoardBaseGraphics();
 
-    this.boardItemsRoot = makeNode('BoardItems', this.gameLayer, 0, 0, 0, 0);
+    this.boardItemsRoot = makeNode('BoardItems', this.boardGroup, 0, 0, 0, 0);
 
-    this.hintNode = makeNode('HintLayer', this.gameLayer, 0, 0, 0, 0);
+    this.hintNode = makeNode('HintLayer', this.boardGroup, 0, 0, 0, 0);
     this.hintGraphics = this.hintNode.addComponent(Graphics);
 
-    this.balanceMarkerNode = makeNode('ComMarker', this.gameLayer, 0, 0, 0, 0);
+    this.balanceMarkerNode = makeNode('ComMarker', this.boardGroup, 0, 0, 0, 0);
     this.balanceMarkerGraphics = this.balanceMarkerNode.addComponent(Graphics);
 
     this.trayRoot = makeNode('TrayLayer', this.gameLayer, 0, 0, 0, 0);
@@ -1122,13 +1167,14 @@ export class StorageStage extends Component {
     this.buildHud();
     this.buildActionBar();
     this.renderGame();
+    this.setupTutorial();
   }
 
   private createSuitcaseNode(): void {
     if (!this.suitcaseFrame || !this.gameLayer || this.suitcaseNode) return;
     const node = makeNode(
       'Suitcase',
-      this.gameLayer,
+      this.boardGroup ?? this.gameLayer,
       720 * SUITCASE_SCALE,
       640 * SUITCASE_SCALE,
       this.boardCenterX,
@@ -1274,7 +1320,7 @@ export class StorageStage extends Component {
       const dot = makeNode('BalanceDot', badge, 22, 22, -38, 0);
       this.balanceDotGraphics = dot.addComponent(Graphics);
       this.balanceDotNode = dot;
-      this.balanceBadgeLabel = addLabel(badge, 'BalanceLabel', TEXT.balance, 24, PALETTE.ink, 86, 36, 14, 0, { bold: true });
+      this.balanceBadgeLabel = addLabel(badge, 'BalanceLabel', TEXT.balance, 24, PALETTE.ink, 76, 36, 18, 0, { bold: true });
       this.balanceBadgeNode = badge;
     }
   }
@@ -1523,6 +1569,15 @@ export class StorageStage extends Component {
       const placedCount = Object.keys(state.placements).length;
       const total = this.config.items.length;
       const balanced = this.game.isBalanced();
+      if (this.balanceDotNode) {
+        let offset = 0;
+        if (placedCount > 0) {
+          const com = this.game.getCenterOfMass();
+          const tol = this.config.balance?.toleranceRatio ?? 0.35;
+          offset = Math.max(-1, Math.min(1, (com.x - this.config.board.width / 2) / (tol * this.config.board.width)));
+        }
+        this.balanceDotNode.setPosition(-38 + offset * 12, 0, 0);
+      }
       const g = this.balanceDotGraphics;
       g.clear();
       const color = placedCount === 0 ? PALETTE.gold : placedCount === total ? (balanced ? PALETTE.green : PALETTE.red) : balanced ? PALETTE.green : PALETTE.gold;
@@ -1636,6 +1691,276 @@ export class StorageStage extends Component {
   }
 
   // --------------------------------------------------------------- results
+
+
+  // ------------------------------------------------------- tutorial & polish
+
+  private clearTutorial(): void {
+    if (this.tutorialSwayNode && this.tutorialSwayNode.isValid) {
+      Tween.stopAllByTarget(this.tutorialSwayNode);
+      this.tutorialSwayNode.angle = 0;
+    }
+    this.tutorialSwayNode = null;
+    if (this.tutorialRoot && this.tutorialRoot.isValid) {
+      const stopAll = (node: Node): void => {
+        Tween.stopAllByTarget(node);
+        const opacity = node.getComponent(UIOpacity);
+        if (opacity) Tween.stopAllByTarget(opacity);
+        for (const child of node.children) stopAll(child);
+      };
+      stopAll(this.tutorialRoot);
+      this.tutorialRoot.destroy();
+    }
+    this.tutorialRoot = null;
+    this.tutorialActive = false;
+    this.tutorialKind = 'none';
+  }
+
+  private setupTutorial(): void {
+    this.clearTutorial();
+    if (!this.level || !this.config || !this.game || !this.boardCam || !this.gameLayer) return;
+    if (this.screen !== 'playing' || this.game.getState().status !== 'playing') return;
+    if (this.levelIndex === 0) {
+      this.setupLevel1Guide();
+    } else if (this.levelIndex === 1) {
+      this.setupLevel2RotateCue();
+    }
+  }
+
+  /** Level 1: a looping finger dot slides from the first tray item to the solver target cells (no text). */
+  private setupLevel1Guide(): void {
+    if (!this.game || !this.boardCam || !this.gameLayer) return;
+    const hint = this.game.getHint();
+    if (!hint) return;
+    const slot = this.traySlotFor(hint.itemId);
+    if (!slot) return;
+    this.tutorialActive = true;
+    this.tutorialKind = 'level1';
+    this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+    const cam = this.boardCam;
+
+    const targetNode = makeNode('GuideTarget', this.tutorialRoot, 0, 0, 0, 0);
+    const highlight = targetNode.addComponent(Graphics);
+    for (const cell of hint.cells) {
+      drawCellFill(highlight, cam, cell.x, cell.y, '#FFE08A', 130);
+      drawCellOutline(highlight, cam, cell.x, cell.y, '#FFC940', 255, 5);
+    }
+    const targetOpacity = targetNode.addComponent(UIOpacity);
+    targetOpacity.opacity = 255;
+    tween(targetOpacity)
+      .repeatForever(
+        tween(targetOpacity)
+          .to(0.45, { opacity: 120 }, { easing: 'sineInOut' })
+          .to(0.45, { opacity: 255 }, { easing: 'sineInOut' }),
+      )
+      .start();
+
+    const targetPoints = hint.cells.map((cell) => isoGridToScreen(cam, cell.x, cell.y));
+    const target = {
+      x: targetPoints.reduce((sum, point) => sum + point.x, 0) / targetPoints.length,
+      y: targetPoints.reduce((sum, point) => sum + point.y, 0) / targetPoints.length,
+    };
+    const start = { x: slot.x, y: slot.y };
+    const control = {
+      x: (start.x + target.x) / 2 - 30,
+      y: Math.max(start.y, target.y) + 40,
+    };
+    const at = (t: number): { x: number; y: number } => {
+      const u = 1 - t;
+      return {
+        x: u * u * start.x + 2 * u * t * control.x + t * t * target.x,
+        y: u * u * start.y + 2 * u * t * control.y + t * t * target.y,
+      };
+    };
+
+    const pathNode = makeNode('GuidePath', this.tutorialRoot, 0, 0, 0, 0);
+    const pathGraphics = pathNode.addComponent(Graphics);
+    pathGraphics.lineWidth = 6;
+    pathGraphics.strokeColor = hexColor('#FFC940', 225);
+    const samples = 30;
+    for (let i = 0; i < samples; i += 2) {
+      const a = at(i / samples);
+      const b = at((i + 1) / samples);
+      pathGraphics.moveTo(a.x, a.y);
+      pathGraphics.lineTo(b.x, b.y);
+    }
+    pathGraphics.stroke();
+    // Arrowhead at the target end of the curve.
+    const near = at(0.9);
+    const dirX = target.x - near.x;
+    const dirY = target.y - near.y;
+    const len = Math.max(1, Math.hypot(dirX, dirY));
+    const ux = dirX / len;
+    const uy = dirY / len;
+    pathGraphics.lineWidth = 7;
+    pathGraphics.strokeColor = hexColor('#FFC940', 240);
+    pathGraphics.moveTo(target.x - ux * 22 - uy * 13, target.y - uy * 22 + ux * 13);
+    pathGraphics.lineTo(target.x, target.y);
+    pathGraphics.lineTo(target.x - ux * 22 + uy * 13, target.y - uy * 22 - ux * 13);
+    pathGraphics.stroke();
+
+    const finger = makeNode('GuideFinger', this.tutorialRoot, 52, 52, start.x, start.y);
+    const fg = finger.addComponent(Graphics);
+    fg.fillColor = hexColor('#1B2333', 55);
+    fg.circle(2, -4, 21);
+    fg.fill();
+    fg.fillColor = hexColor(PALETTE.cream, 255);
+    fg.circle(0, 0, 20);
+    fg.fill();
+    fg.lineWidth = 4;
+    fg.strokeColor = hexColor(PALETTE.goldDark, 255);
+    fg.circle(0, 0, 20);
+    fg.stroke();
+    fg.fillColor = hexColor(PALETTE.gold, 255);
+    fg.circle(0, 0, 9);
+    fg.fill();
+
+    const chain = tween(finger);
+    const steps = 18;
+    for (let cycle = 0; cycle < 3; cycle++) {
+      chain.call(() => {
+        if (finger.isValid) finger.setPosition(start.x, start.y, 0);
+      });
+      for (let step = 1; step <= steps; step++) {
+        const point = at(step / steps);
+        chain.to(0.045, { position: new Vec3(point.x, point.y, 0) }, { easing: 'linear' });
+      }
+      chain.delay(0.28);
+    }
+    chain.start();
+  }
+
+  /** Level 2: sway a rotatable tray item and show a circular rotate-arrow cue until first rotation. */
+  private setupLevel2RotateCue(): void {
+    if (!this.game || !this.gameLayer) return;
+    const trayIds = this.game.getTrayItemIds();
+    const targetId =
+      trayIds.find((id) => {
+        const item = this.itemById(id)?.item;
+        return item !== undefined && hasMultipleOrientations(item.cells);
+      }) ?? trayIds[0];
+    if (!targetId) return;
+    const slot = this.traySlotFor(targetId);
+    if (!slot) return;
+    this.tutorialActive = true;
+    this.tutorialKind = 'level2';
+    this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+
+    const itemNode = this.trayNodes.get(targetId);
+    if (itemNode && itemNode.isValid) {
+      this.tutorialSwayNode = itemNode;
+      itemNode.angle = -4;
+      tween(itemNode)
+        .repeatForever(
+          tween(itemNode)
+            .to(0.45, { angle: 4 }, { easing: 'sineInOut' })
+            .to(0.45, { angle: -4 }, { easing: 'sineInOut' }),
+        )
+        .start();
+    }
+
+    const cue = makeNode('RotateCue', this.tutorialRoot, 64, 64, slot.x, slot.y + slot.bounds.top / 2 + 14);
+    const g = cue.addComponent(Graphics);
+    g.fillColor = hexColor(PALETTE.cream, 248);
+    g.circle(0, 0, 27);
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeColor = hexColor(PALETTE.goldDark, 255);
+    g.circle(0, 0, 27);
+    g.stroke();
+    // Circular arrow (open arc + arrowhead), no font/emoji dependency.
+    const radius = 14;
+    const arcPoints: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 20; i++) {
+      const angle = Math.PI * 0.35 + (Math.PI * 1.45 * i) / 20;
+      arcPoints.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+    }
+    g.lineWidth = 5;
+    g.strokeColor = hexColor(PALETTE.ink, 255);
+    g.moveTo(arcPoints[0]!.x, arcPoints[0]!.y);
+    for (let i = 1; i < arcPoints.length; i++) g.lineTo(arcPoints[i]!.x, arcPoints[i]!.y);
+    g.stroke();
+    const tip = arcPoints[arcPoints.length - 1]!;
+    const prev = arcPoints[arcPoints.length - 3]!;
+    const dx = tip.x - prev.x;
+    const dy = tip.y - prev.y;
+    const dl = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / dl;
+    const uy = dy / dl;
+    g.fillColor = hexColor(PALETTE.ink, 255);
+    g.moveTo(tip.x + ux * 3, tip.y + uy * 3);
+    g.lineTo(tip.x - ux * 10 - uy * 8, tip.y - uy * 10 + ux * 8);
+    g.lineTo(tip.x - ux * 10 + uy * 8, tip.y - uy * 10 - ux * 8);
+    g.close();
+    g.fill();
+
+    tween(cue)
+      .repeatForever(
+        tween(cue)
+          .to(0.5, { angle: -12 }, { easing: 'sineInOut' })
+          .to(0.5, { angle: 12 }, { easing: 'sineInOut' }),
+      )
+      .start();
+  }
+
+  /** Tilt the suitcase/board visual group on an unbalanced win; logical picking is unaffected. */
+  private applyWinTilt(): void {
+    if (!this.boardGroup || !this.game || !this.config || !this.boardCam) return;
+    const balance = this.config.balance;
+    if (!balance?.enabled) return;
+    if (this.game.isBalanced()) return;
+    const tolerance = balance.toleranceRatio ?? 0.35;
+    const com = this.game.getCenterOfMass();
+    const dx = (com.x - this.config.board.width / 2) / (tolerance * this.config.board.width);
+    const dy = (com.y - this.config.board.height / 2) / (tolerance * this.config.board.height);
+    const clampedX = Math.max(-1, Math.min(1, dx));
+    const clampedY = Math.max(-1, Math.min(1, dy));
+    // Heavy side sinks: right-heavy (dx > 0) rotates clockwise (negative Cocos angle).
+    let degrees = -clampedX * 2.8;
+    if (Math.abs(degrees) < 0.6) {
+      degrees = (dy >= 0 ? 1 : -1) * Math.max(0.6, Math.abs(clampedY)) * 2.2;
+    }
+    const radians = (degrees * Math.PI) / 180;
+    const by = this.boardCenterY;
+    const targetX = by * Math.sin(radians);
+    const targetY = by * (1 - Math.cos(radians));
+    tween(this.boardGroup)
+      .to(0.26, { angle: degrees, position: new Vec3(targetX, targetY, 0) }, { easing: 'quadOut' })
+      .start();
+  }
+
+  private showWinCheck(): void {
+    if (!this.gameLayer) return;
+    const node = makeNode('WinCheck', this.gameLayer, 120, 120, this.boardCenterX, this.boardCenterY + 14);
+    const g = node.addComponent(Graphics);
+    g.fillColor = hexColor(PALETTE.green, 245);
+    g.circle(0, 0, 50);
+    g.fill();
+    g.lineWidth = 7;
+    g.strokeColor = hexColor(PALETTE.cream, 255);
+    g.circle(0, 0, 50);
+    g.stroke();
+    g.lineWidth = 10;
+    g.strokeColor = hexColor('#FFFFFF', 255);
+    g.moveTo(-22, 0);
+    g.lineTo(-5, -17);
+    g.lineTo(24, 16);
+    g.stroke();
+    const opacity = node.addComponent(UIOpacity);
+    opacity.opacity = 255;
+    node.setScale(0.4, 0.4, 1);
+    tween(node)
+      .to(0.16, { scale: new Vec3(1.08, 1.08, 1) }, { easing: 'backOut' })
+      .to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
+      .start();
+    tween(opacity)
+      .delay(0.2)
+      .to(0.12, { opacity: 0 })
+      .call(() => {
+        if (node.isValid) node.destroy();
+      })
+      .start();
+  }
 
   private showWinResult(): void {
     if (!this.game || !this.level || !this.config) return;
@@ -1873,6 +2198,10 @@ export class StorageStage extends Component {
       }),
       solution: this.level?.solver_meta.solution ?? [],
       progress: this.progress,
+      tutorialActive: this.tutorialActive,
+      tutorialKind: this.tutorialKind,
+      boardTilt: this.boardGroup ? this.boardGroup.angle : 0,
+      balanceDotX: this.balanceDotNode ? this.balanceDotNode.position.x : null,
       audioLoaded: this.sfx.loadedCount(),
       trackedEvents: (() => {
         const mock = this.adapter as unknown as { getTrackedEvents?: () => { name: string }[] } | null;
