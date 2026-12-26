@@ -45,3 +45,4 @@ tmp/
 # Python
 __pycache__/
 *.pyc
+prototypes/*/build-release/

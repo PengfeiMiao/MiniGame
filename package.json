@@ -17,6 +17,7 @@
     "sync:cocos-platform": "node scripts/sync-cocos-platform.mjs",
     "sync:cocos": "node scripts/sync-cocos-platform.mjs",
     "generate:storage-levels": "node scripts/regenerate-storage-levels.mjs",
+    "build:storage-audio": "node scripts/build-storage-audio.mjs",
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {

@@ -61,6 +61,7 @@ import {
   shade,
   spawnConfetti,
 } from './game/theme';
+import { StorageSfx } from './game/audio';
 import {
   drawBalanceMarker,
   drawBalanceZone,
@@ -238,6 +239,7 @@ export class StorageStage extends Component {
   private restartButton: GameButton | null = null;
   private hintButton: GameButton | null = null;
 
+  private readonly sfx = new StorageSfx();
   private pointerActive = false;
   private pointer = { x: 0, y: 0 };
   private drag: DragState | null = null;
@@ -253,6 +255,7 @@ export class StorageStage extends Component {
     this.refreshCanvasSize();
     this.destroyLegacySceneLabels();
 
+    this.sfx.attach(this.node);
     this.createLayers();
     this.loadBackground();
     this.loadAtlas();
@@ -521,6 +524,7 @@ export class StorageStage extends Component {
       this.pressedButton = null;
       pressed.setPressed(false);
       if (pressed.contains(point.x, point.y) && pressed.enabled) {
+        this.sfx.play('button', 0.7);
         pressed.onTap();
       }
       return;
@@ -652,6 +656,7 @@ export class StorageStage extends Component {
       const node = this.placedNodes.get(drag.itemId);
       if (node) node.active = false;
     }
+    this.sfx.play('pickup', 0.75);
     drag.highlightNode = makeNode('DragHighlight', this.dragLayer, 0, 0, 0, 0);
     drag.highlightNode.addComponent(Graphics);
     drag.ghostNode = makeNode('DragGhost', this.dragLayer, 0, 0, 0, 0);
@@ -765,8 +770,10 @@ export class StorageStage extends Component {
       const result = this.game.place(drag.itemId, anchor.x, anchor.y, drag.rotation);
       this.destroyDragGhost(drag);
       if (result.ok) {
+        this.sfx.play('place');
         this.afterAction(result.events, drag.itemId);
       } else {
+        this.sfx.play('invalid');
         this.renderGame();
         this.shakeTrayItem(drag.itemId);
         this.showToast(TEXT.toastFitFail);
@@ -778,6 +785,7 @@ export class StorageStage extends Component {
       const result = this.game.retrieve(drag.itemId);
       this.destroyDragGhost(drag);
       if (result.ok) {
+        this.sfx.play('place', 0.6);
         this.afterAction(result.events, drag.itemId);
         this.bounceTrayItem(drag.itemId);
       } else {
@@ -805,6 +813,7 @@ export class StorageStage extends Component {
     if (drag.from === 'tray') {
       const rotation = nextRotation(this.trayRotationOf(drag.itemId));
       this.trayRotations[drag.itemId] = rotation;
+      this.sfx.play('rotate');
       this.redrawTrayItem(drag.itemId);
       this.bounceTrayItem(drag.itemId);
       if (this.levelIndex === 1 && !this.tutorialRotateShown) {
@@ -815,9 +824,11 @@ export class StorageStage extends Component {
     }
     const result = this.game.rotatePlaced(drag.itemId);
     if (result.ok) {
+      this.sfx.play('rotate');
       this.afterAction(result.events, drag.itemId);
       this.bouncePlacedItem(drag.itemId);
     } else {
+      this.sfx.play('invalid');
       this.shakePlacedItem(drag.itemId);
       this.showToast(TEXT.toastRotateFail);
     }
@@ -841,6 +852,7 @@ export class StorageStage extends Component {
       }
     }
     if (state.status === 'won') {
+      this.sfx.play('lid');
       this.scheduleOnce(() => this.showWinResult(), 0.28);
     } else if (state.status === 'failed') {
       this.scheduleOnce(() => this.showFailResult(), 0.24);
@@ -1645,6 +1657,7 @@ export class StorageStage extends Component {
       ad_hints_used: 0,
     });
 
+    this.sfx.play('win');
     this.screen = 'result';
     this.resultButtons = [];
     this.resultLayer.active = true;
@@ -1766,6 +1779,7 @@ export class StorageStage extends Component {
       moves: state.moves,
       reason: state.failureReason ?? 'move_limit',
     });
+    this.sfx.play('invalid');
     this.screen = 'result';
     this.resultButtons = [];
     this.resultLayer.active = true;
@@ -1859,6 +1873,7 @@ export class StorageStage extends Component {
       }),
       solution: this.level?.solver_meta.solution ?? [],
       progress: this.progress,
+      audioLoaded: this.sfx.loadedCount(),
       trackedEvents: (() => {
         const mock = this.adapter as unknown as { getTrackedEvents?: () => { name: string }[] } | null;
         return mock?.getTrackedEvents ? mock.getTrackedEvents().map((event) => event.name) : [];

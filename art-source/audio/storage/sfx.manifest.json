@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "game": "storage",
+  "generated_at": "2026-12-26T00:00:00.000Z",
+  "source": "scripts/build-storage-audio.mjs (procedural synthesis, self-made)",
+  "license": "自研 / CC0-equivalent（项目自有，可商用）",
+  "sample_rate": 22050,
+  "bit_depth": 16,
+  "channels": 1,
+  "sounds": [
+    {
+      "event": "pickup",
+      "file": "storage_sfx_pickup.wav",
+      "description": "拿起物品：轻快上滑 pop",
+      "duration_ms": 130,
+      "bytes": 5778,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -11.79,
+      "license": "自研 / CC0-equivalent"
+    },
+    {
+      "event": "rotate",
+      "file": "storage_sfx_rotate.wav",
+      "description": "旋转：双击嗒 + 短促拨动",
+      "duration_ms": 140,
+      "bytes": 6220,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -12.92,
+      "license": "自研 / CC0-equivalent"
+    },
+    {
+      "event": "place",
+      "file": "storage_sfx_place.wav",
+      "description": "落位：软木槌 + 低音落地",
+      "duration_ms": 200,
+      "bytes": 8864,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -14.78,
+      "license": "自研 / CC0-equivalent"
+    },
+    {
+      "event": "invalid",
+      "file": "storage_sfx_invalid.wav",
+      "description": "非法/放不下：低沉双音闷响（不刺耳）",
+      "duration_ms": 200,
+      "bytes": 8864,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -11.63,
+      "license": "自研 / CC0-equivalent"
+    },
+    {
+      "event": "lid",
+      "file": "storage_sfx_lid.wav",
+      "description": "合盖：箱盖合拢风声 + 卡扣声",
+      "duration_ms": 420,
+      "bytes": 18566,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -15.45,
+      "license": "自研 / CC0-equivalent"
+    },
+    {
+      "event": "win",
+      "file": "storage_sfx_win.wav",
+      "description": "过关：四音上行木琴 + 高音闪光",
+      "duration_ms": 780,
+      "bytes": 34442,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -14.34,
+      "license": "自研 / CC0-equivalent"
+    },
+    {
+      "event": "button",
+      "file": "storage_sfx_button.wav",
+      "description": "按钮：短促双音轻点",
+      "duration_ms": 70,
+      "bytes": 3132,
+      "peak_dbfs": -1.72,
+      "rms_dbfs": -13.71,
+      "license": "自研 / CC0-equivalent"
+    }
+  ]
+}

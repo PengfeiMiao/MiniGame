@@ -15,10 +15,23 @@
 | `storage_fx_shadow` | 可移动物品共享柔边阴影 | 1 | 自研（程序/渲染） | 自研 | — | fx_ui / 128×128 | 待测 | fx_ui | 计划（当前用 Graphics 偏移软阴影） |
 | `storage_fx_spark` | 落位/完成粒子（2～3 帧） | 3 | 自研 | 自研 | — | fx_ui / 64×64 | 待测 | fx_ui | 计划（当前用代码圆点/彩带） |
 | `storage_icon_app` | 小游戏图标/分享海报图标 | 1 | 自研 | 自研 | — | icon / 512×512 | 待测 | fx_ui | 计划 |
-| 音效（7 个动作） | 拾起/旋转/落位/非法/合盖/过关/按钮 | — | 待定（CC0 或自研） | 待定 | — | `assets/resources/audio/` | — | 不占图集 | 计划（未接入） |
+| 音效 · `storage_sfx_*`（7 个） | 拾起/旋转/落位/非法/合盖/过关/按钮（见下表） | 7 条单声道 22.05kHz 16-bit WAV | 自研（程序合成） | 自研 / CC0-equivalent | `scripts/build-storage-audio.mjs` | `assets/resources/audio/storage_sfx_<action>.wav` / 源文件同字节 | 合计 85,866 B | 不占图集 | 已接入（Cocos AudioSource.playOneShot；`storage-audio.test.ts` 校验；未在真机试听） |
 | UI（矢量/9-slice） | HUD、关卡选择、结算弹窗 | — | 自研 | 自研 | `prototypes/storage/assets/scripts/game/theme.ts` 等代码 | — | — | 不占图集 | 已接入（360px 截图验收） |
+
+**音效表（`art-source/audio/storage/sfx.manifest.json`）：**
+
+| 事件 | 文件 | 来源/许可 | 时长 | 字节 | 峰值 / RMS | 接入点 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 拾起 | `storage_sfx_pickup.wav` | 自研程序合成 / CC0-equivalent | 130 ms | 5,778 | -1.72 / -11.79 dBFS | 拖拽激活幽灵 |
+| 旋转 | `storage_sfx_rotate.wav` | 自研程序合成 / CC0-equivalent | 140 ms | 6,220 | -1.72 / -12.92 dBFS | 托盘点击旋转 / 已放物品旋转成功 |
+| 落位 | `storage_sfx_place.wav` | 自研程序合成 / CC0-equivalent | 200 ms | 8,864 | -1.72 / -14.78 dBFS | 入箱成功 / 放回托盘 |
+| 非法 | `storage_sfx_invalid.wav` | 自研程序合成 / CC0-equivalent | 200 ms | 8,864 | -1.72 / -11.63 dBFS | 放不下 / 转不开 / 挑战失败弹窗 |
+| 合盖 | `storage_sfx_lid.wav` | 自研程序合成 / CC0-equivalent | 420 ms | 18,566 | -1.72 / -15.45 dBFS | 最后一件落位过关瞬间 |
+| 过关 | `storage_sfx_win.wav` | 自研程序合成 / CC0-equivalent | 780 ms | 34,442 | -1.72 / -14.34 dBFS | 结算弹窗出现 |
+| 按钮 | `storage_sfx_button.wav` | 自研程序合成 / CC0-equivalent | 70 ms | 3,132 | -1.72 / -13.71 dBFS | 所有按钮点击 |
 
 **图集分组：** 运行时共 3 张贴图：背景 1 张独立（1080×1920，349,810 B）+ `storage_atlas_props_01`（2048×1024，179,285 B）+ `storage_atlas_icons_01`（1024×512，249,618 B）；合计 778,713 B（≤2.0MB，≤4 张预算）。`props_02` / `fx_ui` 尚未创建。
 
 **360px / 同屏验收：** ☑ 可玩原型已验收 360px 宽（16:9 360×640 CSS @2x 与 19.5:9 360×780 CSS @2x），截图见 [W5 决策](../decisions/W5-装箱时刻Cocos交互层与图标图集.md) §4；首页、第 1/7/19 关、拖拽/提示/旋转/撤销/步数耗尽失败/结算流程均通过浏览器真实拖拽回归。首版试点截图保留：[storage-pilot-360.png](../testing/screenshots/storage-pilot-360.png)、[storage-pilot-360x780.png](../testing/screenshots/storage-pilot-360x780.png)。  
-**性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（3 贴图 / 778,713 B；debug 构建体积已记，绘制批次与真机待实测）
+**性能记录：** [docs/data/perf-storage.md](../data/perf-storage.md)（3 贴图 / 778,713 B + 7 音效 / 85,866 B；debug 与 release 构建体积已记，绘制批次与真机待实测）  
+**音效与发布记录：** [W6 决策](../decisions/W6-装箱时刻音效与发布构建验证.md)

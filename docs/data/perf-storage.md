@@ -49,6 +49,25 @@
 
 **表现实现说明：** 棋盘内衬/网格/障碍/平衡区一次性绘制在单个静态 `Graphics` 上，仅在进入关卡时重绘；物品色块、徽章、操作栏只在状态变化时重建；`update()` 未使用，无逐帧分配。拖拽幽灵在 `TOUCH_MOVE` 期间重绘（交互中，非待机热路径）。
 
+## 音效与 Release 构建（2026-12-26 补充）
+
+| 项 | 目标 | 实测 | 结论 |
+| --- | --- | --- | --- |
+| 动作音效数量 | ≤8 | 7（`storage_sfx_{pickup,rotate,place,invalid,lid,win,button}.wav`，22.05kHz 16-bit mono） | ✅ |
+| 音效体积 | 越小越好 | 85,866 B（3.1～34.4 KB/条） | ✅ |
+| 运行时资源合计（美术+音频） | 美术 ≤2.0MB | 美术 778,713 B + 音频 85,866 B = 864,579 B（≈0.82MB） | ✅ |
+| Web 预览音效加载 | 7 条全部可加载 | `audioLoaded=7`，流程无音频报错 | ✅（headless 未试听） |
+| 微信 release（`debug=false`） | 微信主包 ≤4MB | 总 **3.79 MB**：assets 1,152.8 KB + cocos-js 2,541.1 KB + src 28.7 KB（57 文件） | ✅ 体积 |
+| 抖音 release（`debug=false`） | 抖音 ≤20MB | 总 **4.13 MB**：assets 1,152.8 KB + cocos-js 2,922.8 KB + src 47.6 KB（56 文件） | ✅ 体积 |
+| 开发者工具导入 / 真机 | 两端各 1 台 | 未通过：微信需有效 AppID（当前工程 appid 报"不存在/非开发者"）；抖音账号可用 AppID 列表为空（详见 W6） | ☐ 阻塞 |
+
+Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`，已 gitignore）：
+
+```powershell
+& 'C:\Cocos\CocosCreator\3.8.8\CocosCreator.exe' --project 'D:\MiniGame\prototypes\storage' --build "platform=wechatgame;debug=false;md5Cache=false;buildPath=project://build-release"
+& 'C:\Cocos\CocosCreator\3.8.8\CocosCreator.exe' --project 'D:\MiniGame\prototypes\storage' --build "platform=bytedance-mini-game;debug=false;md5Cache=false;buildPath=project://build-release"
+```
+
 ## 待实测（尚未验收，不填假数）
 
 - 20:9 / 平板等特殊比例安全区与背景细节取舍。
