@@ -393,6 +393,10 @@ export class StorageGame {
     return { ok: true, events: [{ type: 'rotated', itemId, rotation: nextRotation }] };
   }
 
+  canUndo(): boolean {
+    return this.history.length > 0;
+  }
+
   undo(): boolean {
     if (this.history.length === 0) return false;
     const snapshot = this.history.pop()!;
@@ -419,7 +423,8 @@ export class StorageGame {
     for (const placement of Object.values(this.state.placements)) {
       for (const cell of placement.cells) occupied.add(cellKey(cell.x, cell.y));
     }
-    const blocked: GridCell[] = [...occupied].map((key) => {
+    // Array.from: Cocos/Babel loose mode rewrites `[...set]` to `[].concat(set)`.
+    const blocked: GridCell[] = Array.from(occupied).map((key) => {
       const [x, y] = key.split(',');
       return { x: Number(x), y: Number(y) };
     });

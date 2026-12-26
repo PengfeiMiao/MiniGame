@@ -14,7 +14,7 @@ describe('storage pilot manifest', () => {
     expect(result.ok, JSON.stringify(result.ok ? [] : result.errors)).toBe(true);
     if (!result.ok) return;
 
-    expect(manifest.textures).toHaveLength(2);
+    expect(manifest.textures).toHaveLength(3);
     expect(manifest.sprites.map((sprite) => sprite.id)).toEqual([
       'storage_bg_desk',
       'storage_prop_suitcase_empty',
@@ -22,6 +22,9 @@ describe('storage pilot manifest', () => {
       'storage_item_camera_sw',
       'storage_item_camera_nw',
       'storage_item_camera_ne',
+      ...['camera', 'cup', 'book', 'shoe', 'towel', 'earphone', 'sunglasses', 'hairdryer', 'bottle', 'charger', 'socks', 'umbrella', 'hat', 'scarf', 'razor', 'brush', 'wallet', 'snack'].map(
+        (key) => `storage_icon_${key}`,
+      ),
     ]);
   });
 

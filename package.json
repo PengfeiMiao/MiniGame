@@ -15,6 +15,7 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "sync:cocos-platform": "node scripts/sync-cocos-platform.mjs",
+    "sync:cocos": "node scripts/sync-cocos-platform.mjs",
     "generate:storage-levels": "node scripts/regenerate-storage-levels.mjs",
     "check": "npm run typecheck && npm test"
   },

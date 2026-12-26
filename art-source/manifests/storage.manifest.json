@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "game": "storage",
-  "generated_at": "2026-12-26T00:40:00.000Z",
+  "generated_at": "2026-12-26T14:20:00.000Z",
   "textures": [
     {
       "file": "storage_bg_desk@1.5x.png",
@@ -16,6 +16,13 @@
       "width": 2048,
       "height": 1024,
       "bytes": 179285
+    },
+    {
+      "file": "storage_atlas_icons_01.png",
+      "kind": "atlas",
+      "width": 1024,
+      "height": 512,
+      "bytes": 249618
     }
   ],
   "sprites": [
@@ -24,9 +31,20 @@
       "game": "storage",
       "category": "bg",
       "file": "storage_bg_desk@1.5x.png",
-      "frame": { "x": 0, "y": 0, "w": 1080, "h": 1920 },
-      "logical_size": [720, 1280],
-      "pivot": [0.5, 0.5],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 1080,
+        "h": 1920
+      },
+      "logical_size": [
+        720,
+        1280
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
       "direction": null,
       "z_order": "layer_bg",
       "shadow": "none",
@@ -38,9 +56,20 @@
       "game": "storage",
       "category": "prop",
       "file": "storage_atlas_props_01.png",
-      "frame": { "x": 0, "y": 0, "w": 720, "h": 640 },
-      "logical_size": [360, 320],
-      "pivot": [0.5, 0.5],
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 640
+      },
+      "logical_size": [
+        360,
+        320
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
       "direction": null,
       "z_order": "iso_row_col",
       "shadow": "runtime_blob",
@@ -52,10 +81,24 @@
       "game": "storage",
       "category": "item",
       "file": "storage_atlas_props_01.png",
-      "frame": { "x": 720, "y": 0, "w": 480, "h": 480 },
-      "logical_size": [240, 240],
-      "pivot": [0.5, 0.5],
-      "footprint": { "cols": 2, "rows": 2 },
+      "frame": {
+        "x": 720,
+        "y": 0,
+        "w": 480,
+        "h": 480
+      },
+      "logical_size": [
+        240,
+        240
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "footprint": {
+        "cols": 2,
+        "rows": 2
+      },
       "direction": "se",
       "z_order": "iso_row_col",
       "shadow": "runtime_blob",
@@ -67,10 +110,24 @@
       "game": "storage",
       "category": "item",
       "file": "storage_atlas_props_01.png",
-      "frame": { "x": 1200, "y": 0, "w": 480, "h": 480 },
-      "logical_size": [240, 240],
-      "pivot": [0.5, 0.5],
-      "footprint": { "cols": 2, "rows": 2 },
+      "frame": {
+        "x": 1200,
+        "y": 0,
+        "w": 480,
+        "h": 480
+      },
+      "logical_size": [
+        240,
+        240
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "footprint": {
+        "cols": 2,
+        "rows": 2
+      },
       "direction": "sw",
       "z_order": "iso_row_col",
       "shadow": "runtime_blob",
@@ -82,10 +139,24 @@
       "game": "storage",
       "category": "item",
       "file": "storage_atlas_props_01.png",
-      "frame": { "x": 720, "y": 480, "w": 480, "h": 480 },
-      "logical_size": [240, 240],
-      "pivot": [0.5, 0.5],
-      "footprint": { "cols": 2, "rows": 2 },
+      "frame": {
+        "x": 720,
+        "y": 480,
+        "w": 480,
+        "h": 480
+      },
+      "logical_size": [
+        240,
+        240
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "footprint": {
+        "cols": 2,
+        "rows": 2
+      },
       "direction": "nw",
       "z_order": "iso_row_col",
       "shadow": "runtime_blob",
@@ -97,14 +168,478 @@
       "game": "storage",
       "category": "item",
       "file": "storage_atlas_props_01.png",
-      "frame": { "x": 1200, "y": 480, "w": 480, "h": 480 },
-      "logical_size": [240, 240],
-      "pivot": [0.5, 0.5],
-      "footprint": { "cols": 2, "rows": 2 },
+      "frame": {
+        "x": 1200,
+        "y": 480,
+        "w": 480,
+        "h": 480
+      },
+      "logical_size": [
+        240,
+        240
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "footprint": {
+        "cols": 2,
+        "rows": 2
+      },
       "direction": "ne",
       "z_order": "iso_row_col",
       "shadow": "runtime_blob",
       "source_blend": "art-source/blender/storage/camera.blend",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_camera",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/camera.blend",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_cup",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 170,
+        "y": 0,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_book",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 340,
+        "y": 0,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_shoe",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 510,
+        "y": 0,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_towel",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 680,
+        "y": 0,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_earphone",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 850,
+        "y": 0,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_sunglasses",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 0,
+        "y": 170,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_hairdryer",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 170,
+        "y": 170,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_bottle",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 340,
+        "y": 170,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_charger",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 510,
+        "y": 170,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_socks",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 680,
+        "y": 170,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_umbrella",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 850,
+        "y": 170,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_hat",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 0,
+        "y": 340,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_scarf",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 170,
+        "y": 340,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_razor",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 340,
+        "y": 340,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_brush",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 510,
+        "y": 340,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_wallet",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 680,
+        "y": 340,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
+      "license": "自研"
+    },
+    {
+      "id": "storage_icon_snack",
+      "game": "storage",
+      "category": "icon",
+      "file": "storage_atlas_icons_01.png",
+      "frame": {
+        "x": 850,
+        "y": 340,
+        "w": 170,
+        "h": 170
+      },
+      "logical_size": [
+        48,
+        48
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "direction": null,
+      "z_order": "fixed",
+      "shadow": "none",
+      "source_blend": "art-source/blender/storage/build_icons.py",
       "license": "自研"
     }
   ]

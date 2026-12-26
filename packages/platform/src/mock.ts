@@ -127,11 +127,11 @@ export class MockPlatformAdapter implements PlatformAdapter {
   }
 
   simulateShow(): void {
-    for (const listener of [...this.showListeners]) listener();
+    for (const listener of Array.from(this.showListeners)) listener();
   }
 
   simulateHide(): void {
-    for (const listener of [...this.hideListeners]) listener();
+    for (const listener of Array.from(this.hideListeners)) listener();
   }
 
   private ensureInitialized(): void {

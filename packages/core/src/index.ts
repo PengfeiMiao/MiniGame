@@ -5,3 +5,4 @@
  * Initial contracts are scheduled for W2 in docs/开发计划.md.
  */
 export * from './storage';
+export * from './iso';

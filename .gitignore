@@ -41,3 +41,7 @@ prototypes/*/native/engine/
 # Temporary directories
 tmp/
 .tmp/
+
+# Python
+__pycache__/
+*.pyc
