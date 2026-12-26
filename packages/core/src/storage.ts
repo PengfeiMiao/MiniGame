@@ -50,6 +50,7 @@ export interface StoragePlacementState {
 
 export type StorageGameEvent =
   | { type: 'placed'; itemId: string; cells: GridCell[] }
+  | { type: 'moved'; itemId: string; cells: GridCell[] }
   | { type: 'retrieved'; itemId: string }
   | { type: 'rotated'; itemId: string; rotation: StorageRotation }
   | { type: 'won' }
@@ -391,6 +392,38 @@ export class StorageGame {
     this.pushHistory();
     this.state.placements[itemId] = { ...existing, rotation: nextRotation, cells: absoluteCells };
     return { ok: true, events: [{ type: 'rotated', itemId, rotation: nextRotation }] };
+  }
+
+  /**
+   * Move an already placed item to another position/rotation in one operation.
+   * Dropping it back at the exact same spot is a no-op (no move counted, no history entry).
+   */
+  move(itemId: string, x: number, y: number, rotation: StorageRotation = 0): StorageActionResult {
+    if (this.state.status !== 'playing') return { ok: false, reason: 'game_not_playing', events: [] };
+    const existing = this.state.placements[itemId];
+    const item = this.items.get(itemId);
+    if (!existing || !item) return { ok: false, reason: 'not_placed', events: [] };
+    if (!ROTATIONS.includes(rotation)) return { ok: false, reason: 'invalid_rotation', events: [] };
+    if (this.config.allowRotation === false && rotation !== existing.rotation) {
+      return { ok: false, reason: 'rotation_disabled', events: [] };
+    }
+    const shape = shapeAtRotation(item, rotation);
+    const absoluteCells = shape.map((cell) => ({ x: x + cell.x, y: y + cell.y }));
+    const placementError = this.checkCells(absoluteCells, itemId);
+    if (placementError) return { ok: false, reason: placementError, events: [] };
+    if (existing.x === x && existing.y === y && existing.rotation === rotation) {
+      return { ok: true, events: [] };
+    }
+    this.pushHistory();
+    this.state.placements[itemId] = { itemId, x, y, rotation, cells: absoluteCells };
+    this.state.moves++;
+    const events: StorageGameEvent[] = [{ type: 'moved', itemId, cells: absoluteCells.map((cell) => ({ ...cell })) }];
+    if (this.config.moveLimit !== undefined && this.state.moves >= this.config.moveLimit) {
+      this.state.status = 'failed';
+      this.state.failureReason = 'move_limit';
+      events.push({ type: 'failed', reason: 'move_limit' });
+    }
+    return { ok: true, events };
   }
 
   canUndo(): boolean {

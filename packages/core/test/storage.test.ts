@@ -81,6 +81,66 @@ describe('StorageGame', () => {
     expect(game.getTrayItemIds()).toEqual(['L', 'dot']);
   });
 
+  it('moves placed items in one operation, ignores same-spot drops, and rejects invalid destinations', () => {
+    const game = new StorageGame(
+      baseConfig({
+        board: { width: 5, height: 5 },
+        items: [
+          { id: 'L', cells: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }] },
+          { id: 'dot', cells: [{ x: 0, y: 0 }] },
+          { id: 'spare', cells: [{ x: 0, y: 0 }] },
+        ],
+      }),
+    );
+    expect(game.move('L', 1, 1, 0)).toMatchObject({ ok: false, reason: 'not_placed' });
+    expect(game.place('L', 0, 0, 0).ok).toBe(true);
+    expect(game.place('dot', 3, 3, 0).ok).toBe(true);
+    expect(game.getState().moves).toBe(2);
+
+    // Same spot: accepted as a no-op, no move counted.
+    const same = game.move('L', 0, 0, 0);
+    expect(same).toEqual({ ok: true, events: [] });
+    expect(game.getState().moves).toBe(2);
+
+    // Valid move: one move, one history entry, moved event.
+    const moved = game.move('L', 1, 1, 0);
+    expect(moved.ok).toBe(true);
+    expect(moved.events[0]).toMatchObject({ type: 'moved', itemId: 'L' });
+    expect(game.getPlacement('L')).toMatchObject({ x: 1, y: 1, rotation: 0 });
+    expect(game.getState().moves).toBe(3);
+
+    // Overlap with another placed item / out of bounds: rejected, placement unchanged.
+    expect(game.move('L', 3, 3, 0)).toMatchObject({ ok: false, reason: 'overlap' });
+    expect(game.move('L', 4, 4, 0)).toMatchObject({ ok: false, reason: 'out_of_bounds' });
+    expect(game.getPlacement('L')).toMatchObject({ x: 1, y: 1 });
+
+    // Undo restores the previous spot and move count in one step.
+    expect(game.undo()).toBe(true);
+    expect(game.getPlacement('L')).toMatchObject({ x: 0, y: 0 });
+    expect(game.getState().moves).toBe(2);
+  });
+
+  it('counts moves toward the challenge move limit and fails when exhausted', () => {
+    const game = new StorageGame(
+      baseConfig({
+        board: { width: 5, height: 5 },
+        moveLimit: 3,
+        items: [
+          { id: 'L', cells: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }] },
+          { id: 'dot', cells: [{ x: 0, y: 0 }] },
+          { id: 'spare', cells: [{ x: 0, y: 0 }] },
+        ],
+      }),
+    );
+    expect(game.place('L', 0, 0, 0).ok).toBe(true);
+    expect(game.place('dot', 3, 3, 0).ok).toBe(true);
+    const moved = game.move('L', 1, 1, 0);
+    expect(moved.ok).toBe(true);
+    expect(moved.events.some((event) => event.type === 'failed')).toBe(true);
+    expect(game.getState().status).toBe('failed');
+    expect(game.getState().failureReason).toBe('move_limit');
+  });
+
   it('undoes and restarts with full snapshot restore and undo count tracking', () => {
     const game = new StorageGame(baseConfig());
     const initial = game.getState();

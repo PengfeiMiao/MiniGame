@@ -319,6 +319,7 @@ export class StorageStage extends Component {
   private boardItemsRoot: Node | null = null;
   private boardPropsRoot: Node | null = null;
   private placedFootprintNodes: Map<string, Node> = new Map();
+  private placedBadgeNodes: Map<string, Node> = new Map();
   private hintNode: Node | null = null;
   private hintGraphics: Graphics | null = null;
   private balanceMarkerNode: Node | null = null;
@@ -810,6 +811,8 @@ export class StorageStage extends Component {
       if (node) node.active = false;
       const footprint = this.placedFootprintNodes.get(drag.itemId);
       if (footprint) footprint.active = false;
+      const badge = this.placedBadgeNodes.get(drag.itemId);
+      if (badge) badge.active = false;
     }
     this.sfx.play('pickup', 0.75);
     const dragParent = this.boardGroup ?? this.dragLayer;
@@ -912,13 +915,11 @@ export class StorageStage extends Component {
       // the board boundary, the whole ghost + footprint is lifted above the rim (no clipping).
       this.arrangeBoardOverlays(outsideBoard);
     } else {
-      // Board item: allowed drop target is the desk scatter area (retrieve).
+      // Board item: drop on the desk / completely outside → back to tray; inside the board →
+      // move to the target cells when legal, otherwise snap back to the original spot.
       const overTray = y <= this.trayTop + 24;
-      drag.valid = overTray;
-      if (!overTray) {
-        drawGhostFootprint(190, color);
-      } else {
-        // Draw a desk-drop hint bar where the item will land.
+      if (overTray) {
+        drag.valid = true;
         const w = Math.min(360, Math.abs(cam.tw) * 4.6);
         drawRoundRect(
           highlightGraphics,
@@ -933,8 +934,22 @@ export class StorageStage extends Component {
           255,
           3,
         );
+        this.setGhostIcon(drag.ghostNode, '', 0, 0, 0, 0);
+        this.arrangeBoardOverlays(false);
+      } else {
+        const check = this.canPlaceAt(drag.itemId, anchor.x, anchor.y, drag.rotation);
+        drag.valid = check.ok || completelyOutside;
+        const warnRed = !check.ok && !completelyOutside;
+        if (!completelyOutside) {
+          const markColor = check.ok ? '#4FD08A' : '#FF2D2D';
+          for (const cell of cells) {
+            drawCellFill(highlightGraphics, cam, cell.x, cell.y, markColor, check.ok ? 80 : 100);
+            drawCellOutline(highlightGraphics, cam, cell.x, cell.y, markColor, 255, 4.5);
+          }
+        }
+        drawGhostFootprint(completelyOutside ? 195 : warnRed ? 205 : 205, warnRed ? '#FF2D2D' : color);
+        this.arrangeBoardOverlays(outsideBoard);
       }
-      this.arrangeBoardOverlays(overTray ? false : outsideBoard);
     }
   }
 
@@ -1006,9 +1021,24 @@ export class StorageStage extends Component {
       }
       return;
     }
-    // Board item dragged back to the desk → retrieve; use the last ghost state for the same
-    // WYSIWYG reason (drag.valid mirrors the on-screen desk-drop hint bar).
-    if (drag.valid || y <= this.trayTop + 24) {
+    // Board item: desk area or completely outside the box → back to the waiting list;
+    // inside the board → move to the target cells (invalid target snaps back to original spot).
+    let anchor = drag.anchor;
+    if (!anchor) {
+      const boardPoint = this.toBoardLocal(x, y);
+      const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
+      anchor = { x: picked.col - drag.grabCell.x, y: picked.row - drag.grabCell.y };
+    }
+    const boardWidth = this.config?.board.width ?? 0;
+    const boardHeight = this.config?.board.height ?? 0;
+    const droppedCells = shapeAtRotation(entry.item.cells, drag.rotation).map((cell) => ({
+      x: anchor!.x + cell.x,
+      y: anchor!.y + cell.y,
+    }));
+    const completelyOutside =
+      droppedCells.length > 0 &&
+      droppedCells.every((cell) => cell.x < 0 || cell.x >= boardWidth || cell.y < 0 || cell.y >= boardHeight);
+    if (y <= this.trayTop + 24 || completelyOutside) {
       const result = this.game.retrieve(drag.itemId);
       this.destroyDragGhost(drag);
       if (result.ok) {
@@ -1020,7 +1050,23 @@ export class StorageStage extends Component {
       }
       return;
     }
-    this.cancelDrag(drag);
+    const result = this.game.move(drag.itemId, anchor.x, anchor.y, drag.rotation);
+    this.destroyDragGhost(drag);
+    if (result.ok) {
+      if (result.events.length > 0) {
+        this.sfx.play('place');
+        this.afterAction(result.events, drag.itemId);
+        this.bouncePlacedItem(drag.itemId);
+      } else {
+        // Dropped back on its own cells: no move counted, no sound needed.
+        this.renderGame();
+      }
+    } else {
+      this.sfx.play('invalid');
+      this.renderGame();
+      this.shakePlacedItem(drag.itemId);
+      this.showToast(TEXT.toastFitFail);
+    }
   }
 
   private destroyDragGhost(drag: DragState): void {
@@ -1070,7 +1116,10 @@ export class StorageStage extends Component {
     const state = this.game.getState();
     this.renderGame();
     if (focusItemId) {
-      if (events.some((event) => event.type === 'placed') && state.status !== 'failed') {
+      if (
+        (events.some((event) => event.type === 'placed') || events.some((event) => event.type === 'moved')) &&
+        state.status !== 'failed'
+      ) {
         this.bouncePlacedItem(focusItemId);
       } else if (events.some((event) => event.type === 'retrieved')) {
         this.bounceTrayItem(focusItemId);
@@ -1372,6 +1421,7 @@ export class StorageStage extends Component {
     this.boardItemsRoot = null;
     this.boardPropsRoot = null;
     this.placedFootprintNodes.clear();
+    this.placedBadgeNodes.clear();
     this.hintNode = null;
     this.hintGraphics = null;
     this.balanceMarkerNode = null;
@@ -1509,6 +1559,10 @@ export class StorageStage extends Component {
     const badges = this.badgeRoot;
     if (front && front.isValid) front.setSiblingIndex(group.children.length - 1);
     if (badges && badges.isValid) badges.setSiblingIndex(group.children.length - 1);
+    // Centre-of-mass marker stays visible above items, weight labels and the near rim.
+    if (this.balanceMarkerNode && this.balanceMarkerNode.isValid) {
+      this.balanceMarkerNode.setSiblingIndex(group.children.length - 1);
+    }
     if (ghostAboveFront && this.drag) {
       const highlight = this.drag.highlightNode;
       const ghost = this.drag.ghostNode;
@@ -1777,6 +1831,7 @@ export class StorageStage extends Component {
     if (this.boardPropsRoot) clearLayer(this.boardPropsRoot);
     this.placedNodes.clear();
     this.placedFootprintNodes.clear();
+    this.placedBadgeNodes.clear();
     if (this.badgeRoot) clearLayer(this.badgeRoot);
     const cam = this.boardCam!;
     const hideWeightFor = this.drag && this.drag.moved && this.drag.from === 'board' ? this.drag.itemId : null;
@@ -1797,13 +1852,14 @@ export class StorageStage extends Component {
       }
       if (placement.itemId !== hideWeightFor && entry.item.weight !== undefined && this.badgeRoot) {
         const bottom = footprintBottomPoint(cam, placement.cells);
-        this.createWeightBadge(
+        const badgeNode = this.createWeightBadge(
           this.badgeRoot,
           bottom.x + Math.abs(cam.tw) * 0.32,
           bottom.y - Math.abs(cam.th) * 0.36,
           18,
           entry.item.weight,
         );
+        this.placedBadgeNodes.set(placement.itemId, badgeNode);
       }
     }
 
@@ -1920,7 +1976,7 @@ export class StorageStage extends Component {
     badge.angle = angleDeg;
   }
 
-  private createWeightBadge(parent: Node, x: number, y: number, radius: number, weight: number): void {
+  private createWeightBadge(parent: Node, x: number, y: number, radius: number, weight: number): Node {
     const badge = makeNode('WeightBadge', parent, radius * 2, radius * 2, x, y);
     const g = badge.addComponent(Graphics);
     g.fillColor = hexColor(PALETTE.ink, 28);
@@ -1940,6 +1996,7 @@ export class StorageStage extends Component {
     // Slightly translucent so the weight chip reads as an overlay label, not solid geometry.
     const opacity = badge.addComponent(UIOpacity);
     opacity.opacity = 220;
+    return badge;
   }
 
   private updateHud(state: ReturnType<StorageGame['getState']>): void {
