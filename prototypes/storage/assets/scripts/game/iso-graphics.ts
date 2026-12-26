@@ -396,6 +396,30 @@ export function drawFootprint(
   return { left, right, bottom, top, width: right - left, height: top - bottom };
 }
 
+/** Bounding-box size of an item's footprint (full cells) without drawing anything. */
+export function footprintSize(cam: IsoCamera, cells: readonly { x: number; y: number }[]): { width: number; height: number } {
+  if (cells.length === 0) return { width: 0, height: 0 };
+  let left = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.POSITIVE_INFINITY;
+  let top = Number.NEGATIVE_INFINITY;
+  for (const cell of cells) {
+    for (const [dx, dy] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      const p = isoBoardPoint(cam, cell.x + dx, cell.y + dy);
+      left = Math.min(left, p.x);
+      right = Math.max(right, p.x);
+      bottom = Math.min(bottom, p.y);
+      top = Math.max(top, p.y);
+    }
+  }
+  return { width: right - left, height: top - bottom };
+}
+
 /** Screen centroid of an item's cells (mean of cell centres). */
 export function footprintCentroid(cam: IsoCamera, cells: readonly { x: number; y: number }[]): IsoPoint {
   if (cells.length === 0) return { x: 0, y: 0 };

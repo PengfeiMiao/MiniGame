@@ -74,6 +74,7 @@ import {
   drawHighlightCells,
   footprintBottomPoint,
   footprintCentroid,
+  footprintSize,
 } from './game/iso-graphics';
 
 const { ccclass } = _decorator;
@@ -279,6 +280,8 @@ export class StorageStage extends Component {
   private suitcaseNode: Node | null = null;
   private boardBaseGraphics: Graphics | null = null;
   private boardItemsRoot: Node | null = null;
+  private boardPropsRoot: Node | null = null;
+  private placedFootprintNodes: Map<string, Node> = new Map();
   private hintNode: Node | null = null;
   private hintGraphics: Graphics | null = null;
   private balanceMarkerNode: Node | null = null;
@@ -299,6 +302,7 @@ export class StorageStage extends Component {
   private deskPillLabel: Label | null = null;
   private suitcaseShadowNode: Node | null = null;
   private suitcaseFrontNode: Node | null = null;
+  private badgeRoot: Node | null = null;
 
   private readonly sfx = new StorageSfx();
   private pointerActive = false;
@@ -767,6 +771,8 @@ export class StorageStage extends Component {
     } else {
       const node = this.placedNodes.get(drag.itemId);
       if (node) node.active = false;
+      const footprint = this.placedFootprintNodes.get(drag.itemId);
+      if (footprint) footprint.active = false;
     }
     this.sfx.play('pickup', 0.75);
     const dragParent = this.boardGroup ?? this.dragLayer;
@@ -778,10 +784,9 @@ export class StorageStage extends Component {
     const ghostSprite = ghostIcon.addComponent(Sprite);
     ghostSprite.sizeMode = Sprite.SizeMode.CUSTOM;
     ghostIcon.active = false;
-    // Keep the near-rim overlay above the freshly created highlight + ghost nodes.
-    if (this.suitcaseFrontNode?.isValid && this.boardGroup) {
-      this.suitcaseFrontNode.setSiblingIndex(this.boardGroup.children.length - 1);
-    }
+    // Ghost starts tucked behind the near-rim overlay; updateDrag lifts it above the rim when
+    // the footprint leaves the board boundary.
+    this.arrangeBoardOverlays(false);
     // Pickup feedback: scale-in the ghost.
     drag.ghostNode.setScale(1.08, 1.08, 1);
     tween(drag.ghostNode).to(0.08, { scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' }).start();
@@ -832,8 +837,15 @@ export class StorageStage extends Component {
     }));
     const color = ITEM_COLORS[entry.index % ITEM_COLORS.length]!;
     const cam = this.boardCam;
-    const drawGhostFootprint = (fillAlpha: number): void => {
-      const fp = drawFootprint(ghostGraphics, cam, cells, color, {
+    const boardWidth = this.config!.board.width;
+    const boardHeight = this.config!.board.height;
+    const isOutside = (cell: GridCell): boolean =>
+      cell.x < 0 || cell.x >= boardWidth || cell.y < 0 || cell.y >= boardHeight;
+    const outsideCount = cells.filter(isOutside).length;
+    const outsideBoard = outsideCount > 0;
+    const completelyOutside = cells.length > 0 && outsideCount === cells.length;
+    const drawGhostFootprint = (fillAlpha: number, footprintColor: string): void => {
+      const fp = drawFootprint(ghostGraphics, cam, cells, footprintColor, {
         fillAlpha,
         creamWidth: 3.8,
         haloWidth: 6.5,
@@ -847,18 +859,27 @@ export class StorageStage extends Component {
     if (drag.from === 'tray') {
       const check = this.canPlaceAt(drag.itemId, anchor.x, anchor.y, drag.rotation);
       drag.valid = check.ok;
-      // Target cells highlight: green when legal, red when blocked/overlapping.
-      for (const cell of cells) {
-        drawCellFill(highlightGraphics, cam, cell.x, cell.y, check.ok ? '#4FD08A' : '#FF6B6B', check.ok ? 80 : 100);
-        drawCellOutline(highlightGraphics, cam, cell.x, cell.y, check.ok ? '#4FD08A' : '#FF6B6B', 255, 4.5);
+      // Completely outside the box = neutral "put back on the desk" gesture: footprint keeps the
+      // normal item colour, no red warning highlight. Partially outside or overlapping inside =
+      // bright warning red on the whole footprint so it never reads as a legal colour.
+      const warnRed = !check.ok && !completelyOutside;
+      if (!completelyOutside) {
+        const markColor = check.ok ? '#4FD08A' : warnRed ? '#FF2D2D' : '#FF6B6B';
+        for (const cell of cells) {
+          drawCellFill(highlightGraphics, cam, cell.x, cell.y, markColor, check.ok ? 80 : 100);
+          drawCellOutline(highlightGraphics, cam, cell.x, cell.y, markColor, 255, 4.5);
+        }
       }
-      drawGhostFootprint(check.ok ? 205 : 150);
+      drawGhostFootprint(completelyOutside ? 195 : warnRed ? 205 : check.ok ? 205 : 150, warnRed ? '#FF2D2D' : color);
+      // Inside the board an overlapping ghost still tucks behind the rim; once any cell leaves
+      // the board boundary, the whole ghost + footprint is lifted above the rim (no clipping).
+      this.arrangeBoardOverlays(outsideBoard);
     } else {
       // Board item: allowed drop target is the desk scatter area (retrieve).
       const overTray = y <= this.trayTop + 24;
       drag.valid = overTray;
       if (!overTray) {
-        drawGhostFootprint(190);
+        drawGhostFootprint(190, color);
       } else {
         // Draw a desk-drop hint bar where the item will land.
         const w = Math.min(360, Math.abs(cam.tw) * 4.6);
@@ -876,6 +897,7 @@ export class StorageStage extends Component {
           3,
         );
       }
+      this.arrangeBoardOverlays(overTray ? false : outsideBoard);
     }
   }
 
@@ -915,6 +937,24 @@ export class StorageStage extends Component {
         const boardPoint = this.toBoardLocal(x, y);
         const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
         anchor = { x: picked.col - drag.grabCell.x, y: picked.row - drag.grabCell.y };
+      }
+      // Released with the whole item outside the box: treat as putting it back on the desk —
+      // normal place sound, no error toast, no penalty, item returns to its tray slot.
+      const boardWidth = this.config?.board.width ?? 0;
+      const boardHeight = this.config?.board.height ?? 0;
+      const droppedCells = shapeAtRotation(entry.item.cells, drag.rotation).map((cell) => ({
+        x: anchor!.x + cell.x,
+        y: anchor!.y + cell.y,
+      }));
+      const completelyOutside =
+        droppedCells.length > 0 &&
+        droppedCells.every((cell) => cell.x < 0 || cell.x >= boardWidth || cell.y < 0 || cell.y >= boardHeight);
+      if (completelyOutside) {
+        this.destroyDragGhost(drag);
+        this.sfx.play('place', 0.7);
+        this.renderGame();
+        this.bounceTrayItem(drag.itemId);
+        return;
       }
       const result = this.game.place(drag.itemId, anchor.x, anchor.y, drag.rotation);
       this.destroyDragGhost(drag);
@@ -1293,6 +1333,8 @@ export class StorageStage extends Component {
     this.suitcaseNode = null;
     this.boardBaseGraphics = null;
     this.boardItemsRoot = null;
+    this.boardPropsRoot = null;
+    this.placedFootprintNodes.clear();
     this.hintNode = null;
     this.hintGraphics = null;
     this.balanceMarkerNode = null;
@@ -1311,6 +1353,7 @@ export class StorageStage extends Component {
     this.deskPillLabel = null;
     this.suitcaseShadowNode = null;
     this.suitcaseFrontNode = null;
+    this.badgeRoot = null;
     this.boardPivot = null;
     this.boardGroup = null;
     this.lastBalanceOut = false;
@@ -1337,8 +1380,14 @@ export class StorageStage extends Component {
     this.balanceMarkerNode = makeNode('ComMarker', this.boardGroup, 0, 0, 0, 0);
     this.balanceMarkerGraphics = this.balanceMarkerNode.addComponent(Graphics);
 
-    // Near-rim overlay goes last inside boardGroup (above dots, footprints, items and markers).
+    // Standing props live in their own layer above all floor decals (footprints, hints, marker),
+    // back-to-front sorted, so a lower item's footprint can never cover an upper item's model.
+    this.boardPropsRoot = makeNode('BoardProps', this.boardGroup, 0, 0, 0, 0);
+
+    // Near-rim overlay above dots/footprints/items; weight-number badges sit above the rim too.
     this.createSuitcaseFrontNode();
+    this.badgeRoot = makeNode('BadgeLayer', this.boardGroup, 0, 0, 0, 0);
+    this.arrangeBoardOverlays(false);
 
     this.trayRoot = makeNode('TrayLayer', this.gameLayer, 0, 0, 0, 0);
 
@@ -1406,8 +1455,29 @@ export class StorageStage extends Component {
     const sprite = node.addComponent(Sprite);
     sprite.sizeMode = Sprite.SizeMode.CUSTOM;
     sprite.spriteFrame = this.suitcaseFrontFrame;
-    node.setSiblingIndex(this.boardGroup.children.length - 1);
     this.suitcaseFrontNode = node;
+    this.arrangeBoardOverlays(false);
+  }
+
+  /**
+   * Keep board overlay order deterministic inside BoardGroup:
+   *   ... items/hints/marker < SuitcaseFront < BadgeLayer < (ghost + highlight when outside the rim).
+   * Ghosts inside the board tuck behind the near rim; ghosts moved outside the board rise above it
+   * so they rest on top of the box instead of clipping through the rim.
+   */
+  private arrangeBoardOverlays(ghostAboveFront: boolean): void {
+    const group = this.boardGroup;
+    if (!group) return;
+    const front = this.suitcaseFrontNode;
+    const badges = this.badgeRoot;
+    if (front && front.isValid) front.setSiblingIndex(group.children.length - 1);
+    if (badges && badges.isValid) badges.setSiblingIndex(group.children.length - 1);
+    if (ghostAboveFront && this.drag) {
+      const highlight = this.drag.highlightNode;
+      const ghost = this.drag.ghostNode;
+      if (highlight && highlight.isValid) highlight.setSiblingIndex(group.children.length - 1);
+      if (ghost && ghost.isValid) ghost.setSiblingIndex(group.children.length - 1);
+    }
   }
 
   private drawBoardBaseGraphics(): void {
@@ -1663,13 +1733,41 @@ export class StorageStage extends Component {
     if (!this.game || !this.config || !this.boardCam || !this.boardItemsRoot || !this.trayRoot) return;
     const state = this.game.getState();
 
-    // Placed items layer.
+    // Placed items: floor footprints all go into the decal layer, standing props go into a
+    // separate layer sorted back-to-front (larger y first), so a footprint (especially of an
+    // item lower on screen) never covers another item's model; weight chips stay on top.
     clearLayer(this.boardItemsRoot);
+    if (this.boardPropsRoot) clearLayer(this.boardPropsRoot);
     this.placedNodes.clear();
-    for (const placement of valuesOf(state.placements)) {
-      const node = this.createPlacedItemNode(placement);
-      this.boardItemsRoot.addChild(node);
-      this.placedNodes.set(placement.itemId, node);
+    this.placedFootprintNodes.clear();
+    if (this.badgeRoot) clearLayer(this.badgeRoot);
+    const cam = this.boardCam!;
+    const hideWeightFor = this.drag && this.drag.moved && this.drag.from === 'board' ? this.drag.itemId : null;
+    const ordered = valuesOf(state.placements)
+      .map((placement) => ({ placement, depth: footprintCentroid(cam, placement.cells).y }))
+      .sort((a, b) => b.depth - a.depth);
+    for (const { placement } of ordered) {
+      const entry = this.itemById(placement.itemId);
+      if (!entry) continue;
+      const color = ITEM_COLORS[entry.index % ITEM_COLORS.length]!;
+      const footprintNode = this.createPlacedFootprintNode(placement, color);
+      this.boardItemsRoot.addChild(footprintNode);
+      this.placedFootprintNodes.set(placement.itemId, footprintNode);
+      if (this.boardPropsRoot) {
+        const propNode = this.createPlacedPropNode(placement, color, entry.item);
+        this.boardPropsRoot.addChild(propNode);
+        this.placedNodes.set(placement.itemId, propNode);
+      }
+      if (placement.itemId !== hideWeightFor && entry.item.weight !== undefined && this.badgeRoot) {
+        const bottom = footprintBottomPoint(cam, placement.cells);
+        this.createWeightBadge(
+          this.badgeRoot,
+          bottom.x + Math.abs(cam.tw) * 0.32,
+          bottom.y - Math.abs(cam.th) * 0.36,
+          18,
+          entry.item.weight,
+        );
+      }
     }
 
     // Tray layer.
@@ -1685,41 +1783,38 @@ export class StorageStage extends Component {
     if (this.drag && this.drag.moved) {
       const source = this.drag.from === 'tray' ? this.trayNodes.get(this.drag.itemId) : this.placedNodes.get(this.drag.itemId);
       if (source) source.active = false;
+      if (this.drag.from === 'board') {
+        const sourceFootprint = this.placedFootprintNodes.get(this.drag.itemId);
+        if (sourceFootprint) sourceFootprint.active = false;
+      }
     }
 
     this.updateHud(state);
     this.updateBalanceMarker(state);
   }
 
-  private createPlacedItemNode(placement: StoragePlacementState): Node {
+  /** Floor decal: exact occupied-cells silhouette, drawn in the footprint layer below all props. */
+  private createPlacedFootprintNode(placement: StoragePlacementState, color: string): Node {
     const cam = this.boardCam!;
-    const entry = this.itemById(placement.itemId)!;
-    const color = ITEM_COLORS[entry.index % ITEM_COLORS.length]!;
-    // Pivot the node on the footprint centroid so bounce/shake pulses stay centred.
-    const centroid = footprintCentroid(cam, placement.cells);
-    const node = makeNode(`Placed_${placement.itemId}`, null, 0, 0, centroid.x, centroid.y);
-    const fpNode = makeNode('Footprint', node, 0, 0, -centroid.x, -centroid.y);
-    const g = fpNode.addComponent(Graphics);
-    // Occupied-cells silhouette (exact polyomino shape) + prop model on top.
-    const fp = drawFootprint(g, cam, placement.cells, color, {
+    const node = makeNode(`Footprint_${placement.itemId}`, null, 0, 0, 0, 0);
+    const g = node.addComponent(Graphics);
+    drawFootprint(g, cam, placement.cells, color, {
       fillAlpha: 86,
       creamWidth: 4,
       haloWidth: 6.5,
       inset: 0.955,
     });
-    const iconSize = Math.max(46, Math.min(124, Math.min(fp.width, fp.height) * 0.8));
-    this.createPropSprite(node, 0, 0, iconSize, color, entry.item.sprite ?? '', 0);
-    if (entry.item.weight !== undefined) {
-      const bottom = footprintBottomPoint(cam, placement.cells);
-      const weightRadius = 18;
-      this.createWeightBadge(
-        node,
-        bottom.x - centroid.x + Math.abs(cam.tw) * 0.32,
-        bottom.y - centroid.y - Math.abs(cam.th) * 0.36,
-        weightRadius,
-        entry.item.weight,
-      );
-    }
+    return node;
+  }
+
+  /** Standing prop model, pivoted on the footprint centroid so bounce/shake pulses stay centred. */
+  private createPlacedPropNode(placement: StoragePlacementState, color: string, item: StorageLevelItem): Node {
+    const cam = this.boardCam!;
+    const centroid = footprintCentroid(cam, placement.cells);
+    const node = makeNode(`Placed_${placement.itemId}`, null, 0, 0, centroid.x, centroid.y);
+    const size = footprintSize(cam, placement.cells);
+    const iconSize = Math.max(46, Math.min(124, Math.min(size.width, size.height) * 0.8));
+    this.createPropSprite(node, 0, 0, iconSize, color, item.sprite ?? '', 0);
     return node;
   }
 
@@ -1805,6 +1900,9 @@ export class StorageStage extends Component {
       bold: true,
       shrink: true,
     });
+    // Slightly translucent so the weight chip reads as an overlay label, not solid geometry.
+    const opacity = badge.addComponent(UIOpacity);
+    opacity.opacity = 220;
   }
 
   private updateHud(state: ReturnType<StorageGame['getState']>): void {
