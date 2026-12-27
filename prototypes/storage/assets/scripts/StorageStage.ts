@@ -119,8 +119,8 @@ const SCATTER_HEIGHT = 250;
 const BOX_TRAY_GAP = 12;
 const TRAY_TOP_SLACK = 10;
 // Center-of-mass marker breathing opacity: resets to 1 whenever the center is recalculated,
-// then loops 1 → min → 1. Tune COM_MARKER_MIN_ALPHA after real-device testing (0.5 provisional).
-const COM_MARKER_MIN_ALPHA = 0.5;
+// then loops 1 → min → 1. Testing 0 (fully faded) after 0.5 felt too subtle in real device tests.
+const COM_MARKER_MIN_ALPHA = 0;
 const COM_MARKER_PULSE_PERIOD = 1.6;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
