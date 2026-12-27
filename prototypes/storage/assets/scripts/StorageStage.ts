@@ -214,8 +214,10 @@ interface SlideAnimNode {
 
 interface SlideAnimItem {
   itemId: string;
-  from: GridCell;
-  to: GridCell;
+  /** Safe grid path: [from, to] straight when clear, or the piecewise axis route around obstacles. */
+  path: GridCell[];
+  segmentLengths: number[];
+  totalLength: number;
   nodes: SlideAnimNode[];
 }
 
@@ -224,6 +226,7 @@ interface SlideAnimState {
   moved: StorageSlideMove[];
   elapsed: number;
   duration: number;
+  maxLength: number;
 }
 
 function normalizeCells(cells: readonly GridCell[]): GridCell[] {
@@ -2323,6 +2326,29 @@ export class StorageStage extends Component {
     }
   }
 
+  /** True if translating this shape along the straight segment would cross a blocked/stationary cell. */
+  private straightSlideHitsObstacle(
+    from: GridCell,
+    to: GridCell,
+    offsets: ReadonlyArray<GridCell>,
+    obstacles: ReadonlySet<string>,
+  ): boolean {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const steps = Math.max(4, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 8));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const ax = from.x + dx * t;
+      const ay = from.y + dy * t;
+      for (const offset of offsets) {
+        const cx = Math.floor(ax + offset.x + 0.5);
+        const cy = Math.floor(ay + offset.y + 0.5);
+        if (obstacles.has(`${cx},${cy}`)) return true;
+      }
+    }
+    return false;
+  }
+
   private startSlideAnimation(moved: readonly StorageSlideMove[]): void {
     this.cancelActiveDragForSlide();
     this.clearHint();
@@ -2331,8 +2357,17 @@ export class StorageStage extends Component {
       this.renderGame();
       return;
     }
+    const movedIds = new Set(moved.map((move) => move.itemId));
+    const obstacles = new Set<string>();
+    for (const cell of this.config?.board.blocked ?? []) obstacles.add(`${cell.x},${cell.y}`);
+    if (this.game) {
+      for (const placement of valuesOf(this.game.getState().placements)) {
+        if (movedIds.has(placement.itemId)) continue;
+        for (const cell of placement.cells) obstacles.add(`${cell.x},${cell.y}`);
+      }
+    }
     const items: SlideAnimItem[] = [];
-    let maxDistance = 1;
+    let maxLength = 1;
     for (const move of moved) {
       const nodes: SlideAnimNode[] = [];
       const addNode = (node: Node | undefined | null): void => {
@@ -2343,12 +2378,42 @@ export class StorageStage extends Component {
       addNode(this.placedNodes.get(move.itemId));
       addNode(this.placedFootprintNodes.get(move.itemId));
       addNode(this.placedBadgeNodes.get(move.itemId));
-      items.push({ itemId: move.itemId, from: { ...move.from }, to: { ...move.to }, nodes });
-      const dx = move.to.x - move.from.x;
-      const dy = move.to.y - move.from.y;
-      maxDistance = Math.max(maxDistance, Math.hypot(dx, dy));
+      const placement = this.game?.getPlacement(move.itemId) ?? null;
+      const offsets = placement
+        ? placement.cells.map((cell) => ({ x: cell.x - placement.x, y: cell.y - placement.y }))
+        : [{ x: 0, y: 0 }];
+      // Direct straight line to the target unless it would cut through an obstacle; then use
+      // the solver's safe axis route (e.g. two segments around the obstacle).
+      let path: GridCell[];
+      if (this.straightSlideHitsObstacle(move.from, move.to, offsets, obstacles)) {
+        path = [];
+        for (const point of move.ways) {
+          const prev = path[path.length - 1];
+          if (prev && prev.x === point.x && prev.y === point.y) continue;
+          path.push({ x: point.x, y: point.y });
+        }
+        if (path.length < 2) path = [{ ...move.from }, { ...move.to }];
+      } else {
+        path = [{ ...move.from }, { ...move.to }];
+      }
+      const segmentLengths: number[] = [];
+      let totalLength = 0;
+      for (let i = 1; i < path.length; i++) {
+        const seg = Math.hypot(path[i]!.x - path[i - 1]!.x, path[i]!.y - path[i - 1]!.y);
+        segmentLengths.push(seg);
+        totalLength += seg;
+      }
+      totalLength = Math.max(totalLength, 0.001);
+      if (totalLength > maxLength) maxLength = totalLength;
+      items.push({
+        itemId: move.itemId,
+        path: path.length > 0 ? path : [{ ...move.from }, { ...move.to }],
+        segmentLengths,
+        totalLength,
+        nodes,
+      });
     }
-    const duration = Math.min(0.8, 0.22 + 0.065 * Math.max(0, maxDistance - 1));
+    const duration = Math.min(0.8, 0.22 + 0.065 * Math.max(0, maxLength - 1));
     this.slideAnimation = {
       items,
       moved: moved.map((move) => ({
@@ -2360,13 +2425,34 @@ export class StorageStage extends Component {
       })),
       elapsed: 0,
       duration,
+      maxLength,
     };
     this.sfx.play('place', 0.8);
   }
 
-  private slideAnimProgress(anim: SlideAnimState): number {
+  private slidePointAlongPath(item: SlideAnimItem, distance: number): { x: number; y: number } {
+    const start = item.path[0] ?? { x: 0, y: 0 };
+    if (item.path.length < 2) return { x: start.x, y: start.y };
+    let remaining = Math.min(Math.max(0, distance), item.totalLength);
+    for (let i = 0; i < item.segmentLengths.length; i++) {
+      const len = item.segmentLengths[i]!;
+      const a = item.path[i]!;
+      const b = item.path[i + 1]!;
+      if (remaining <= len + 1e-9) {
+        const ratio = len > 1e-9 ? remaining / len : 0;
+        return { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio };
+      }
+      remaining -= len;
+    }
+    const end = item.path[item.path.length - 1]!;
+    return { x: end.x, y: end.y };
+  }
+
+  private slideTravelDistance(anim: SlideAnimState): number {
     const raw = Math.min(1, Math.max(0, anim.elapsed / Math.max(0.001, anim.duration)));
-    return raw * raw * (3 - 2 * raw);
+    // Smooth physical start/stop while keeping the same distance parameter for every item.
+    const eased = raw * raw * (3 - 2 * raw);
+    return eased * anim.maxLength;
   }
 
   private advanceSlideAnimation(deltaTime: number): void {
@@ -2388,11 +2474,12 @@ export class StorageStage extends Component {
   private applySlideAnimationPositions(anim: SlideAnimState): void {
     const cam = this.boardCam;
     if (!cam) return;
-    const progress = this.slideAnimProgress(anim);
+    const travel = this.slideTravelDistance(anim);
     for (const item of anim.items) {
-      // Move straight to the target position (diagonal targets travel diagonally, not L-shaped).
-      const dxCells = (item.to.x - item.from.x) * progress;
-      const dyCells = (item.to.y - item.from.y) * progress;
+      const origin = item.path[0] ?? { x: 0, y: 0 };
+      const cur = this.slidePointAlongPath(item, travel);
+      const dxCells = cur.x - origin.x;
+      const dyCells = cur.y - origin.y;
       const sx = (dxCells - dyCells) * (cam.tw / 2);
       const sy = (dxCells + dyCells) * (cam.th / 2);
       for (const entry of item.nodes) {
@@ -2424,9 +2511,9 @@ export class StorageStage extends Component {
   ): { x: number; y: number } {
     const config = this.config;
     if (!config) return { x: placement.x, y: placement.y };
-    const progress = this.slideAnimProgress(anim);
-    const curX = item.from.x + (item.to.x - item.from.x) * progress;
-    const curY = item.from.y + (item.to.y - item.from.y) * progress;
+    const current = this.slidePointAlongPath(item, this.slideTravelDistance(anim));
+    const curX = current.x;
+    const curY = current.y;
     const offsets = placement.cells.map((cell) => ({
       x: cell.x - placement.x,
       y: cell.y - placement.y,
