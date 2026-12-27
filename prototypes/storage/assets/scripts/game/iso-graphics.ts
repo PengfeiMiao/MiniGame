@@ -348,14 +348,25 @@ export function drawBalanceZone(
 /**
  * Style B luggage-medallion centre-of-mass marker (compact): cream outer badge with
  * ink outline, coloured inner ball, soft halo and four short rounded reticle arms.
+ * `alpha` (0..1) is baked into every colour because Graphics ignores partial UIOpacity;
+ * callers redraw this small marker each frame while the breathing pulse runs.
  */
-export function drawBalanceMarker(g: Graphics, x: number, y: number, balanced: boolean, active: boolean): void {
+export function drawBalanceMarker(
+  g: Graphics,
+  x: number,
+  y: number,
+  balanced: boolean,
+  active: boolean,
+  alpha = 1,
+): void {
   g.clear();
-  if (!active) return;
+  const factor = Math.max(0, Math.min(1, alpha));
+  if (!active || factor <= 0.002) return;
+  const a = (base: number): number => Math.max(0, Math.min(255, Math.round(base * factor)));
   const main = balanced ? '#FFC940' : '#E05252';
   const dark = balanced ? '#C98A1A' : '#A6322C';
   const light = balanced ? '#FFF3C4' : '#FFE3DE';
-  g.fillColor = hexColor(main, 34);
+  g.fillColor = hexColor(main, a(34));
   g.circle(x, y, 20);
   g.fill();
   for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
@@ -368,7 +379,7 @@ export function drawBalanceMarker(g: Graphics, x: number, y: number, balanced: b
       x + dx * 21,
       y + dy * 21,
       2.4,
-      hexColor('#2B211A', 178),
+      hexColor('#2B211A', a(178)),
     );
     fillCapsule(
       g,
@@ -377,30 +388,30 @@ export function drawBalanceMarker(g: Graphics, x: number, y: number, balanced: b
       x + dx * 21,
       y + dy * 21,
       1.3,
-      hexColor(light, 245),
+      hexColor(light, a(245)),
     );
   }
-  g.fillColor = hexColor('#2B211A', 64);
+  g.fillColor = hexColor('#2B211A', a(64));
   g.circle(x, y - 1.5, 13);
   g.fill();
-  g.fillColor = hexColor('#FFF7E2', 255);
+  g.fillColor = hexColor('#FFF7E2', a(255));
   g.circle(x, y, 13);
   g.fill();
   g.lineWidth = 2.5;
-  g.strokeColor = hexColor('#2B211A', 255);
+  g.strokeColor = hexColor('#2B211A', a(255));
   g.circle(x, y, 13);
   g.stroke();
-  g.fillColor = hexColor(main, 255);
+  g.fillColor = hexColor(main, a(255));
   g.circle(x, y, 8.8);
   g.fill();
   g.lineWidth = 1.7;
-  g.strokeColor = hexColor(dark, 255);
+  g.strokeColor = hexColor(dark, a(255));
   g.circle(x, y, 8.8);
   g.stroke();
-  g.fillColor = hexColor(light, 255);
+  g.fillColor = hexColor(light, a(255));
   g.circle(x, y, 2.8);
   g.fill();
-  g.fillColor = hexColor('#FFFFFF', 180);
+  g.fillColor = hexColor('#FFFFFF', a(180));
   g.ellipse(x - 2.4, y + 2.4, 2.3, 1.6);
   g.fill();
 }
