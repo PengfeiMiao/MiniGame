@@ -98,6 +98,10 @@ const Z_DOT_STEP_X = 26.01;
 const Z_DOT_STEP_Y = 22.53;
 const Z_CENTER_DOT = { x: 280, y: 256.8 };
 const Z_VISIBLE_HALF_H = Math.round(242 * Z_LAYOUT_SCALE);
+// Exact opaque top/bottom extents of the rendered suitcase relative to boardCenterY
+// (source alpha bounds: x 52..507, y 55..463 in the 560x520 frame; dot offset 3.2px).
+const Z_TOP_EXTENT = 208.2 * Z_SCALE;
+const Z_BOTTOM_EXTENT = 199.8 * Z_SCALE;
 // The Z lining is a 2.90-unit square; the logical board fills it up to a 0.01-unit gap so the
 // occupiable area equals the lining floor (red-line range). On the near (bottom-left / bottom-right)
 // sides the foreground rim overlay covers the outer strip of edge footprints, like real 3D depth.
@@ -110,9 +114,10 @@ const Z_DOT_OFFSET_Y = (Z_FRAME_H / 2 - Z_CENTER_DOT.y) * Z_SCALE;
 
 const SCATTER_WIDTH = 656;
 const SCATTER_HEIGHT = 250;
-// Bring the box down and the desk tray up so dragging spans a shorter vertical distance.
-const BOARD_DOWN_SHIFT = 24;
-const TRAY_UP_SHIFT = 24;
+// Keep the box and the desk tray close together as one compact vertical group (instead of
+// pinning the box to the top and the tray to the bottom, which left a huge gap on tall phones).
+const BOX_TRAY_GAP = 12;
+const TRAY_TOP_SLACK = 10;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
@@ -521,17 +526,21 @@ export class StorageStage extends Component {
     this.hudY = this.topSafe - 48;
     this.hudBottom = this.hudY - 50;
     this.actionY = this.bottomSafe + 52;
-    // Bottom-up P1 game layout: action bar -> desk scatter area -> board. The tray moves up and
-    // the box moves down to shorten the hand travel during drags.
-    this.scatterBottom = this.actionY + 44 + 10 + TRAY_UP_SHIFT;
-    this.scatterTop = this.scatterBottom + SCATTER_HEIGHT;
+    // Bottom-up P1 game layout: action bar -> desk scatter area -> board. Box + tray form one
+    // compact group with a fixed 12px gap, centered in the free vertical band between HUD and
+    // action bar so tall phones pull the box down and the tray up instead of leaving a big void.
+    const availableTop = this.hudBottom - 14;
+    const actionTop = this.actionY + 44;
+    const pairGap = BOX_TRAY_GAP - TRAY_TOP_SLACK; // scatterTop = boxBottom - pairGap
+    const pairHeight = Z_TOP_EXTENT + Z_BOTTOM_EXTENT + pairGap + SCATTER_HEIGHT;
+    const extra = Math.max(0, availableTop - actionTop - pairHeight);
+    const pairTop = availableTop - extra / 2;
+    this.boardCenterY = pairTop - Z_TOP_EXTENT;
+    const boxBottom = this.boardCenterY - Z_BOTTOM_EXTENT;
+    this.scatterTop = boxBottom - pairGap;
+    this.scatterBottom = this.scatterTop - SCATTER_HEIGHT;
     this.trayBottom = this.scatterBottom;
     this.trayTop = this.scatterTop;
-    const availableTop = this.hudBottom - 14;
-    const idealBoardCenter = availableTop - Z_VISIBLE_HALF_H - BOARD_DOWN_SHIFT;
-    // Keep a 10px gap under the box's visible bottom tip vs the topmost tray row.
-    const lowestBoardCenter = this.scatterTop + 268;
-    this.boardCenterY = Math.max(lowestBoardCenter, idealBoardCenter);
     this.boardCenterX = 0;
   }
 
