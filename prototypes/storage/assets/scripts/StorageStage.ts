@@ -2311,18 +2311,20 @@ export class StorageStage extends Component {
       this.setupLevel1Guide();
     } else if (this.levelIndex === 1) {
       this.setupLevel2RotateCue();
-    } else if (this.levelIndex === 5) {
-      this.setupBalanceTutorial();
+    } else if (this.config?.balance?.enabled) {
+      // Level 6 opens the card by default; later balance levels start collapsed to the
+      // floating "重心规则" pill and only expand when the player taps it.
+      this.setupBalanceTutorial(this.levelIndex === 5);
     }
   }
 
-  /** Level 6: minimizable "重心规则" help card (expanded card ↔ floating pill under the gauge). */
-  private setupBalanceTutorial(): void {
+  /** Minimizable "重心规则" help card (expanded card ↔ floating pill under the gauge). */
+  private setupBalanceTutorial(expandedByDefault: boolean): void {
     if (!this.gameLayer || !this.config?.balance?.enabled) return;
     this.clearBalanceHelp();
     this.tutorialActive = true;
     this.tutorialKind = 'balance';
-    this.balanceHelpExpanded = true;
+    this.balanceHelpExpanded = expandedByDefault;
     const root = makeNode('BalanceHelp', this.gameLayer, 0, 0, 0, 0);
     this.balanceHelpRoot = root;
 
