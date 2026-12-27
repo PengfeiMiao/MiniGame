@@ -71,9 +71,9 @@ import {
   drawCellOutline,
   drawFootprint,
   drawHighlightCells,
-  footprintBottomPoint,
   footprintCentroid,
   footprintSize,
+  weightBadgeAnchor,
 } from './game/iso-graphics';
 
 const { ccclass } = _decorator;
@@ -1844,7 +1844,14 @@ export class StorageStage extends Component {
     if (this.badgeRoot) clearLayer(this.badgeRoot);
     const cam = this.boardCam!;
     const hideWeightFor = this.drag && this.drag.moved && this.drag.from === 'board' ? this.drag.itemId : null;
-    const ordered = valuesOf(state.placements)
+    const allPlacements = valuesOf(state.placements);
+    const visualOfPlacement = allPlacements.map((placement) => {
+      const centroid = footprintCentroid(cam, placement.cells);
+      const fpSize = footprintSize(cam, placement.cells);
+      const iconSize = Math.max(46, Math.min(124, Math.min(fpSize.width, fpSize.height) * 0.8));
+      return { id: placement.itemId, centroid, iconSize };
+    });
+    const ordered = allPlacements
       .map((placement) => ({ placement, depth: footprintCentroid(cam, placement.cells).y }))
       .sort((a, b) => b.depth - a.depth);
     for (const { placement } of ordered) {
@@ -1860,14 +1867,12 @@ export class StorageStage extends Component {
         this.placedNodes.set(placement.itemId, propNode);
       }
       if (placement.itemId !== hideWeightFor && entry.item.weight !== undefined && this.badgeRoot) {
-        const bottom = footprintBottomPoint(cam, placement.cells);
-        const badgeNode = this.createWeightBadge(
-          this.badgeRoot,
-          bottom.x + Math.abs(cam.tw) * 0.32,
-          bottom.y - Math.abs(cam.th) * 0.36,
-          18,
-          entry.item.weight,
-        );
+        const visual = visualOfPlacement.find((v) => v.id === placement.itemId)!;
+        const avoid = visualOfPlacement
+          .filter((v) => v.id !== placement.itemId)
+          .map((v) => ({ x: v.centroid.x, y: v.centroid.y, size: v.iconSize }));
+        const anchor = weightBadgeAnchor(cam, placement.cells, visual.centroid, visual.iconSize, 18, avoid);
+        const badgeNode = this.createWeightBadge(this.badgeRoot, anchor.x, anchor.y, 18, entry.item.weight);
         this.placedBadgeNodes.set(placement.itemId, badgeNode);
       }
     }
@@ -1942,17 +1947,39 @@ export class StorageStage extends Component {
     const rotation = this.trayRotationOf(itemId);
     this.createPropSprite(node, centroid.x, centroid.y, iconSize, color, entry.item.sprite ?? '', rotation);
     if (entry.item.weight !== undefined) {
-      const bottom = footprintBottomPoint(layout.cam, slot.cells);
       const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.3));
-      this.createWeightBadge(
-        node,
-        bottom.x + Math.abs(layout.cam.tw) * 0.3,
-        bottom.y - Math.abs(layout.cam.th) * 0.3,
-        weightRadius,
-        entry.item.weight,
-      );
+      const anchor = this.trayWeightBadgeAnchor(itemId, slot, centroid, iconSize, weightRadius);
+      this.createWeightBadge(node, anchor.x, anchor.y, weightRadius, entry.item.weight);
     }
     return node;
+  }
+
+  /** Weight-chip anchor for a tray item, also steering clear of the other waiting-list models. */
+  private trayWeightBadgeAnchor(
+    itemId: string,
+    slot: TraySlot,
+    centroid: { x: number; y: number },
+    iconSize: number,
+    radius: number,
+  ): { x: number; y: number } {
+    const avoid: Array<{ x: number; y: number; size: number }> = [];
+    for (const otherId of this.game?.getTrayItemIds() ?? []) {
+      if (otherId === itemId) continue;
+      const otherSlot = this.traySlotFor(otherId);
+      if (!otherSlot) continue;
+      const otherCentroid = footprintCentroid(otherSlot.layout.cam, otherSlot.cells);
+      const otherSize = footprintSize(otherSlot.layout.cam, otherSlot.cells);
+      const otherIcon = Math.max(
+        40,
+        Math.min(120, Math.max(Math.min(otherSize.width, otherSize.height) * 1.04, otherSlot.tw * 1.16)),
+      );
+      avoid.push({
+        x: otherSlot.x - slot.x + otherCentroid.x,
+        y: otherSlot.y - slot.y + otherCentroid.y,
+        size: otherIcon,
+      });
+    }
+    return weightBadgeAnchor(slot.layout.cam, slot.cells, centroid, iconSize, radius, avoid);
   }
 
   /** Prop model sprite; falls back to a circular glyph badge when the icon atlas is unavailable. */
@@ -2005,7 +2032,7 @@ export class StorageStage extends Component {
     });
     // Translucent so the weight chip reads as an overlay label, not solid geometry.
     const opacity = badge.addComponent(UIOpacity);
-    opacity.opacity = 175;
+    opacity.opacity = 150;
     return badge;
   }
 
@@ -2412,10 +2439,17 @@ export class StorageStage extends Component {
     if (firstWeighted) {
       const slot = this.traySlotFor(firstWeighted);
       if (slot) {
-        const bottom = footprintBottomPoint(slot.layout.cam, slot.cells);
-        const bx = slot.x + bottom.x + Math.abs(slot.layout.cam.tw) * 0.3;
-        const by = slot.y + bottom.y - Math.abs(slot.layout.cam.th) * 0.3;
-        const ring = makeNode('TutWeightRing', ringsRoot, 56, 56, bx, by);
+        const fpSize = footprintSize(slot.layout.cam, slot.cells);
+        const iconSize = Math.max(40, Math.min(120, Math.max(Math.min(fpSize.width, fpSize.height) * 1.04, slot.tw * 1.16)));
+        const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.3));
+        const anchor = this.trayWeightBadgeAnchor(
+          firstWeighted,
+          slot,
+          footprintCentroid(slot.layout.cam, slot.cells),
+          iconSize,
+          weightRadius,
+        );
+        const ring = makeNode('TutWeightRing', ringsRoot, 56, 56, slot.x + anchor.x, slot.y + anchor.y);
         const rg = ring.addComponent(Graphics);
         rg.lineWidth = 4;
         rg.strokeColor = hexColor(PALETTE.gold, 255);

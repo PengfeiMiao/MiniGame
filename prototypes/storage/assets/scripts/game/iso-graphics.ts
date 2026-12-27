@@ -420,6 +420,143 @@ export function footprintSize(cam: IsoCamera, cells: readonly { x: number; y: nu
   return { width: right - left, height: top - bottom };
 }
 
+/** Continuous board coordinates (cells span [x, x+1] x [y, y+1]) for a projected point. */
+function screenToBoard(cam: IsoCamera, p: IsoPoint): IsoPoint {
+  const u = (p.x - cam.cx) / (cam.tw / 2);
+  const v = (p.y - cam.cy) / (cam.th / 2) + 1;
+  return { x: (u + v) / 2, y: (v - u) / 2 };
+}
+
+function pointInFootprint(cam: IsoCamera, cells: readonly { x: number; y: number }[], p: IsoPoint): boolean {
+  const b = screenToBoard(cam, p);
+  for (const cell of cells) {
+    if (b.x >= cell.x - 0.02 && b.x <= cell.x + 1.02 && b.y >= cell.y - 0.02 && b.y <= cell.y + 1.02) return true;
+  }
+  return false;
+}
+
+/** Fraction (0..1) of a badge circle (centre + 8 rim samples) that lies inside the footprint. */
+export function footprintCoverage(
+  cam: IsoCamera,
+  cells: readonly { x: number; y: number }[],
+  center: IsoPoint,
+  radius: number,
+): number {
+  let inside = 0;
+  let total = 0;
+  if (pointInFootprint(cam, cells, center)) inside++;
+  total++;
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI * 2 * i) / 8;
+    if (pointInFootprint(cam, cells, { x: center.x + Math.cos(a) * radius, y: center.y + Math.sin(a) * radius })) {
+      inside++;
+    }
+    total++;
+  }
+  return inside / total;
+}
+
+/**
+ * Pick a weight-badge centre that never overlaps the prop model (iconSize square around
+ * iconCenter) and keeps as much of the badge circle inside the footprint as possible.
+ * For 1-2 cell footprints some overhang outside the block is accepted.
+ */
+export function weightBadgeAnchor(
+  cam: IsoCamera,
+  cells: readonly { x: number; y: number }[],
+  iconCenter: IsoPoint,
+  iconSize: number,
+  radius: number,
+  avoid: ReadonlyArray<{ x: number; y: number; size: number }> = [],
+): IsoPoint {
+  // Icon props are auto-framed to ~74% of their sprite frame, so the visible model only reaches
+  // about 0.37 * iconSize from its centre. Use 0.38 for safety: the chip must never sit on the
+  // model, and should also stay off neighbouring items' models (avoid list).
+  const visibleHalf = iconSize * 0.38;
+  const clearsModel = (p: IsoPoint, center: IsoPoint, half: number): boolean => {
+    const qx = Math.max(center.x - half, Math.min(p.x, center.x + half));
+    const qy = Math.max(center.y - half, Math.min(p.y, center.y + half));
+    return Math.hypot(p.x - qx, p.y - qy) >= radius * 0.96;
+  };
+  const allowed = (p: IsoPoint): boolean => {
+    if (!clearsModel(p, iconCenter, visibleHalf)) return false;
+    for (const other of avoid) {
+      if (!clearsModel(p, { x: other.x, y: other.y }, other.size * 0.38)) return false;
+    }
+    return true;
+  };
+
+  const candidates: IsoPoint[] = [];
+  // 1) Radial candidates around the model (bottom-right first) — main option for 1-cell items.
+  const dirs: ReadonlyArray<readonly [number, number]> = [
+    [1, -1],
+    [-1, -1],
+    [1, 0],
+    [-1, 0],
+    [0, -1],
+    [0, 1],
+    [1, 1],
+    [-1, 1],
+  ];
+  for (const [dx, dy] of dirs) {
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len;
+    const uy = dy / len;
+    const tExit = visibleHalf / Math.max(Math.abs(ux), Math.abs(uy));
+    for (let k = 0; k < 7; k++) {
+      const t = tExit + radius * (1.05 + k * 0.22);
+      candidates.push({ x: iconCenter.x + ux * t, y: iconCenter.y + uy * t });
+    }
+  }
+  // 2) Every footprint cell centre — lets bars / U / L shapes park the chip in an end cell.
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const cell of cells) {
+    const c = isoGridToScreen(cam, cell.x, cell.y);
+    candidates.push(c);
+    for (const [dx, dy] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      const corner = isoBoardPoint(cam, cell.x + dx, cell.y + dy);
+      minX = Math.min(minX, corner.x);
+      maxX = Math.max(maxX, corner.x);
+      minY = Math.min(minY, corner.y);
+      maxY = Math.max(maxY, corner.y);
+    }
+  }
+  // 3) Dense grid over the footprint bounds — covers big footprints (2x2, U, T) where the
+  //    chip has to sit near a block corner to stay clear of the central model.
+  const step = Math.max(6, radius * 0.55);
+  if (Number.isFinite(minX)) {
+    for (let y = minY; y <= maxY + 0.01; y += step) {
+      for (let x = minX; x <= maxX + 0.01; x += step) {
+        candidates.push({ x, y });
+      }
+    }
+  }
+
+  let best: IsoPoint = { x: iconCenter.x + visibleHalf + radius, y: iconCenter.y };
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const cand of candidates) {
+    if (!allowed(cand)) continue;
+    const coverage = footprintCoverage(cam, cells, cand, radius);
+    const centerInside = footprintCoverage(cam, cells, cand, 0.001) > 0.5;
+    const dist = Math.hypot(cand.x - iconCenter.x, cand.y - iconCenter.y);
+    const tieBreak = (cand.y < iconCenter.y ? 1.2 : 0) + (cand.x > iconCenter.x ? 0.6 : 0);
+    const score = coverage * 100 + (centerInside ? 30 : 0) - dist * 0.02 + tieBreak;
+    if (score > bestScore + 0.01) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+  return best;
+}
+
 /** Screen centroid of an item's cells (mean of cell centres). */
 export function footprintCentroid(cam: IsoCamera, cells: readonly { x: number; y: number }[]): IsoPoint {
   if (cells.length === 0) return { x: 0, y: 0 };
