@@ -90,11 +90,14 @@ const { ccclass } = _decorator;
 // leaving an even 0.085-unit clearance on all four edges (margin in the JSON).
 const Z_FRAME_W = 560;
 const Z_FRAME_H = 520;
-const Z_SCALE = 1.18;
+// Enlarged Z suitcase (+13.6%) for a bigger main playfield; visible height, camera and shadows
+// scale with it so dots, footprints and item models stay aligned.
+const Z_SCALE = 1.34;
+const Z_LAYOUT_SCALE = Z_SCALE / 1.18;
 const Z_DOT_STEP_X = 26.01;
 const Z_DOT_STEP_Y = 22.53;
 const Z_CENTER_DOT = { x: 280, y: 256.8 };
-const Z_VISIBLE_HALF_H = 242;
+const Z_VISIBLE_HALF_H = Math.round(242 * Z_LAYOUT_SCALE);
 // The Z lining is a 2.90-unit square; the logical board fills it up to a 0.01-unit gap so the
 // occupiable area equals the lining floor (red-line range). On the near (bottom-left / bottom-right)
 // sides the foreground rim overlay covers the outer strip of edge footprints, like real 3D depth.
@@ -522,9 +525,10 @@ export class StorageStage extends Component {
     this.scatterTop = this.scatterBottom + SCATTER_HEIGHT;
     this.trayBottom = this.scatterBottom;
     this.trayTop = this.scatterTop;
-    this.deskPillY = this.scatterTop + 32;
+    // Tuck the desk pill 10px closer to the tray so the enlarged suitcase clears it cleanly.
+    this.deskPillY = this.scatterTop + 22;
     const pillTop = this.deskPillY + 21;
-    const availableTop = this.hudBottom - 28;
+    const availableTop = this.hudBottom - 14;
     const lowestBoardCenter = pillTop + 22 + Z_VISIBLE_HALF_H;
     const highestBoardCenter = availableTop - Z_VISIBLE_HALF_H;
     this.boardCenterY = Math.min(highestBoardCenter, (availableTop + lowestBoardCenter) / 2);
@@ -969,7 +973,7 @@ export class StorageStage extends Component {
         inset: 0.94,
       });
       const centroid = footprintCentroid(cam, cells);
-      const iconSize = Math.max(40, Math.min(112, Math.min(fp.width, fp.height) * 0.78));
+      const iconSize = Math.max(46, Math.min(129, Math.min(fp.width, fp.height) * 0.78));
       this.setGhostIcon(drag.ghostNode!, entry.item.sprite ?? '', iconSize, centroid.x, centroid.y, drag.rotation);
     };
 
@@ -1580,9 +1584,10 @@ export class StorageStage extends Component {
     // Soft baked-style contact shadow under the Z suitcase.
     const shadow = makeNode('SuitcaseShadow', parent, 0, 0, this.boardCenterX, this.boardCenterY);
     const sg = shadow.addComponent(Graphics);
-    drawSoftEllipse(sg, 0, -Z_VISIBLE_HALF_H + 38, 226, 40, '#5A3714', 14);
-    drawSoftEllipse(sg, 0, -Z_VISIBLE_HALF_H + 38, 190, 28, '#5A3714', 18);
-    drawSoftEllipse(sg, 0, -Z_VISIBLE_HALF_H + 38, 150, 17, '#5A3714', 20);
+    const shadowY = -Z_VISIBLE_HALF_H + 38 * Z_LAYOUT_SCALE;
+    drawSoftEllipse(sg, 0, shadowY, 226 * Z_LAYOUT_SCALE, 40 * Z_LAYOUT_SCALE, '#5A3714', 14);
+    drawSoftEllipse(sg, 0, shadowY, 190 * Z_LAYOUT_SCALE, 28 * Z_LAYOUT_SCALE, '#5A3714', 18);
+    drawSoftEllipse(sg, 0, shadowY, 150 * Z_LAYOUT_SCALE, 17 * Z_LAYOUT_SCALE, '#5A3714', 20);
     this.suitcaseShadowNode = shadow;
 
     const node = makeNode(
@@ -1652,7 +1657,7 @@ export class StorageStage extends Component {
     g.clear();
     // The Z suitcase render ships a clean lining; every white dot is drawn here at the
     // centre of a logical cell, so dots always equal placeable cell centres for 6x6 / 7x7 / 8x8.
-    const dotRadius = Math.max(3.1, Math.min(4.4, Math.abs(this.boardCam.tw) * 0.066));
+    const dotRadius = Math.max(3.4, Math.min(5.1, Math.abs(this.boardCam.tw) * 0.066));
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         const center = isoGridToScreen(this.boardCam, col, row);
@@ -2069,10 +2074,10 @@ export class StorageStage extends Component {
     return Math.max(38, Math.min(98, Math.max(Math.min(fp.width, fp.height) * 0.82, slot.tw * 0.94)));
   }
 
-  /** Placed prop size: leaves room for the weight chip inside multi-cell footprints. */
+  /** Placed prop size: larger with the bigger board; still leaves room for the weight chip. */
   private placedIconSize(cam: IsoCamera, cells: readonly GridCell[]): number {
     const fp = footprintSize(cam, cells);
-    return Math.max(40, Math.min(110, Math.min(fp.width, fp.height) * 0.68));
+    return Math.max(46, Math.min(126, Math.min(fp.width, fp.height) * 0.68));
   }
 
   /**
