@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pilot import (  # noqa: E402
@@ -30,6 +30,7 @@ from build_pilot import (  # noqa: E402
     add_cyl,
     add_sphere,
     add_torus,
+    build_camera,
     link_to_subject,
     make_subject,
     new_material,
@@ -288,7 +289,38 @@ BUILDERS = {
     "brush": build_brush,
     "wallet": build_wallet,
     "snack": build_snack,
+    "camera": build_camera,
 }
+
+YAWS = (0, 90, 180, 270)
+
+
+def local_vertical_axis(coll, root):
+    """Horizontal centre (cx, cy) of the prop in root-local space: the turntable axis."""
+    xs: list[float] = []
+    ys: list[float] = []
+    for obj in coll.objects:
+        if obj.type != "MESH":
+            continue
+        for corner in obj.bound_box:
+            p = obj.matrix_local @ Vector(corner)
+            xs.append(p.x)
+            ys.append(p.y)
+    return ((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0)
+
+
+def rotate_about_vertical(coll, center, degrees):
+    """Rotate every mesh around the vertical line through `center` (3D yaw, model stays upright)."""
+    cx, cy = center
+    rot = (
+        Matrix.Translation((cx, cy, 0.0))
+        @ Matrix.Rotation(math.radians(degrees), 4, "Z")
+        @ Matrix.Translation((-cx, -cy, 0.0))
+    )
+    for obj in coll.objects:
+        if obj.type == "MESH":
+            obj.matrix_local = rot @ obj.matrix_local
+    bpy.context.view_layer.update()
 
 
 def frame_subject(coll, root, scene, fraction=0.74):
@@ -351,11 +383,24 @@ def main():
     for key in keys:
         coll, root = make_subject()
         BUILDERS[key](coll, root)
-        frame_subject(coll, root, scene)
-        out_path = OUT_DIR / f"storage_icon_{key}@2x.png"
-        scene.render.filepath = str(out_path)
-        bpy.ops.render.render(write_still=True)
-        print(f"[icons] rendered {key} -> {out_path}")
+        bpy.context.view_layer.update()
+        center = local_vertical_axis(coll, root)
+        originals = {obj.name: obj.matrix_local.copy() for obj in coll.objects if obj.type == "MESH"}
+        for yaw in YAWS:
+            if yaw != 0:
+                # Restore the unrotated pose, then yaw the whole prop around its own vertical axis.
+                for obj in coll.objects:
+                    if obj.type == "MESH" and obj.name in originals:
+                        obj.matrix_local = originals[obj.name].copy()
+                rotate_about_vertical(coll, center, yaw)
+            frame_subject(coll, root, scene)
+            out_path = OUT_DIR / f"storage_icon_{key}_r{yaw // 90}@2x.png"
+            scene.render.filepath = str(out_path)
+            bpy.ops.render.render(write_still=True)
+            print(f"[icons] rendered {key} yaw={yaw} -> {out_path}")
+        # Keep the legacy single-orientation filename pointing at the front view.
+        legacy = OUT_DIR / f"storage_icon_{key}@2x.png"
+        legacy.write_bytes((OUT_DIR / f"storage_icon_{key}_r0@2x.png").read_bytes())
         for obj in list(coll.objects):
             bpy.data.objects.remove(obj, do_unlink=True)
         bpy.data.collections.remove(coll)

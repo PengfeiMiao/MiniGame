@@ -104,7 +104,6 @@ const Z_DOT_OFFSET_Y = (Z_FRAME_H / 2 - Z_CENTER_DOT.y) * Z_SCALE;
 
 const SCATTER_WIDTH = 656;
 const SCATTER_HEIGHT = 250;
-const TRAY_TILTS = [-4, 5, -3, 4, -5, 3, -2, 4, -4, 3, -3, 5] as const;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
@@ -550,17 +549,27 @@ export class StorageStage extends Component {
   }
 
   private loadIconAtlas(base: SpriteFrame): void {
-    // Icon frames are sliced lazily from a manifest baked into the atlas JSON:
-    // icons atlas layout is 18 icons in a 6x3 grid over a 1024x512 texture.
+    // Icon atlas: 18 item props x 4 true 3D yaw orientations (0/90/180/270 deg around the
+    // prop's vertical centre axis), laid out as a 9-column x 8-row grid of 160px cells in a
+    // 1440x1280 texture. Frame index = keyIndex * 4 + rotIndex.
     const keys = Object.keys(SPRITE_GLYPH);
-    const cellW = 170;
-    const cellH = 170;
+    const cell = 160;
+    const cols = 9;
     keys.forEach((key, index) => {
-      const col = index % 6;
-      const row = Math.floor(index / 6);
-      this.iconFrames.set(key, this.sliceFrame(base, col * cellW, row * cellH, cellW, cellH));
+      for (let rot = 0; rot < 4; rot++) {
+        const frameIndex = index * 4 + rot;
+        const col = frameIndex % cols;
+        const row = Math.floor(frameIndex / cols);
+        this.iconFrames.set(`${key}:${rot}`, this.sliceFrame(base, col * cell, row * cell, cell, cell));
+      }
     });
     if (this.screen === 'playing') this.renderGame();
+  }
+
+  /** Yaw-orientation sprite frame for a prop (rotation in degrees; 90-degree steps). */
+  private propFrame(spriteKey: string, rotationDeg: number): SpriteFrame | undefined {
+    const rot = ((Math.round(rotationDeg / 90) % 4) + 4) % 4;
+    return this.iconFrames.get(`${spriteKey}:${rot}`);
   }
 
   /** Full-texture SpriteFrame with an explicit rect, bypassing Cocos' auto-trimmed frame rect. */
@@ -946,7 +955,7 @@ export class StorageStage extends Component {
   private setGhostIcon(ghostNode: Node, spriteKey: string, size: number, x: number, y: number, rotation: StorageRotation): void {
     const icon = ghostNode.getChildByName('GhostIcon');
     if (!icon) return;
-    const frame = spriteKey ? this.iconFrames.get(spriteKey) : undefined;
+    const frame = spriteKey ? this.propFrame(spriteKey, rotation) : undefined;
     const sprite = icon.getComponent(Sprite);
     if (!frame || !sprite || size <= 0) {
       icon.active = false;
@@ -957,7 +966,8 @@ export class StorageStage extends Component {
     icon.setPosition(x, y, 0);
     const transform = icon.getComponent(UITransform);
     if (transform) transform.setContentSize(size, size);
-    icon.angle = rotation;
+    // True 3D turntable orientation comes from the rendered yaw frame; never rotate the sprite flat.
+    icon.angle = 0;
   }
 
   private handleDrop(drag: DragState, x: number, y: number): void {
@@ -1906,7 +1916,7 @@ export class StorageStage extends Component {
     const node = makeNode(`Placed_${placement.itemId}`, null, 0, 0, centroid.x, centroid.y);
     const size = footprintSize(cam, placement.cells);
     const iconSize = Math.max(46, Math.min(124, Math.min(size.width, size.height) * 0.8));
-    this.createPropSprite(node, 0, 0, iconSize, color, item.sprite ?? '', 0);
+    this.createPropSprite(node, 0, 0, iconSize, color, item.sprite ?? '', placement.rotation);
     return node;
   }
 
@@ -1930,8 +1940,7 @@ export class StorageStage extends Component {
     });
     const iconSize = Math.max(40, Math.min(120, Math.max(Math.min(fp.width, fp.height) * 1.04, slot.tw * 1.16)));
     const rotation = this.trayRotationOf(itemId);
-    const tilt = rotation === 0 ? TRAY_TILTS[entry.index % TRAY_TILTS.length]! : 0;
-    this.createPropSprite(node, centroid.x, centroid.y, iconSize, color, entry.item.sprite ?? '', tilt + rotation);
+    this.createPropSprite(node, centroid.x, centroid.y, iconSize, color, entry.item.sprite ?? '', rotation);
     if (entry.item.weight !== undefined) {
       const bottom = footprintBottomPoint(layout.cam, slot.cells);
       const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.3));
@@ -1947,14 +1956,16 @@ export class StorageStage extends Component {
   }
 
   /** Prop model sprite; falls back to a circular glyph badge when the icon atlas is unavailable. */
-  private createPropSprite(parent: Node, x: number, y: number, size: number, itemColor: string, spriteKey: string, angleDeg: number): void {
-    const frame = this.iconFrames.get(spriteKey);
+  private createPropSprite(parent: Node, x: number, y: number, size: number, itemColor: string, spriteKey: string, rotationDeg: number): void {
+    // Pick the pre-rendered yaw view (3D rotation about the vertical centre axis); never use
+    // 2D sprite.angle so the model keeps standing upright on the desk in every orientation.
+    const frame = this.propFrame(spriteKey, rotationDeg);
     if (frame) {
       const icon = makeNode('Prop', parent, size, size, x, y);
       const sprite = icon.addComponent(Sprite);
       sprite.sizeMode = Sprite.SizeMode.CUSTOM;
       sprite.spriteFrame = frame;
-      icon.angle = angleDeg;
+      icon.angle = 0;
       return;
     }
     const badge = makeNode('IconBadge', parent, size, size, x, y);
@@ -1972,7 +1983,7 @@ export class StorageStage extends Component {
       bold: true,
       shrink: true,
     });
-    badge.angle = angleDeg;
+    badge.angle = 0;
   }
 
   private createWeightBadge(parent: Node, x: number, y: number, radius: number, weight: number): Node {

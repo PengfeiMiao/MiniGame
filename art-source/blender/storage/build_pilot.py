@@ -392,8 +392,10 @@ def build_suitcase() -> None:
     root.location = (0.11, 0.11, 0.0)
 
 
-def build_camera() -> None:
-    coll, root = make_subject()
+def build_camera(coll=None, root=None) -> None:
+    standalone = coll is None or root is None
+    if standalone:
+        coll, root = make_subject()
     body_mat = new_material("M_CamBody", (0.92, 0.62, 0.16, 1.0), roughness=0.40, coat=0.45)
     orange = new_material("M_CamOrange", (1.0, 0.28, 0.04, 1.0), roughness=0.36, coat=0.5)
     charcoal = new_material("M_CamCharcoal", (0.055, 0.065, 0.085, 1.0), roughness=0.42, coat=0.25)
@@ -449,9 +451,11 @@ def build_camera() -> None:
     for i in range(3):
         add_cyl(f"FrontDot_{i}", 0.028, 0.025, (0.955, 0.25 + i * 0.09, 1.30), charcoal, coll, root, axis="x", vertices=20, bevel=0.005)
 
-    # Fit and center in the 480x480 (2x of 240) frame.
-    root.scale = (0.84, 0.84, 0.84)
-    root.location = (0.18, 0.18, -0.05)
+    # Fit and center in the 480x480 (2x of 240) frame (standalone pilot render only;
+    # build_icons.py frames the camera itself for the 4 turntable orientations).
+    if standalone:
+        root.scale = (0.84, 0.84, 0.84)
+        root.location = (0.18, 0.18, -0.05)
 
 
 def main() -> None:
