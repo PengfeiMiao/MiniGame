@@ -516,7 +516,13 @@ export class StorageGame {
       events.push({ type: 'imbalance_cancelled' });
       return { ok: true, events };
     }
-    this.slideItemsToRest(events);
+    const plan = this.computeSlidePlan();
+    if (plan.moved.length === 0) {
+      // Nothing can actually slide (jammed against walls/obstacles): cancel silently.
+      events.push({ type: 'imbalance_cancelled' });
+      return { ok: true, events };
+    }
+    this.commitSlidePlan(plan, events);
     this.refreshImbalance(events);
     return { ok: true, events };
   }
@@ -665,7 +671,10 @@ export class StorageGame {
     }
     const placedCount = Object.keys(this.state.placements).length;
     const unbalanced = placedCount > 0 && !this.isBalanced();
-    if (unbalanced) {
+    // Only warn with a countdown when the items could actually slide in the tilt direction;
+    // a completely jammed layout (e.g. an item already wedged in the corner) stays silent.
+    const willSlide = unbalanced && this.computeSlidePlan().moved.length > 0;
+    if (willSlide) {
       if (this.imbalanceRemaining === null) {
         this.imbalanceRemaining = STORAGE_IMBALANCE_SECONDS;
         if (events) events.push({ type: 'imbalance_started', seconds: STORAGE_IMBALANCE_SECONDS });
@@ -769,11 +778,17 @@ export class StorageGame {
   }
 
   /**
-   * Compute where every placed item ends up sliding to rest, then commit that layout in one
-   * history snapshot and count one step per moved block. Diagonal tilt is resolved as alternating
-   * axis slides (dominant offset axis first) until neither axis can move any further.
+   * Pure slide planning: find where every placed item ends up when slid until no item can move
+   * any further. Diagonal tilt is resolved as alternating axis slides (dominant offset axis
+   * first) so both components reach their physical rest positions.
    */
-  private slideItemsToRest(events: StorageGameEvent[]): void {
+  private computeSlidePlan(): {
+    dx: number;
+    dy: number;
+    phases: StorageSlidePhase[];
+    moved: StorageSlideMove[];
+    working: Record<string, StoragePlacementState>;
+  } {
     const cols = this.config.board.width;
     const rows = this.config.board.height;
     const com = this.getCenterOfMass();
@@ -806,8 +821,6 @@ export class StorageGame {
     if (axes.length === 1) {
       this.recordSlideAxisPhase(working, ways, ids, axes[0]!, dx, dy, phases);
     } else {
-      // Diagonal: slide each axis until blocked, alternating until neither axis can move any
-      // further, so the final layout realises "slid as far as it can" on both components.
       let guard = (cols + rows) * 2 + 4;
       while (guard-- > 0) {
         let movedAny = false;
@@ -832,13 +845,19 @@ export class StorageGame {
         ways: list.map((point) => ({ ...point })),
       });
     }
+    return { dx, dy, phases, moved, working };
+  }
 
-    events.push({ type: 'items_slid', dx, dy, phases, moved });
-    if (moved.length === 0) return;
-
+  /** Commit a slide plan in one history snapshot and count one step per moved block. */
+  private commitSlidePlan(
+    plan: { dx: number; dy: number; phases: StorageSlidePhase[]; moved: StorageSlideMove[]; working: Record<string, StoragePlacementState> },
+    events: StorageGameEvent[],
+  ): void {
+    events.push({ type: 'items_slid', dx: plan.dx, dy: plan.dy, phases: plan.phases, moved: plan.moved });
+    if (plan.moved.length === 0) return;
     this.pushHistory();
-    for (const move of moved) {
-      const src = working[move.itemId]!;
+    for (const move of plan.moved) {
+      const src = plan.working[move.itemId]!;
       this.state.placements[move.itemId] = {
         itemId: src.itemId,
         x: src.x,
@@ -847,7 +866,7 @@ export class StorageGame {
         cells: src.cells.map((cell) => ({ ...cell })),
       };
     }
-    this.state.moves += moved.length;
+    this.state.moves += plan.moved.length;
     if (this.config.moveLimit !== undefined && this.state.moves >= this.config.moveLimit) {
       this.state.status = 'failed';
       this.state.failureReason = 'move_limit';

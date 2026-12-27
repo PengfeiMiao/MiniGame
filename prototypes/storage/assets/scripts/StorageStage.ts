@@ -214,21 +214,16 @@ interface SlideAnimNode {
 
 interface SlideAnimItem {
   itemId: string;
-  /** Anchor after each slide phase including the start (length = phases.length + 1). */
-  ways: GridCell[];
+  from: GridCell;
+  to: GridCell;
   nodes: SlideAnimNode[];
 }
 
 interface SlideAnimState {
-  dx: number;
-  dy: number;
-  phases: Array<{ dx: number; dy: number; cells: number }>;
   items: SlideAnimItem[];
   moved: StorageSlideMove[];
-  phaseIndex: number;
-  phaseDistance: number;
-  /** Common slide speed in cells per second for every phase. */
-  speed: number;
+  elapsed: number;
+  duration: number;
 }
 
 function normalizeCells(cells: readonly GridCell[]): GridCell[] {
@@ -439,7 +434,7 @@ export class StorageStage extends Component {
       const result = this.game.tick(dt);
       const slideEvent = result.events.find((event) => event.type === 'items_slid');
       if (slideEvent && slideEvent.type === 'items_slid') {
-        this.startSlideAnimation(slideEvent.dx, slideEvent.dy, slideEvent.phases, slideEvent.moved);
+        this.startSlideAnimation(slideEvent.moved);
         this.updateImbalanceCountdownUi(null);
         return;
       }
@@ -2328,22 +2323,16 @@ export class StorageStage extends Component {
     }
   }
 
-  private startSlideAnimation(
-    dx: number,
-    dy: number,
-    phases: ReadonlyArray<{ dx: number; dy: number; cells: number }>,
-    moved: readonly StorageSlideMove[],
-  ): void {
+  private startSlideAnimation(moved: readonly StorageSlideMove[]): void {
     this.cancelActiveDragForSlide();
     this.clearHint();
     if (this.tutorialKind === 'balance' && this.balanceHelpExpanded) this.setBalanceHelpExpanded(false);
     if (moved.length === 0) {
-      this.sfx.play('invalid', 0.45);
-      this.showToast(TEXT.balanceStuck);
       this.renderGame();
       return;
     }
     const items: SlideAnimItem[] = [];
+    let maxDistance = 1;
     for (const move of moved) {
       const nodes: SlideAnimNode[] = [];
       const addNode = (node: Node | undefined | null): void => {
@@ -2354,15 +2343,13 @@ export class StorageStage extends Component {
       addNode(this.placedNodes.get(move.itemId));
       addNode(this.placedFootprintNodes.get(move.itemId));
       addNode(this.placedBadgeNodes.get(move.itemId));
-      items.push({ itemId: move.itemId, ways: move.ways.map((point) => ({ ...point })), nodes });
+      items.push({ itemId: move.itemId, from: { ...move.from }, to: { ...move.to }, nodes });
+      const dx = move.to.x - move.from.x;
+      const dy = move.to.y - move.from.y;
+      maxDistance = Math.max(maxDistance, Math.hypot(dx, dy));
     }
-    const maxPathCells = Math.max(1, phases.reduce((sum, phase) => sum + Math.max(0, phase.cells), 0));
-    const duration = Math.min(0.78, 0.22 + 0.065 * Math.max(0, maxPathCells - 1));
-    const speed = maxPathCells / Math.max(0.16, duration);
+    const duration = Math.min(0.8, 0.22 + 0.065 * Math.max(0, maxDistance - 1));
     this.slideAnimation = {
-      dx,
-      dy,
-      phases: phases.map((phase) => ({ ...phase })),
       items,
       moved: moved.map((move) => ({
         itemId: move.itemId,
@@ -2371,11 +2358,15 @@ export class StorageStage extends Component {
         cells: move.cells.map((cell) => ({ ...cell })),
         ways: move.ways.map((point) => ({ ...point })),
       })),
-      phaseIndex: 0,
-      phaseDistance: 0,
-      speed,
+      elapsed: 0,
+      duration,
     };
     this.sfx.play('place', 0.8);
+  }
+
+  private slideAnimProgress(anim: SlideAnimState): number {
+    const raw = Math.min(1, Math.max(0, anim.elapsed / Math.max(0.001, anim.duration)));
+    return raw * raw * (3 - 2 * raw);
   }
 
   private advanceSlideAnimation(deltaTime: number): void {
@@ -2385,29 +2376,8 @@ export class StorageStage extends Component {
       this.slideAnimation = null;
       return;
     }
-    // Skip zero-length phases before advancing.
-    while (anim.phaseIndex < anim.phases.length && anim.phases[anim.phaseIndex]!.cells <= 0) {
-      anim.phaseIndex++;
-      anim.phaseDistance = 0;
-    }
-    let advance = Math.min(Math.max(deltaTime, 0), 0.1) * anim.speed;
-    let guard = 0;
-    while (advance > 0 && anim.phaseIndex < anim.phases.length && guard++ < 8) {
-      const phase = anim.phases[anim.phaseIndex]!;
-      const need = phase.cells - anim.phaseDistance;
-      if (advance >= need - 1e-9) {
-        advance -= Math.max(0, need);
-        anim.phaseIndex++;
-        anim.phaseDistance = 0;
-        while (anim.phaseIndex < anim.phases.length && anim.phases[anim.phaseIndex]!.cells <= 0) {
-          anim.phaseIndex++;
-        }
-      } else {
-        anim.phaseDistance += advance;
-        advance = 0;
-      }
-    }
-    if (anim.phaseIndex >= anim.phases.length) {
+    anim.elapsed += Math.min(Math.max(deltaTime, 0), 0.1);
+    if (anim.elapsed >= anim.duration) {
       this.slideAnimation = null;
       this.completeSlideArrival(anim);
       return;
@@ -2418,20 +2388,11 @@ export class StorageStage extends Component {
   private applySlideAnimationPositions(anim: SlideAnimState): void {
     const cam = this.boardCam;
     if (!cam) return;
-    const phaseIndex = Math.min(anim.phaseIndex, anim.phases.length - 1);
-    const phase = anim.phases[phaseIndex]!;
-    const axisIsX = phase.dx !== 0;
-    const sign = axisIsX ? phase.dx : phase.dy;
+    const progress = this.slideAnimProgress(anim);
     for (const item of anim.items) {
-      const start = item.ways[phaseIndex] ?? item.ways[item.ways.length - 1]!;
-      const end = item.ways[phaseIndex + 1] ?? start;
-      const phaseCells = axisIsX ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y);
-      const dist = Math.min(Math.max(0, anim.phaseDistance), phaseCells);
-      const curX = start.x + (axisIsX ? sign * dist : 0);
-      const curY = start.y + (axisIsX ? 0 : sign * dist);
-      const origin = item.ways[0]!;
-      const dxCells = curX - origin.x;
-      const dyCells = curY - origin.y;
+      // Move straight to the target position (diagonal targets travel diagonally, not L-shaped).
+      const dxCells = (item.to.x - item.from.x) * progress;
+      const dyCells = (item.to.y - item.from.y) * progress;
       const sx = (dxCells - dyCells) * (cam.tw / 2);
       const sy = (dxCells + dyCells) * (cam.th / 2);
       for (const entry of item.nodes) {
@@ -2454,41 +2415,86 @@ export class StorageStage extends Component {
     }
   }
 
-  /** Nearest grid anchor for an item at the current slide animation progress. */
-  private snapSlideItemAnchor(anim: SlideAnimState, item: SlideAnimItem): { x: number; y: number } {
-    const phaseIndex = Math.min(anim.phaseIndex, anim.phases.length - 1);
-    const ways = item.ways;
-    const start = ways[phaseIndex] ?? ways[ways.length - 1] ?? { x: 0, y: 0 };
-    const end = ways[phaseIndex + 1] ?? start;
-    const phase = anim.phases[phaseIndex];
-    if (!phase) return { x: ways[0]?.x ?? 0, y: ways[0]?.y ?? 0 };
-    const rounded = Math.max(0, Math.round(anim.phaseDistance));
-    if (phase.dx !== 0) {
-      const maxCells = Math.abs(end.x - start.x);
-      const k = Math.min(maxCells, rounded);
-      return { x: start.x + phase.dx * k, y: start.y };
+  /** Nearest free grid anchor for an item at its current straight-line slide position. */
+  private nearestSlideSnapAnchor(
+    anim: SlideAnimState,
+    item: SlideAnimItem,
+    placement: StoragePlacementState,
+    occupied: Set<string>,
+  ): { x: number; y: number } {
+    const config = this.config;
+    if (!config) return { x: placement.x, y: placement.y };
+    const progress = this.slideAnimProgress(anim);
+    const curX = item.from.x + (item.to.x - item.from.x) * progress;
+    const curY = item.from.y + (item.to.y - item.from.y) * progress;
+    const offsets = placement.cells.map((cell) => ({
+      x: cell.x - placement.x,
+      y: cell.y - placement.y,
+    }));
+    let minOffX = offsets[0]!.x;
+    let maxOffX = offsets[0]!.x;
+    let minOffY = offsets[0]!.y;
+    let maxOffY = offsets[0]!.y;
+    for (const offset of offsets) {
+      minOffX = Math.min(minOffX, offset.x);
+      maxOffX = Math.max(maxOffX, offset.x);
+      minOffY = Math.min(minOffY, offset.y);
+      maxOffY = Math.max(maxOffY, offset.y);
     }
-    if (phase.dy !== 0) {
-      const maxCells = Math.abs(end.y - start.y);
-      const k = Math.min(maxCells, rounded);
-      return { x: start.x, y: start.y + phase.dy * k };
+    const minX = -minOffX;
+    const maxX = config.board.width - 1 - maxOffX;
+    const minY = -minOffY;
+    const maxY = config.board.height - 1 - maxOffY;
+    let best: { x: number; y: number } | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (let ay = minY; ay <= maxY; ay++) {
+      for (let ax = minX; ax <= maxX; ax++) {
+        let ok = true;
+        for (const offset of offsets) {
+          if (occupied.has(`${ax + offset.x},${ay + offset.y}`)) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        const dist = (ax - curX) * (ax - curX) + (ay - curY) * (ay - curY);
+        if (dist < bestDist - 1e-9) {
+          bestDist = dist;
+          best = { x: ax, y: ay };
+        }
+      }
     }
-    return { x: start.x, y: start.y };
+    return best ?? { x: placement.x, y: placement.y };
   }
 
   /**
    * User touched the screen while the imbalance slide animation is still running: stop the
-   * motion at the nearest grid cells. Touching a placed block consumes the touch, settles the
-   * block at its nearest cell and charges +1 step; other touches settle without the surcharge so
-   * buttons / tray dragging keep working.
+   * motion at the nearest free grid cells to the current straight-line positions. Touching a
+   * placed block consumes the touch, settles it at its nearest cell and charges +1 step; other
+   * touches settle without the surcharge so buttons / tray dragging keep working.
    */
   private interruptSlideForTouch(x: number, y: number): boolean {
     const anim = this.slideAnimation;
-    if (!anim || !this.game || !this.boardCam) return false;
-    const snapped = new Map<string, { x: number; y: number }>();
-    for (const item of anim.items) snapped.set(item.itemId, this.snapSlideItemAnchor(anim, item));
-
+    if (!anim || !this.game || !this.boardCam || !this.config) return false;
     const state = this.game.getState();
+    const movedIds = new Set(anim.items.map((item) => item.itemId));
+    const occupied = new Set<string>();
+    for (const cell of this.config.board.blocked ?? []) occupied.add(`${cell.x},${cell.y}`);
+    for (const placement of valuesOf(state.placements)) {
+      if (movedIds.has(placement.itemId)) continue;
+      for (const cell of placement.cells) occupied.add(`${cell.x},${cell.y}`);
+    }
+    const snapped = new Map<string, { x: number; y: number }>();
+    for (const item of anim.items) {
+      const placement = this.game.getPlacement(item.itemId);
+      if (!placement) continue;
+      const anchor = this.nearestSlideSnapAnchor(anim, item, placement, occupied);
+      snapped.set(item.itemId, anchor);
+      for (const cell of placement.cells) {
+        occupied.add(`${anchor.x + (cell.x - placement.x)},${anchor.y + (cell.y - placement.y)}`);
+      }
+    }
+
     const boardPoint = this.toBoardLocal(x, y);
     const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
     let blockTouched = false;

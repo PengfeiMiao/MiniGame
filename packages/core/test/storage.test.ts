@@ -250,19 +250,20 @@ describe('StorageGame', () => {
 
   it('starts, keeps and cancels the imbalance countdown around balance changes', () => {
     const config: StorageLevelConfig = {
-      board: { width: 4, height: 1 },
+      board: { width: 5, height: 1 },
       items: [
         { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
         { id: 'light', cells: [{ x: 0, y: 0 }], weight: 1 },
         { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
       ],
-      balance: { enabled: true, toleranceRatio: 0.25 },
+      balance: { enabled: true, toleranceRatio: 0.1 },
     };
     const game = new StorageGame(config);
     expect(game.getImbalanceRemaining()).toBeNull();
     expect(game.tick(1)).toMatchObject({ ok: false, reason: 'no_countdown' });
 
-    const first = game.place('heavy', 0, 0, 0);
+    // Heavy at cell 1: COM 1.5 vs centre 2.5 outside ±0.5 → tilts left and can slide to cell 0.
+    const first = game.place('heavy', 1, 0, 0);
     expect(first.ok).toBe(true);
     expect(first.events).toContainEqual({ type: 'imbalance_started', seconds: 5 });
     expect(game.getImbalanceRemaining()).toBe(5);
@@ -273,13 +274,13 @@ describe('StorageGame', () => {
     expect(game.getImbalanceRemaining()).toBeCloseTo(3, 5);
 
     // Placing another item while still unbalanced keeps the countdown running (no reset).
-    const second = game.place('light', 2, 0, 0);
+    const second = game.place('light', 3, 0, 0);
     expect(second.ok).toBe(true);
     expect(second.events.some((event) => event.type === 'imbalance_started')).toBe(false);
     expect(game.getImbalanceRemaining()).toBeCloseTo(3, 5);
 
     // Moving back into the gold band cancels the countdown immediately.
-    const balanced = game.move('heavy', 1, 0, 0);
+    const balanced = game.move('heavy', 2, 0, 0);
     expect(balanced.ok).toBe(true);
     expect(balanced.events).toContainEqual({ type: 'imbalance_cancelled' });
     expect(game.getImbalanceRemaining()).toBeNull();
@@ -288,7 +289,7 @@ describe('StorageGame', () => {
 
     // Retrieving the only placed item also cancels an active countdown.
     const emptied = new StorageGame(config);
-    emptied.place('heavy', 0, 0, 0);
+    emptied.place('heavy', 1, 0, 0);
     expect(emptied.getImbalanceRemaining()).toBe(5);
     const retrieved = emptied.retrieve('heavy');
     expect(retrieved.ok).toBe(true);
@@ -303,6 +304,25 @@ describe('StorageGame', () => {
     plain.place('heavy', 0, 0, 0);
     expect(plain.getImbalanceRemaining()).toBeNull();
     expect(plain.tick(5)).toMatchObject({ ok: false, reason: 'no_countdown' });
+  });
+
+  it('does not start a countdown when no placed item can slide in the tilt direction', () => {
+    const game = new StorageGame({
+      board: { width: 4, height: 1 },
+      items: [
+        { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.25 },
+    });
+    // Heavy at cell 0 is already wedged against the left wall in the tilt direction.
+    const placed = game.place('heavy', 0, 0, 0);
+    expect(placed.ok).toBe(true);
+    expect(placed.events.some((event) => event.type === 'imbalance_started')).toBe(false);
+    expect(game.isBalanced()).toBe(false);
+    expect(game.getImbalanceRemaining()).toBeNull();
+    expect(game.tick(5)).toMatchObject({ ok: false, reason: 'no_countdown' });
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 0, y: 0 });
   });
 
   it('slides items to rest until blocked, counts moved blocks and undoes the slide as one step', () => {
@@ -336,7 +356,8 @@ describe('StorageGame', () => {
     // Two cells slid but each moved block counts as one step; no failure without moveLimit.
     expect(game.getState().moves).toBe(2);
     expect(game.getState().status).toBe('playing');
-    expect(game.getImbalanceRemaining()).toBe(5);
+    // After sliding into the corner it can no longer slide, so no new countdown appears.
+    expect(game.getImbalanceRemaining()).toBeNull();
 
     expect(game.undo()).toBe(true);
     expect(game.getPlacement('heavy')).toMatchObject({ x: 2, y: 0 });
