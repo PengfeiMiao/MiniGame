@@ -319,6 +319,8 @@ export class StorageStage extends Component {
   private boardPropsRoot: Node | null = null;
   private placedFootprintNodes: Map<string, Node> = new Map();
   private placedBadgeNodes: Map<string, Node> = new Map();
+  /** Cached weight-chip anchors for placed items: once anchored, a chip stays put until its own item moves/rotates or leaves. */
+  private placedBadgeAnchors: Map<string, { sig: string; x: number; y: number }> = new Map();
   private hintNode: Node | null = null;
   private hintGraphics: Graphics | null = null;
   private balanceMarkerNode: Node | null = null;
@@ -1428,6 +1430,7 @@ export class StorageStage extends Component {
     this.boardPropsRoot = null;
     this.placedFootprintNodes.clear();
     this.placedBadgeNodes.clear();
+    this.placedBadgeAnchors.clear();
     this.hintNode = null;
     this.hintGraphics = null;
     this.balanceMarkerNode = null;
@@ -1850,6 +1853,33 @@ export class StorageStage extends Component {
       const iconSize = this.placedIconSize(cam, placement.cells);
       return { id: placement.itemId, centroid, iconSize };
     });
+    // Weight chips are sticky: an already-anchored chip never moves when other items are
+    // placed/removed. Only a new (or moved/rotated) item's OWN chip yields when its default
+    // spot would overlap a chip that is already anchored.
+    const badgeAnchorById = new Map<string, { x: number; y: number }>();
+    const placedBadges: Array<{ x: number; y: number; radius: number }> = [];
+    const sigOf = (placement: StoragePlacementState): string => `${placement.x},${placement.y},${placement.rotation}`;
+    const presentIds = new Set(allPlacements.map((placement) => placement.itemId));
+    for (const id of Array.from(this.placedBadgeAnchors.keys())) {
+      if (!presentIds.has(id)) this.placedBadgeAnchors.delete(id);
+    }
+    // 1) Keep every still-valid anchor untouched and reserve its chip first.
+    for (const placement of allPlacements) {
+      const cached = this.placedBadgeAnchors.get(placement.itemId);
+      if (cached && cached.sig === sigOf(placement)) {
+        badgeAnchorById.set(placement.itemId, { x: cached.x, y: cached.y });
+        placedBadges.push({ x: cached.x, y: cached.y, radius: 18 });
+      }
+    }
+    // 2) Anchor newcomers (or moved/rotated items); they are the only chips allowed to yield.
+    for (const placement of allPlacements) {
+      if (badgeAnchorById.has(placement.itemId)) continue;
+      const visual = visualOfPlacement.find((v) => v.id === placement.itemId)!;
+      const anchor = weightBadgeAnchor(cam, placement.cells, visual.centroid, visual.iconSize, 18, [], placedBadges);
+      this.placedBadgeAnchors.set(placement.itemId, { sig: sigOf(placement), x: anchor.x, y: anchor.y });
+      badgeAnchorById.set(placement.itemId, anchor);
+      placedBadges.push({ x: anchor.x, y: anchor.y, radius: 18 });
+    }
     const ordered = allPlacements
       .map((placement) => ({ placement, depth: footprintCentroid(cam, placement.cells).y }))
       .sort((a, b) => b.depth - a.depth);
@@ -1866,10 +1896,7 @@ export class StorageStage extends Component {
         this.placedNodes.set(placement.itemId, propNode);
       }
       if (placement.itemId !== hideWeightFor && entry.item.weight !== undefined && this.badgeRoot) {
-        // Anchor depends ONLY on this item's own footprint + model size (no neighbour-dependent
-        // avoidance), so placing/moving other items can never shift this item's weight chip.
-        const visual = visualOfPlacement.find((v) => v.id === placement.itemId)!;
-        const anchor = weightBadgeAnchor(cam, placement.cells, visual.centroid, visual.iconSize, 18);
+        const anchor = badgeAnchorById.get(placement.itemId)!;
         const badgeNode = this.createWeightBadge(this.badgeRoot, anchor.x, anchor.y, 18, entry.item.weight);
         this.placedBadgeNodes.set(placement.itemId, badgeNode);
       }

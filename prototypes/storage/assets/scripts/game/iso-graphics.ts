@@ -468,6 +468,7 @@ export function weightBadgeAnchor(
   iconSize: number,
   radius: number,
   avoid: ReadonlyArray<{ x: number; y: number; size: number }> = [],
+  avoidBadges: ReadonlyArray<{ x: number; y: number; radius: number }> = [],
 ): IsoPoint {
   // Icon props are auto-framed to ~74% of their sprite frame, so the visible model only reaches
   // about 0.37 * iconSize from its centre. Use 0.38 for safety: the chip must never sit on the
@@ -551,7 +552,19 @@ export function weightBadgeAnchor(
     // Strongly prefer chips whose whole circle fits inside the footprint; only fall back to
     // edge / overhanging spots when no fully-inside spot is clear of the item model.
     const fullyInsideBonus = coverage >= 0.999 ? 180 : 0;
-    const score = coverage * 100 + fullyInsideBonus + (centerInside ? 45 : 0) - dist * 0.02 + tieBreak;
+    // Chips already placed earlier are never moved; the newcomer's chip gives way instead.
+    let badgeOverlaps = 0;
+    for (const other of avoidBadges) {
+      // +4 clears the 2.6px cream stroke and the soft drop shadow around each chip.
+      if (Math.hypot(cand.x - other.x, cand.y - other.y) < radius + other.radius + 4) badgeOverlaps++;
+    }
+    const score =
+      coverage * 100 +
+      fullyInsideBonus +
+      (centerInside ? 45 : 0) -
+      dist * 0.02 +
+      tieBreak -
+      badgeOverlaps * 500;
     if (score > bestScore + 0.01) {
       bestScore = score;
       best = cand;
