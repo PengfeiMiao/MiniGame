@@ -119,3 +119,16 @@
 
 - 预览源文件：`balance-style-{a,b,c,d}.html`（叠加在 `balance-base.png` 上，可直接浏览器打开对比）。
 - **已选择样式 B（行李缝线）并落地到 Cocos，按反馈微调**：金色虚线框做得**更细更浅**（奶油缝线带 7.5px/α42、淡金圆头虚线 12/9 段宽 3.2px/α200、极浅暖金填充 α20、细奶油内线 1.2px/α115、四角小黄铜铆钉 r7、中心点改为 16 点虚线环 + 细十字 + 小金币菱形）；重心标记**整体缩小约 20%**（奶油圆章 r13 + 墨线描边、内彩球 r8.8、短黄铜准星臂 14→21、柔光晕 r20）。实机验收截图：`docs/testing/screenshots/storage-redesign-balance-style-b-empty.png`、`storage-redesign-balance-style-b-balanced.png`、`storage-redesign-balance-style-b-off.png`。
+
+## 重量标签样式预览（2026-12-27，已选定 A 并微调）
+
+针对重量标签「橙黄实心圆遮挡占位方块过多」的 4 版预览（基于真实第 10 关截图隐藏旧标签后在原锚点叠加，全部为 Cocos Graphics/Label 可复现的实色/描边元素）：
+
+| 样式 | 关键点 | 预览 |
+| --- | --- | --- |
+| **A · 奶油小吊牌（已采用）** | 奶油底 + 橙色细描边 + 深橙数字的迷你胶囊；选定后按反馈微调：**奶油底 α≈70%、橙色描边 α≈77%，仅数字保持不透明** | [weight-tag-style-a.png](./weight-tag-style-a.png) |
+| B · 迷你橙章 | 保留橙圆白字，半径 18→10.2，面积减少约 68% | [weight-tag-style-b.png](./weight-tag-style-b.png) |
+| C · 空心描边章 | 内部透明只留橙环与描边数字，几乎不盖占位方块 | [weight-tag-style-c.png](./weight-tag-style-c.png) |
+| D · 深咖小方牌 | 深咖圆角小牌 + 奶油数字 + 浅金描边，对比最强 | [weight-tag-style-d.png](./weight-tag-style-d.png) |
+
+- 预览源文件：`weight-tag-style-{a,b,c,d}.html`，统一叠加在 `weight-tag-base.png` 上；实际落地见 `StorageStage.createWeightBadge()` 与 `docs/decisions/W8-装箱时刻P1暖阳木桌视觉重构与落地.md` §3.1.6。
