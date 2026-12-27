@@ -548,7 +548,10 @@ export function weightBadgeAnchor(
     const centerInside = footprintCoverage(cam, cells, cand, 0.001) > 0.5;
     const dist = Math.hypot(cand.x - iconCenter.x, cand.y - iconCenter.y);
     const tieBreak = (cand.y < iconCenter.y ? 1.2 : 0) + (cand.x > iconCenter.x ? 0.6 : 0);
-    const score = coverage * 100 + (centerInside ? 30 : 0) - dist * 0.02 + tieBreak;
+    // Strongly prefer chips whose whole circle fits inside the footprint; only fall back to
+    // edge / overhanging spots when no fully-inside spot is clear of the item model.
+    const fullyInsideBonus = coverage >= 0.999 ? 180 : 0;
+    const score = coverage * 100 + fullyInsideBonus + (centerInside ? 45 : 0) - dist * 0.02 + tieBreak;
     if (score > bestScore + 0.01) {
       bestScore = score;
       best = cand;

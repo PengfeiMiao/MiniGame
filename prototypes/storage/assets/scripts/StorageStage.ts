@@ -1847,8 +1847,7 @@ export class StorageStage extends Component {
     const allPlacements = valuesOf(state.placements);
     const visualOfPlacement = allPlacements.map((placement) => {
       const centroid = footprintCentroid(cam, placement.cells);
-      const fpSize = footprintSize(cam, placement.cells);
-      const iconSize = Math.max(46, Math.min(124, Math.min(fpSize.width, fpSize.height) * 0.8));
+      const iconSize = this.placedIconSize(cam, placement.cells);
       return { id: placement.itemId, centroid, iconSize };
     });
     const ordered = allPlacements
@@ -1919,8 +1918,7 @@ export class StorageStage extends Component {
     const cam = this.boardCam!;
     const centroid = footprintCentroid(cam, placement.cells);
     const node = makeNode(`Placed_${placement.itemId}`, null, 0, 0, centroid.x, centroid.y);
-    const size = footprintSize(cam, placement.cells);
-    const iconSize = Math.max(46, Math.min(124, Math.min(size.width, size.height) * 0.8));
+    const iconSize = this.placedIconSize(cam, placement.cells);
     this.createPropSprite(node, 0, 0, iconSize, color, item.sprite ?? '', placement.rotation);
     return node;
   }
@@ -1943,15 +1941,27 @@ export class StorageStage extends Component {
       haloWidth: 6,
       inset: 0.93,
     });
-    const iconSize = Math.max(40, Math.min(120, Math.max(Math.min(fp.width, fp.height) * 1.04, slot.tw * 1.16)));
+    const iconSize = this.trayIconSize(slot);
     const rotation = this.trayRotationOf(itemId);
     this.createPropSprite(node, centroid.x, centroid.y, iconSize, color, entry.item.sprite ?? '', rotation);
     if (entry.item.weight !== undefined) {
-      const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.3));
+      const weightRadius = Math.max(10, Math.min(15, slot.tw * 0.28));
       const anchor = this.trayWeightBadgeAnchor(itemId, slot, centroid, iconSize, weightRadius);
       this.createWeightBadge(node, anchor.x, anchor.y, weightRadius, entry.item.weight);
     }
     return node;
+  }
+
+  /** Tray prop size: small enough relative to the footprint to leave room for the weight chip inside. */
+  private trayIconSize(slot: TraySlot): number {
+    const fp = footprintSize(slot.layout.cam, slot.cells);
+    return Math.max(38, Math.min(98, Math.max(Math.min(fp.width, fp.height) * 0.82, slot.tw * 0.94)));
+  }
+
+  /** Placed prop size: leaves room for the weight chip inside multi-cell footprints. */
+  private placedIconSize(cam: IsoCamera, cells: readonly GridCell[]): number {
+    const fp = footprintSize(cam, cells);
+    return Math.max(40, Math.min(110, Math.min(fp.width, fp.height) * 0.68));
   }
 
   /** Weight-chip anchor for a tray item, also steering clear of the other waiting-list models. */
@@ -1968,11 +1978,7 @@ export class StorageStage extends Component {
       const otherSlot = this.traySlotFor(otherId);
       if (!otherSlot) continue;
       const otherCentroid = footprintCentroid(otherSlot.layout.cam, otherSlot.cells);
-      const otherSize = footprintSize(otherSlot.layout.cam, otherSlot.cells);
-      const otherIcon = Math.max(
-        40,
-        Math.min(120, Math.max(Math.min(otherSize.width, otherSize.height) * 1.04, otherSlot.tw * 1.16)),
-      );
+      const otherIcon = this.trayIconSize(otherSlot);
       avoid.push({
         x: otherSlot.x - slot.x + otherCentroid.x,
         y: otherSlot.y - slot.y + otherCentroid.y,
@@ -2032,7 +2038,7 @@ export class StorageStage extends Component {
     });
     // Translucent so the weight chip reads as an overlay label, not solid geometry.
     const opacity = badge.addComponent(UIOpacity);
-    opacity.opacity = 150;
+    opacity.opacity = 110;
     return badge;
   }
 
@@ -2439,9 +2445,8 @@ export class StorageStage extends Component {
     if (firstWeighted) {
       const slot = this.traySlotFor(firstWeighted);
       if (slot) {
-        const fpSize = footprintSize(slot.layout.cam, slot.cells);
-        const iconSize = Math.max(40, Math.min(120, Math.max(Math.min(fpSize.width, fpSize.height) * 1.04, slot.tw * 1.16)));
-        const weightRadius = Math.max(11, Math.min(16, slot.tw * 0.3));
+        const iconSize = this.trayIconSize(slot);
+        const weightRadius = Math.max(10, Math.min(15, slot.tw * 0.28));
         const anchor = this.trayWeightBadgeAnchor(
           firstWeighted,
           slot,
