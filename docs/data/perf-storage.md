@@ -84,13 +84,13 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 运行时新背景 `bg/storage_bg_desk@1.5x.png` | ≤350 KB | 1080×1920，**134,027 B**（P1 暖阳木桌烘焙，较旧木纹背景 −215 KB） | ✅ |
 | Z 行李箱板 `board/storage_board_z@2x.png` | 单边 ≤2048 | 560×520，**247,612 B**（Blender Cycles 渲染 v3：2.90 方形内衬、无烘焙点阵；JSON 记录格心投影/内衬四角/净空） | ✅ |
 | Z 近侧箱沿前景层 `board/storage_board_z_front@2x.png` | 单边 ≤2048 | 560×520，**126,137 B**（同一脚本同相机输出的近侧箱壁/包边/护角透明层，Cocos 叠加在物品之上做 3D 遮挡） | ✅ |
-| 物品图标图集 `storage_atlas_icons_01.png` | ≤2048 | 1440×1280，**781,379 B**（18 个物品 × 4 个竖直轴 yaw 朝向 = 72 帧，9×8 格 × 160px；替代原 1024×512 单朝向图集） | ✅ |
-| 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 247,612 + 126,137 + 781,379 = **1,289,155 B（≈1.23 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
+| 物品图标图集 `storage_atlas_icons_01.png` | ≤2048 | 1440×1280，**780,352 B**（18 个物品 × 4 个竖直轴 yaw 朝向 = 72 帧，9×8 格 × 160px；替代原 1024×512 单朝向图集） | ✅ |
+| 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 247,612 + 126,137 + 780,352 = **1,288,128 B（≈1.23 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
 | Web 360×640@2x 流程 | 首页→第 7 关 8 步 3★→结算 | 通过；另测第 1 关 6×6（36 点）、第 15 关 8×8（64 点）平衡关、390×844 高屏、四边/四角边界放置与近侧遮挡；无脚本/引擎报错（仅 favicon 404） | ✅ |
 | 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
-| 微信 release 总体积（P1 v3 + 裁剪） | ≤4 MB（主包） | **3,606,392 B（3.44 MB / 3.44 MiB）**，`build Task Finished`（5 s） | ✅ |
-| 抖音 release 总体积（P1 v3 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **3,580,235 B（3.41 MB / 3.41 MiB）**，`build Task Finished`（5 s） | ✅ |
-| 微信预览包 | — | `cli preview` 成功，预览包 **3,579,542 B（3.4 MB）**，已生成新二维码 | ✅ |
+| 微信 release 总体积（P1 v3 + 裁剪） | ≤4 MB（主包） | **3,605,365 B（3.44 MB / 3.44 MiB）**，`build Task Finished`（5 s） | ✅ |
+| 抖音 release 总体积（P1 v3 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **3,579,208 B（3.41 MB / 3.41 MiB）**，`build Task Finished`（5 s） | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **3,578,515 B（3.4 MB）**，已生成新二维码 | ✅ |
 | 抖音预览 | — | `douyinide create-preview-qrcode` 返回 `ok: true`，已生成新二维码 | ✅ |
 | 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
 
