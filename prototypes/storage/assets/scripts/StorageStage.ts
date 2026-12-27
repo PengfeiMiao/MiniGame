@@ -124,6 +124,14 @@ const TRAY_TOP_SLACK = 10;
 // as a blink every cycle. 0.25 keeps a ghost of the medallion visible while fading clearly.
 const COM_MARKER_MIN_ALPHA = 0.25;
 const COM_MARKER_PULSE_PERIOD = 4;
+// Mini luggage-tag weight chip (cream capsule, orange outline, dark-orange digit): much smaller
+// than the old solid orange disc so it leaves the item model and footprint visible.
+const PLACED_WEIGHT_RADIUS = 12;
+// Choice A (奶油小吊牌): the cream fill and orange outline are both translucent while the
+// digit stays fully opaque, so the footprint/model underneath remains readable.
+const WEIGHT_TAG_FILL_ALPHA = 178; // ~70%
+const WEIGHT_TAG_STROKE_ALPHA = 196; // ~77%
+const WEIGHT_TAG_TEXT = '#B5450A';
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
@@ -1969,17 +1977,25 @@ export class StorageStage extends Component {
       const cached = this.placedBadgeAnchors.get(placement.itemId);
       if (cached && cached.sig === sigOf(placement)) {
         badgeAnchorById.set(placement.itemId, { x: cached.x, y: cached.y });
-        placedBadges.push({ x: cached.x, y: cached.y, radius: 18 });
+        placedBadges.push({ x: cached.x, y: cached.y, radius: PLACED_WEIGHT_RADIUS });
       }
     }
     // 2) Anchor newcomers (or moved/rotated items); they are the only chips allowed to yield.
     for (const placement of allPlacements) {
       if (badgeAnchorById.has(placement.itemId)) continue;
       const visual = visualOfPlacement.find((v) => v.id === placement.itemId)!;
-      const anchor = weightBadgeAnchor(cam, placement.cells, visual.centroid, visual.iconSize, 18, [], placedBadges);
+      const anchor = weightBadgeAnchor(
+        cam,
+        placement.cells,
+        visual.centroid,
+        visual.iconSize,
+        PLACED_WEIGHT_RADIUS,
+        [],
+        placedBadges,
+      );
       this.placedBadgeAnchors.set(placement.itemId, { sig: sigOf(placement), x: anchor.x, y: anchor.y });
       badgeAnchorById.set(placement.itemId, anchor);
-      placedBadges.push({ x: anchor.x, y: anchor.y, radius: 18 });
+      placedBadges.push({ x: anchor.x, y: anchor.y, radius: PLACED_WEIGHT_RADIUS });
     }
     const ordered = allPlacements
       .map((placement) => ({ placement, depth: footprintCentroid(cam, placement.cells).y }))
@@ -1998,7 +2014,13 @@ export class StorageStage extends Component {
       }
       if (placement.itemId !== hideWeightFor && entry.item.weight !== undefined && this.badgeRoot) {
         const anchor = badgeAnchorById.get(placement.itemId)!;
-        const badgeNode = this.createWeightBadge(this.badgeRoot, anchor.x, anchor.y, 18, entry.item.weight);
+        const badgeNode = this.createWeightBadge(
+          this.badgeRoot,
+          anchor.x,
+          anchor.y,
+          PLACED_WEIGHT_RADIUS,
+          entry.item.weight,
+        );
         this.placedBadgeNodes.set(placement.itemId, badgeNode);
       }
     }
@@ -2073,7 +2095,7 @@ export class StorageStage extends Component {
     const rotation = this.trayRotationOf(itemId);
     this.createPropSprite(node, centroid.x, centroid.y, iconSize, color, entry.item.sprite ?? '', rotation);
     if (entry.item.weight !== undefined) {
-      const weightRadius = Math.max(10, Math.min(15, slot.tw * 0.28));
+      const weightRadius = this.trayWeightRadius(slot);
       const anchor = this.trayWeightBadgeAnchor(itemId, slot, centroid, iconSize, weightRadius);
       this.createWeightBadge(node, anchor.x, anchor.y, weightRadius, entry.item.weight);
     }
@@ -2090,6 +2112,11 @@ export class StorageStage extends Component {
   private placedIconSize(cam: IsoCamera, cells: readonly GridCell[]): number {
     const fp = footprintSize(cam, cells);
     return Math.max(46, Math.min(126, Math.min(fp.width, fp.height) * 0.68));
+  }
+
+  /** Tray weight-tag size: small capsule inside the mini footprint preview. */
+  private trayWeightRadius(slot: TraySlot): number {
+    return Math.max(9.5, Math.min(11.5, slot.tw * 0.25));
   }
 
   /**
@@ -2138,26 +2165,45 @@ export class StorageStage extends Component {
     badge.angle = 0;
   }
 
+  /**
+   * Mini luggage-tag weight chip: a compact cream capsule with a thin orange outline and a
+   * dark-orange bold digit. Area is roughly half the old r=18 orange disc and reads as a light
+   * label rather than a solid token, so the model and footprint stay clearly visible.
+   * Alphas are baked into the Graphics colours (UIOpacity does not partially fade Graphics).
+   */
   private createWeightBadge(parent: Node, x: number, y: number, radius: number, weight: number): Node {
-    const badge = makeNode('WeightBadge', parent, radius * 2, radius * 2, x, y);
+    const w = radius * 2;
+    const h = radius * 1.62;
+    const corner = h / 2;
+    const badge = makeNode('WeightBadge', parent, w, h, x, y);
     const g = badge.addComponent(Graphics);
-    g.fillColor = hexColor(PALETTE.ink, 28);
-    g.circle(0, -2, radius + 1.5);
-    g.fill();
-    g.fillColor = hexColor(PALETTE.orange, 255);
-    g.circle(0, 0, radius);
-    g.fill();
-    g.lineWidth = 2.6;
-    g.strokeColor = hexColor(PALETTE.cream, 255);
-    g.circle(0, 0, radius);
-    g.stroke();
-    addLabel(badge, 'WeightText', String(weight), Math.round(radius * 1.25), PALETTE.cream, radius * 2, radius * 2, 0, 0, {
-      bold: true,
-      shrink: true,
-    });
-    // Translucent so the weight chip reads as an overlay label, not solid geometry.
-    const opacity = badge.addComponent(UIOpacity);
-    opacity.opacity = 110;
+    // Soft tail shadow under the tag for gentle lift off the footprint.
+    drawRoundRect(g, -w / 2, -h / 2 - 1.4, w, h, corner, PALETTE.ink, 24);
+    drawRoundRect(
+      g,
+      -w / 2,
+      -h / 2,
+      w,
+      h,
+      corner,
+      PALETTE.cream,
+      WEIGHT_TAG_FILL_ALPHA,
+      PALETTE.orange,
+      WEIGHT_TAG_STROKE_ALPHA,
+      1.8,
+    );
+    addLabel(
+      badge,
+      'WeightText',
+      String(weight),
+      Math.round(radius * 1.5),
+      WEIGHT_TAG_TEXT,
+      w - 3,
+      h - 1,
+      0,
+      0,
+      { bold: true, shrink: true },
+    );
     return badge;
   }
 
@@ -2862,17 +2908,24 @@ export class StorageStage extends Component {
       });
     });
 
-    // Row 1 icon: weight chip (same look as in-game weight badge).
-    const weightIcon = makeNode('TutWeightIcon', card, 40, 40, iconX, rowY[0]!);
+    // Row 1 icon: weight tag (same look as in-game weight chip).
+    const weightIcon = makeNode('TutWeightIcon', card, 36, 30, iconX, rowY[0]!);
     const wg = weightIcon.addComponent(Graphics);
-    wg.fillColor = hexColor(PALETTE.orange, 255);
-    wg.circle(0, 0, 16);
-    wg.fill();
-    wg.lineWidth = 2.6;
-    wg.strokeColor = hexColor(PALETTE.cream, 255);
-    wg.circle(0, 0, 16);
-    wg.stroke();
-    addLabel(weightIcon, 'TutWeightText', '5', 20, PALETTE.cream, 32, 32, 0, 0, { bold: true });
+    drawRoundRect(wg, -17, -15.5, 34, 27, 13.5, PALETTE.ink, 24);
+    drawRoundRect(
+      wg,
+      -17,
+      -13.5,
+      34,
+      27,
+      13.5,
+      PALETTE.cream,
+      WEIGHT_TAG_FILL_ALPHA,
+      PALETTE.orange,
+      WEIGHT_TAG_STROKE_ALPHA,
+      2.2,
+    );
+    addLabel(weightIcon, 'TutWeightText', '5', 20, WEIGHT_TAG_TEXT, 31, 26, 0, 0, { bold: true });
 
     // Row 2 icon: centre-of-mass marker (gold ball + crosshair).
     const comIcon = makeNode('TutComIcon', card, 44, 44, iconX, rowY[1]!);
@@ -2968,7 +3021,7 @@ export class StorageStage extends Component {
       const slot = this.traySlotFor(firstWeighted);
       if (slot) {
         const iconSize = this.trayIconSize(slot);
-        const weightRadius = Math.max(10, Math.min(15, slot.tw * 0.28));
+        const weightRadius = this.trayWeightRadius(slot);
         const anchor = this.trayWeightBadgeAnchor(
           firstWeighted,
           slot,
@@ -2976,11 +3029,13 @@ export class StorageStage extends Component {
           iconSize,
           weightRadius,
         );
-        const ring = makeNode('TutWeightRing', ringsRoot, 56, 56, slot.x + anchor.x, slot.y + anchor.y);
+        const ringR = weightRadius + 7;
+        const ringSize = (ringR + 4) * 2;
+        const ring = makeNode('TutWeightRing', ringsRoot, ringSize, ringSize, slot.x + anchor.x, slot.y + anchor.y);
         const rg = ring.addComponent(Graphics);
         rg.lineWidth = 4;
         rg.strokeColor = hexColor(PALETTE.gold, 255);
-        rg.circle(0, 0, 25);
+        rg.circle(0, 0, ringR);
         rg.stroke();
         pulse(ring);
       }
