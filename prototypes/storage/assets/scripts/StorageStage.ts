@@ -1866,11 +1866,10 @@ export class StorageStage extends Component {
         this.placedNodes.set(placement.itemId, propNode);
       }
       if (placement.itemId !== hideWeightFor && entry.item.weight !== undefined && this.badgeRoot) {
+        // Anchor depends ONLY on this item's own footprint + model size (no neighbour-dependent
+        // avoidance), so placing/moving other items can never shift this item's weight chip.
         const visual = visualOfPlacement.find((v) => v.id === placement.itemId)!;
-        const avoid = visualOfPlacement
-          .filter((v) => v.id !== placement.itemId)
-          .map((v) => ({ x: v.centroid.x, y: v.centroid.y, size: v.iconSize }));
-        const anchor = weightBadgeAnchor(cam, placement.cells, visual.centroid, visual.iconSize, 18, avoid);
+        const anchor = weightBadgeAnchor(cam, placement.cells, visual.centroid, visual.iconSize, 18);
         const badgeNode = this.createWeightBadge(this.badgeRoot, anchor.x, anchor.y, 18, entry.item.weight);
         this.placedBadgeNodes.set(placement.itemId, badgeNode);
       }
@@ -1964,7 +1963,10 @@ export class StorageStage extends Component {
     return Math.max(40, Math.min(110, Math.min(fp.width, fp.height) * 0.68));
   }
 
-  /** Weight-chip anchor for a tray item, also steering clear of the other waiting-list models. */
+  /**
+   * Weight-chip anchor for a tray item. Derived only from this item's own footprint + model size,
+   * so removing/placing other items never moves an existing chip.
+   */
   private trayWeightBadgeAnchor(
     itemId: string,
     slot: TraySlot,
@@ -1972,20 +1974,8 @@ export class StorageStage extends Component {
     iconSize: number,
     radius: number,
   ): { x: number; y: number } {
-    const avoid: Array<{ x: number; y: number; size: number }> = [];
-    for (const otherId of this.game?.getTrayItemIds() ?? []) {
-      if (otherId === itemId) continue;
-      const otherSlot = this.traySlotFor(otherId);
-      if (!otherSlot) continue;
-      const otherCentroid = footprintCentroid(otherSlot.layout.cam, otherSlot.cells);
-      const otherIcon = this.trayIconSize(otherSlot);
-      avoid.push({
-        x: otherSlot.x - slot.x + otherCentroid.x,
-        y: otherSlot.y - slot.y + otherCentroid.y,
-        size: otherIcon,
-      });
-    }
-    return weightBadgeAnchor(slot.layout.cam, slot.cells, centroid, iconSize, radius, avoid);
+    void itemId;
+    return weightBadgeAnchor(slot.layout.cam, slot.cells, centroid, iconSize, radius);
   }
 
   /** Prop model sprite; falls back to a circular glyph badge when the icon atlas is unavailable. */
