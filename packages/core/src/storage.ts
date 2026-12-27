@@ -48,13 +48,42 @@ export interface StoragePlacementState {
   cells: GridCell[];
 }
 
+export interface StorageSlideMove {
+  itemId: string;
+  from: GridCell;
+  to: GridCell;
+  cells: GridCell[];
+  /** Anchor after each slide phase (including the start position): length = phases.length + 1. */
+  ways: GridCell[];
+}
+
+export interface StorageSlidePhase {
+  dx: number;
+  dy: number;
+  /** Maximum number of cells any item moved in this phase (drives the slide animation). */
+  cells: number;
+}
+
+export interface StoragePlacementInput {
+  itemId: string;
+  x: number;
+  y: number;
+  rotation?: StorageRotation;
+}
+
+/** Seconds the center of mass may stay outside the gold balance band before items slide. */
+export const STORAGE_IMBALANCE_SECONDS = 5;
+
 export type StorageGameEvent =
   | { type: 'placed'; itemId: string; cells: GridCell[] }
   | { type: 'moved'; itemId: string; cells: GridCell[] }
   | { type: 'retrieved'; itemId: string }
   | { type: 'rotated'; itemId: string; rotation: StorageRotation }
   | { type: 'won' }
-  | { type: 'failed'; reason: 'move_limit' };
+  | { type: 'failed'; reason: 'move_limit' }
+  | { type: 'imbalance_started'; seconds: number }
+  | { type: 'imbalance_cancelled' }
+  | { type: 'items_slid'; dx: number; dy: number; phases: StorageSlidePhase[]; moved: StorageSlideMove[] };
 
 export interface StorageActionResult {
   ok: boolean;
@@ -301,6 +330,8 @@ export class StorageGame {
     status: 'playing',
   };
   private history: Snapshot[] = [];
+  /** Remaining seconds on the imbalance countdown, or null when no countdown is running. */
+  private imbalanceRemaining: number | null = null;
 
   constructor(config: StorageLevelConfig) {
     const issues = validateStorageLevelConfig(config);
@@ -365,6 +396,7 @@ export class StorageGame {
       this.state.failureReason = 'move_limit';
       events.push({ type: 'failed', reason: 'move_limit' });
     }
+    this.refreshImbalance(events);
     return { ok: true, events };
   }
 
@@ -373,7 +405,9 @@ export class StorageGame {
     if (!this.state.placements[itemId]) return { ok: false, reason: 'not_placed', events: [] };
     this.pushHistory();
     delete this.state.placements[itemId];
-    return { ok: true, events: [{ type: 'retrieved', itemId }] };
+    const events: StorageGameEvent[] = [{ type: 'retrieved', itemId }];
+    this.refreshImbalance(events);
+    return { ok: true, events };
   }
 
   rotatePlaced(itemId: string): StorageActionResult {
@@ -391,7 +425,9 @@ export class StorageGame {
 
     this.pushHistory();
     this.state.placements[itemId] = { ...existing, rotation: nextRotation, cells: absoluteCells };
-    return { ok: true, events: [{ type: 'rotated', itemId, rotation: nextRotation }] };
+    const events: StorageGameEvent[] = [{ type: 'rotated', itemId, rotation: nextRotation }];
+    this.refreshImbalance(events);
+    return { ok: true, events };
   }
 
   /**
@@ -423,6 +459,7 @@ export class StorageGame {
       this.state.failureReason = 'move_limit';
       events.push({ type: 'failed', reason: 'move_limit' });
     }
+    this.refreshImbalance(events);
     return { ok: true, events };
   }
 
@@ -441,12 +478,86 @@ export class StorageGame {
     };
     if (snapshot.failureReason !== undefined) next.failureReason = snapshot.failureReason;
     this.state = next;
+    // An undo restores an earlier layout; if it is still unbalanced the player gets a fresh
+    // 5-second grace period instead of inheriting an already-expired countdown.
+    this.imbalanceRemaining = null;
+    this.refreshImbalance(null);
     return true;
   }
 
   restart(): void {
     this.state = { placements: {}, moves: 0, undoCount: 0, status: 'playing' };
     this.history = [];
+    this.imbalanceRemaining = null;
+  }
+
+  /** Seconds left on the active imbalance countdown, or null when no countdown is active. */
+  getImbalanceRemaining(): number | null {
+    return this.imbalanceRemaining;
+  }
+
+  /**
+   * Advance the imbalance countdown by `deltaSeconds`. When it reaches zero, all placed items
+   * slide in the center-of-mass offset direction (diagonal is resolved as two sequential axis
+   * slides, dominant axis first) until no item can move any further. Each block that moved
+   * counts as one step; one history snapshot makes the whole slide undoable. A slide never fails
+   * a level on its own — only reaching the challenge move limit does.
+   */
+  tick(deltaSeconds: number): StorageActionResult {
+    if (this.state.status !== 'playing' || !this.balanceEnabled || this.imbalanceRemaining === null) {
+      return { ok: false, reason: 'no_countdown', events: [] };
+    }
+    if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return { ok: true, events: [] };
+    this.imbalanceRemaining -= deltaSeconds;
+    if (this.imbalanceRemaining > 1e-9) return { ok: true, events: [] };
+    this.imbalanceRemaining = null;
+    const events: StorageGameEvent[] = [];
+    if (Object.keys(this.state.placements).length === 0 || this.isBalanced()) {
+      events.push({ type: 'imbalance_cancelled' });
+      return { ok: true, events };
+    }
+    this.slideItemsToRest(events);
+    this.refreshImbalance(events);
+    return { ok: true, events };
+  }
+
+  /**
+   * Interrupt an in-flight slide animation at the nearest grid cells and optionally charge the
+   * user's manual operation as one extra step. The pre-slide history snapshot stays intact so
+   * undo can still revert the whole slide.
+   */
+  settleInterruptedSlide(placements: ReadonlyArray<StoragePlacementInput>, extraMoves = 0): StorageActionResult {
+    if (this.state.status !== 'playing') return { ok: false, reason: 'game_not_playing', events: [] };
+    const next = clonePlacements(this.state.placements);
+    for (const input of placements) {
+      const existing = next[input.itemId];
+      const item = this.items.get(input.itemId);
+      if (!existing || !item) return { ok: false, reason: 'not_placed', events: [] };
+      const rotation = input.rotation ?? existing.rotation;
+      if (!ROTATIONS.includes(rotation)) return { ok: false, reason: 'invalid_rotation', events: [] };
+      const shape = shapeAtRotation(item, rotation);
+      next[input.itemId] = {
+        itemId: input.itemId,
+        x: input.x,
+        y: input.y,
+        rotation,
+        cells: shape.map((cell) => ({ x: input.x + cell.x, y: input.y + cell.y })),
+      };
+    }
+    const error = this.checkAllPlacements(next);
+    if (error) return { ok: false, reason: error, events: [] };
+    this.state.placements = next;
+    const events: StorageGameEvent[] = [];
+    if (extraMoves > 0) {
+      this.state.moves += extraMoves;
+      if (this.config.moveLimit !== undefined && this.state.moves >= this.config.moveLimit) {
+        this.state.status = 'failed';
+        this.state.failureReason = 'move_limit';
+        events.push({ type: 'failed', reason: 'move_limit' });
+      }
+    }
+    this.refreshImbalance(events);
+    return { ok: true, events };
   }
 
   /** Solver-backed hint: first placement of a legal completion from the current state. */
@@ -542,6 +653,222 @@ export class StorageGame {
     if (this.state.undoCount > 0) return 1;
     if (!this.balanceEnabled) return 3;
     return this.isBalanced() ? 3 : 2;
+  }
+
+  private refreshImbalance(events: StorageGameEvent[] | null): void {
+    if (this.state.status !== 'playing' || !this.balanceEnabled) {
+      if (this.imbalanceRemaining !== null) {
+        this.imbalanceRemaining = null;
+        if (events) events.push({ type: 'imbalance_cancelled' });
+      }
+      return;
+    }
+    const placedCount = Object.keys(this.state.placements).length;
+    const unbalanced = placedCount > 0 && !this.isBalanced();
+    if (unbalanced) {
+      if (this.imbalanceRemaining === null) {
+        this.imbalanceRemaining = STORAGE_IMBALANCE_SECONDS;
+        if (events) events.push({ type: 'imbalance_started', seconds: STORAGE_IMBALANCE_SECONDS });
+      }
+    } else if (this.imbalanceRemaining !== null) {
+      this.imbalanceRemaining = null;
+      if (events) events.push({ type: 'imbalance_cancelled' });
+    }
+  }
+
+  /**
+   * Shift every movable placed item one cell in (sx, sy) at once. Items blocked by the wall,
+   * an obstacle, or a stationary item (fixed-point cascade) stay put; candidates never collide
+   * with each other because they translate by the same delta. Returns the moved item ids.
+   */
+  private slideOneCell(
+    working: Record<string, StoragePlacementState>,
+    sx: number,
+    sy: number,
+  ): string[] {
+    const ids = Object.keys(working);
+    const candidates = new Set<string>(ids);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const stationary = new Set<string>();
+      for (const id of ids) {
+        if (candidates.has(id)) continue;
+        for (const cell of working[id]!.cells) stationary.add(cellKey(cell.x, cell.y));
+      }
+      for (const id of Array.from(candidates)) {
+        const placement = working[id]!;
+        let ok = true;
+        for (const cell of placement.cells) {
+          const nx = cell.x + sx;
+          const ny = cell.y + sy;
+          if (nx < 0 || nx >= this.config.board.width || ny < 0 || ny >= this.config.board.height) {
+            ok = false;
+            break;
+          }
+          const key = cellKey(nx, ny);
+          if (this.blocked.has(key) || stationary.has(key)) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) {
+          candidates.delete(id);
+          changed = true;
+        }
+      }
+    }
+    const movedIds = Array.from(candidates);
+    for (const id of movedIds) {
+      const placement = working[id]!;
+      working[id] = {
+        itemId: placement.itemId,
+        x: placement.x + sx,
+        y: placement.y + sy,
+        rotation: placement.rotation,
+        cells: placement.cells.map((cell) => ({ x: cell.x + sx, y: cell.y + sy })),
+      };
+    }
+    return movedIds;
+  }
+
+  /**
+   * Slide all placed items along one axis until blocked (repeated simultaneous one-cell steps),
+   * recording a phase + per-item waypoint only when at least one item moved.
+   */
+  private recordSlideAxisPhase(
+    working: Record<string, StoragePlacementState>,
+    ways: Map<string, GridCell[]>,
+    ids: readonly string[],
+    axis: 'x' | 'y',
+    dx: number,
+    dy: number,
+    phases: StorageSlidePhase[],
+  ): boolean {
+    const sx = axis === 'x' ? dx : 0;
+    const sy = axis === 'y' ? dy : 0;
+    let maxCells = 0;
+    let guard = this.config.board.width + this.config.board.height + 4;
+    while (guard-- > 0) {
+      if (this.slideOneCell(working, sx, sy).length === 0) break;
+    }
+    for (const id of ids) {
+      const list = ways.get(id)!;
+      const prev = list[list.length - 1]!;
+      const cur = working[id]!;
+      const dist = axis === 'x' ? Math.abs(cur.x - prev.x) : Math.abs(cur.y - prev.y);
+      if (dist > maxCells) maxCells = dist;
+    }
+    if (maxCells <= 0) return false;
+    for (const id of ids) {
+      const cur = working[id]!;
+      ways.get(id)!.push({ x: cur.x, y: cur.y });
+    }
+    phases.push({ dx: sx, dy: sy, cells: maxCells });
+    return true;
+  }
+
+  /**
+   * Compute where every placed item ends up sliding to rest, then commit that layout in one
+   * history snapshot and count one step per moved block. Diagonal tilt is resolved as alternating
+   * axis slides (dominant offset axis first) until neither axis can move any further.
+   */
+  private slideItemsToRest(events: StorageGameEvent[]): void {
+    const cols = this.config.board.width;
+    const rows = this.config.board.height;
+    const com = this.getCenterOfMass();
+    const offX = com.x - cols / 2;
+    const offY = com.y - rows / 2;
+    const eps = 1e-6;
+    let dx = Math.abs(offX) > eps ? (offX > 0 ? 1 : -1) : 0;
+    let dy = Math.abs(offY) > eps ? (offY > 0 ? 1 : -1) : 0;
+    if (dx === 0 && dy === 0) dx = 1;
+
+    const axes: Array<'x' | 'y'> = [];
+    if (dx !== 0 && dy !== 0) {
+      const normX = Math.abs(offX) / (this.toleranceRatio * cols);
+      const normY = Math.abs(offY) / (this.toleranceRatio * rows);
+      if (normX >= normY) axes.push('x', 'y');
+      else axes.push('y', 'x');
+    } else if (dx !== 0) {
+      axes.push('x');
+    } else {
+      axes.push('y');
+    }
+
+    const original = clonePlacements(this.state.placements);
+    const working = clonePlacements(this.state.placements);
+    const ids = Object.keys(original);
+    const ways = new Map<string, GridCell[]>();
+    for (const id of ids) ways.set(id, [{ x: original[id]!.x, y: original[id]!.y }]);
+
+    const phases: StorageSlidePhase[] = [];
+    if (axes.length === 1) {
+      this.recordSlideAxisPhase(working, ways, ids, axes[0]!, dx, dy, phases);
+    } else {
+      // Diagonal: slide each axis until blocked, alternating until neither axis can move any
+      // further, so the final layout realises "slid as far as it can" on both components.
+      let guard = (cols + rows) * 2 + 4;
+      while (guard-- > 0) {
+        let movedAny = false;
+        for (const axis of axes) {
+          if (this.recordSlideAxisPhase(working, ways, ids, axis, dx, dy, phases)) movedAny = true;
+        }
+        if (!movedAny) break;
+      }
+    }
+
+    const moved: StorageSlideMove[] = [];
+    for (const id of ids) {
+      const from = original[id]!;
+      const final = working[id]!;
+      if (final.x === from.x && final.y === from.y) continue;
+      const list = ways.get(id)!;
+      moved.push({
+        itemId: id,
+        from: { x: from.x, y: from.y },
+        to: { x: final.x, y: final.y },
+        cells: final.cells.map((cell) => ({ ...cell })),
+        ways: list.map((point) => ({ ...point })),
+      });
+    }
+
+    events.push({ type: 'items_slid', dx, dy, phases, moved });
+    if (moved.length === 0) return;
+
+    this.pushHistory();
+    for (const move of moved) {
+      const src = working[move.itemId]!;
+      this.state.placements[move.itemId] = {
+        itemId: src.itemId,
+        x: src.x,
+        y: src.y,
+        rotation: src.rotation,
+        cells: src.cells.map((cell) => ({ ...cell })),
+      };
+    }
+    this.state.moves += moved.length;
+    if (this.config.moveLimit !== undefined && this.state.moves >= this.config.moveLimit) {
+      this.state.status = 'failed';
+      this.state.failureReason = 'move_limit';
+      events.push({ type: 'failed', reason: 'move_limit' });
+    }
+  }
+
+  private checkAllPlacements(placements: Record<string, StoragePlacementState>): string | null {
+    const occupied = new Set<string>();
+    for (const placement of Object.values(placements)) {
+      for (const cell of placement.cells) {
+        if (cell.x < 0 || cell.x >= this.config.board.width || cell.y < 0 || cell.y >= this.config.board.height) {
+          return 'out_of_bounds';
+        }
+        const key = cellKey(cell.x, cell.y);
+        if (this.blocked.has(key)) return 'blocked_cell';
+        if (occupied.has(key)) return 'overlap';
+        occupied.add(key);
+      }
+    }
+    return null;
   }
 
   private pushHistory(): void {

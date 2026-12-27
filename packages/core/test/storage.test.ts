@@ -248,6 +248,240 @@ describe('StorageGame', () => {
     expect(steps).toBe(3);
   });
 
+  it('starts, keeps and cancels the imbalance countdown around balance changes', () => {
+    const config: StorageLevelConfig = {
+      board: { width: 4, height: 1 },
+      items: [
+        { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'light', cells: [{ x: 0, y: 0 }], weight: 1 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.25 },
+    };
+    const game = new StorageGame(config);
+    expect(game.getImbalanceRemaining()).toBeNull();
+    expect(game.tick(1)).toMatchObject({ ok: false, reason: 'no_countdown' });
+
+    const first = game.place('heavy', 0, 0, 0);
+    expect(first.ok).toBe(true);
+    expect(first.events).toContainEqual({ type: 'imbalance_started', seconds: 5 });
+    expect(game.getImbalanceRemaining()).toBe(5);
+
+    // A tick that does not expire returns ok but emits no events.
+    const partial = game.tick(2);
+    expect(partial).toEqual({ ok: true, events: [] });
+    expect(game.getImbalanceRemaining()).toBeCloseTo(3, 5);
+
+    // Placing another item while still unbalanced keeps the countdown running (no reset).
+    const second = game.place('light', 2, 0, 0);
+    expect(second.ok).toBe(true);
+    expect(second.events.some((event) => event.type === 'imbalance_started')).toBe(false);
+    expect(game.getImbalanceRemaining()).toBeCloseTo(3, 5);
+
+    // Moving back into the gold band cancels the countdown immediately.
+    const balanced = game.move('heavy', 1, 0, 0);
+    expect(balanced.ok).toBe(true);
+    expect(balanced.events).toContainEqual({ type: 'imbalance_cancelled' });
+    expect(game.getImbalanceRemaining()).toBeNull();
+    expect(game.isBalanced()).toBe(true);
+    expect(game.tick(5)).toMatchObject({ ok: false, reason: 'no_countdown' });
+
+    // Retrieving the only placed item also cancels an active countdown.
+    const emptied = new StorageGame(config);
+    emptied.place('heavy', 0, 0, 0);
+    expect(emptied.getImbalanceRemaining()).toBe(5);
+    const retrieved = emptied.retrieve('heavy');
+    expect(retrieved.ok).toBe(true);
+    expect(retrieved.events).toContainEqual({ type: 'imbalance_cancelled' });
+    expect(emptied.getImbalanceRemaining()).toBeNull();
+
+    // Levels without the balance rule never start a countdown.
+    const plain = new StorageGame({
+      board: { width: 4, height: 1 },
+      items: [{ id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 }, { id: 'spare', cells: [{ x: 0, y: 0 }] }],
+    });
+    plain.place('heavy', 0, 0, 0);
+    expect(plain.getImbalanceRemaining()).toBeNull();
+    expect(plain.tick(5)).toMatchObject({ ok: false, reason: 'no_countdown' });
+  });
+
+  it('slides items to rest until blocked, counts moved blocks and undoes the slide as one step', () => {
+    const game = new StorageGame({
+      board: { width: 7, height: 1 },
+      items: [
+        { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.1 },
+    });
+    // Heavy at cell 2: COM x = 2.5 vs board centre 3.5 outside ±0.7 → slides left until the wall.
+    expect(game.place('heavy', 2, 0, 0).ok).toBe(true);
+    expect(game.getImbalanceRemaining()).toBe(5);
+    const result = game.tick(5);
+    expect(result.ok).toBe(true);
+    const slide = result.events.find((event) => event.type === 'items_slid');
+    expect(slide).toBeDefined();
+    if (!slide || slide.type !== 'items_slid') return;
+    expect(slide.dx).toBe(-1);
+    expect(slide.dy).toBe(0);
+    expect(slide.phases).toEqual([{ dx: -1, dy: 0, cells: 2 }]);
+    expect(slide.moved).toHaveLength(1);
+    expect(slide.moved[0]).toMatchObject({
+      itemId: 'heavy',
+      from: { x: 2, y: 0 },
+      to: { x: 0, y: 0 },
+      ways: [{ x: 2, y: 0 }, { x: 0, y: 0 }],
+    });
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 0, y: 0 });
+    // Two cells slid but each moved block counts as one step; no failure without moveLimit.
+    expect(game.getState().moves).toBe(2);
+    expect(game.getState().status).toBe('playing');
+    expect(game.getImbalanceRemaining()).toBe(5);
+
+    expect(game.undo()).toBe(true);
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 2, y: 0 });
+    expect(game.getState().moves).toBe(1);
+    expect(game.getState().undoCount).toBe(1);
+    expect(game.getImbalanceRemaining()).toBe(5);
+  });
+
+  it('stops a sliding item behind a blocked item and leaves the blocker in place', () => {
+    const game = new StorageGame({
+      board: { width: 4, height: 1 },
+      items: [
+        { id: 'front', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'back', cells: [{ x: 0, y: 0 }], weight: 1 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.25 },
+    });
+    game.place('front', 0, 0, 0);
+    game.place('back', 2, 0, 0);
+    // COM x = 5/6 → direction left. Front is already at the left wall; back stops at cell 1.
+    const result = game.tick(5);
+    const slide = result.events.find((event) => event.type === 'items_slid');
+    expect(slide).toMatchObject({ type: 'items_slid', dx: -1, dy: 0 });
+    if (slide?.type === 'items_slid') {
+      expect(slide.moved.map((move) => move.itemId)).toEqual(['back']);
+      expect(slide.moved[0]?.to).toEqual({ x: 1, y: 0 });
+    }
+    expect(game.getPlacement('front')).toMatchObject({ x: 0, y: 0 });
+    expect(game.getPlacement('back')).toMatchObject({ x: 1, y: 0 });
+    expect(game.getState().moves).toBe(3);
+    expect(game.getState().status).toBe('playing');
+  });
+
+  it('resolves a diagonal tilt as two axis phases to rest and counts one step per moved block', () => {
+    const game = new StorageGame({
+      board: { width: 4, height: 4 },
+      items: [
+        { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.1 },
+    });
+    // Heavy at (2,2): COM offset (+0.5,+0.5) is outside ±0.4 on both axes → diagonal (+x,+y).
+    expect(game.place('heavy', 2, 2, 0).ok).toBe(true);
+    const result = game.tick(5);
+    const slide = result.events.find((event) => event.type === 'items_slid');
+    expect(slide).toMatchObject({ type: 'items_slid', dx: 1, dy: 1 });
+    if (!slide || slide.type !== 'items_slid') return;
+    expect(slide.phases).toEqual([
+      { dx: 1, dy: 0, cells: 1 },
+      { dx: 0, dy: 1, cells: 1 },
+    ]);
+    expect(slide.moved[0]?.ways).toEqual([
+      { x: 2, y: 2 },
+      { x: 3, y: 2 },
+      { x: 3, y: 3 },
+    ]);
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 3, y: 3 });
+    expect(game.getState().moves).toBe(2);
+    expect(game.getState().status).toBe('playing');
+  });
+
+  it('keeps sliding a diagonal item after one axis is unblocked until no axis can move', () => {
+    const game = new StorageGame({
+      board: { width: 4, height: 4, blocked: [{ x: 0, y: 1 }] },
+      items: [
+        { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.1 },
+    });
+    // (1,1) offset (-0.5,-0.5) → diagonal (-x,-y). The obstacle blocks the x sweep first; the
+    // y sweep clears that row, then x can continue to the corner.
+    expect(game.place('heavy', 1, 1, 0).ok).toBe(true);
+    const result = game.tick(5);
+    const slide = result.events.find((event) => event.type === 'items_slid');
+    expect(slide).toMatchObject({ type: 'items_slid', dx: -1, dy: -1 });
+    if (!slide || slide.type !== 'items_slid') return;
+    expect(slide.phases).toEqual([
+      { dx: 0, dy: -1, cells: 1 },
+      { dx: -1, dy: 0, cells: 1 },
+    ]);
+    expect(slide.moved[0]?.ways).toEqual([
+      { x: 1, y: 1 },
+      { x: 1, y: 0 },
+      { x: 0, y: 0 },
+    ]);
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 0, y: 0 });
+    expect(game.getState().moves).toBe(2);
+  });
+
+  it('fails a slide only when it reaches the challenge move limit, and allows undo', () => {
+    const game = new StorageGame({
+      board: { width: 4, height: 1 },
+      items: [
+        { id: 'front', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'back', cells: [{ x: 0, y: 0 }], weight: 1 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.25 },
+      moveLimit: 3,
+    });
+    game.place('front', 0, 0, 0);
+    game.place('back', 2, 0, 0);
+    const result = game.tick(5);
+    expect(result.events).toContainEqual({ type: 'failed', reason: 'move_limit' });
+    expect(game.getState().status).toBe('failed');
+    expect(game.getState().failureReason).toBe('move_limit');
+    expect(game.getImbalanceRemaining()).toBeNull();
+    expect(game.undo()).toBe(true);
+    expect(game.getState().status).toBe('playing');
+    expect(game.getPlacement('back')).toMatchObject({ x: 2, y: 0 });
+    expect(game.getState().moves).toBe(2);
+    expect(game.getImbalanceRemaining()).toBe(5);
+  });
+
+  it('settles an interrupted slide at nearest cells and charges the manual operation one step', () => {
+    const game = new StorageGame({
+      board: { width: 7, height: 1 },
+      items: [
+        { id: 'heavy', cells: [{ x: 0, y: 0 }], weight: 5 },
+        { id: 'spare', cells: [{ x: 0, y: 0 }], weight: 1 },
+      ],
+      balance: { enabled: true, toleranceRatio: 0.1 },
+    });
+    game.place('heavy', 2, 0, 0);
+    game.tick(5); // logically at 0, one slide step counted
+    const settled = game.settleInterruptedSlide([{ itemId: 'heavy', x: 1, y: 0, rotation: 0 }], 1);
+    expect(settled.ok).toBe(true);
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 1, y: 0 });
+    expect(game.getState().moves).toBe(3); // 1 place + 1 slide block + 1 manual interrupt
+    expect(game.getState().status).toBe('playing');
+    // The history snapshot still precedes the whole slide, so one undo reverts both.
+    expect(game.undo()).toBe(true);
+    expect(game.getPlacement('heavy')).toMatchObject({ x: 2, y: 0 });
+    expect(game.getState().moves).toBe(1);
+    // Invalid settle targets are rejected without mutating state.
+    game.tick(5);
+    expect(game.settleInterruptedSlide([{ itemId: 'heavy', x: 7, y: 0 }], 1)).toMatchObject({
+      ok: false,
+      reason: 'out_of_bounds',
+    });
+  });
+
   it('validates level config issues', () => {
     const issues = validateStorageLevelConfig({
       board: { width: 2, height: 2, blocked: [{ x: 2, y: 0 }] },

@@ -90,7 +90,7 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
 | 微信 release 总体积（P1 v3 + 裁剪） | ≤4 MB（主包） | **3,608,419 B（3.44 MB / 3.44 MiB）**，`build Task Finished`（5 s） | ✅ |
 | 抖音 release 总体积（P1 v3 + 裁剪） | ≤20 MB（本次同时压到 <4 MiB） | **3,582,262 B（3.42 MB / 3.42 MiB）**，`build Task Finished`（5 s） | ✅ |
-| 微信预览包 | — | `cli preview` 成功，预览包 **3,581,407 B（3.4 MB）**，已生成新二维码 | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **3,594,334 B（3.4 MB）**，已生成新二维码 | ✅ |
 | 抖音预览 | — | `douyinide create-preview-qrcode` 返回 `ok: true`，已生成新二维码 | ✅ |
 | 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
 

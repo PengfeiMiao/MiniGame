@@ -33,9 +33,12 @@ import {
   type IsoShapeLayout,
   type LevelDefinition,
   type Rotation as StorageRotation,
+  type StorageGameEvent,
   type StorageLevelConfig,
   type StorageLevelItem,
+  type StoragePlacementInput,
   type StoragePlacementState,
+  type StorageSlideMove,
 } from './generated/game/index';
 import { createDefaultPlatformAdapter, type PlatformAdapter } from './generated/platform/index';
 import {
@@ -203,6 +206,31 @@ interface TrayRowItem {
   h: number;
 }
 
+interface SlideAnimNode {
+  node: Node;
+  baseX: number;
+  baseY: number;
+}
+
+interface SlideAnimItem {
+  itemId: string;
+  /** Anchor after each slide phase including the start (length = phases.length + 1). */
+  ways: GridCell[];
+  nodes: SlideAnimNode[];
+}
+
+interface SlideAnimState {
+  dx: number;
+  dy: number;
+  phases: Array<{ dx: number; dy: number; cells: number }>;
+  items: SlideAnimItem[];
+  moved: StorageSlideMove[];
+  phaseIndex: number;
+  phaseDistance: number;
+  /** Common slide speed in cells per second for every phase. */
+  speed: number;
+}
+
 function normalizeCells(cells: readonly GridCell[]): GridCell[] {
   if (cells.length === 0) return [];
   const minX = Math.min(...cells.map((cell) => cell.x));
@@ -362,6 +390,11 @@ export class StorageStage extends Component {
   private balanceHelpMinButton: GameButton | null = null;
   private balanceHelpPillButton: GameButton | null = null;
   private balanceHelpExpanded = true;
+  private imbalanceCountdownNode: Node | null = null;
+  private imbalanceCountdownLabel: Label | null = null;
+  private imbalanceCountdownTenths = -1;
+  private imbalanceCountdownSecond = -1;
+  private slideAnimation: SlideAnimState | null = null;
 
   start(): void {
     try {
@@ -390,6 +423,28 @@ export class StorageStage extends Component {
     for (const unsubscribe of this.unsubscribers) unsubscribe();
     this.unsubscribers = [];
     if (this.analytics) this.analytics.endSession();
+  }
+
+  protected update(deltaTime: number): void {
+    if (this.screen !== 'playing' || !this.game) return;
+    if (this.slideAnimation) {
+      this.advanceSlideAnimation(deltaTime);
+      this.updateImbalanceCountdownUi(null);
+      return;
+    }
+    const remaining = this.game.getImbalanceRemaining();
+    if (remaining !== null) {
+      // Clamp long frames (background resume) so the countdown never jumps straight to a slide.
+      const dt = Math.min(Math.max(deltaTime, 0), 0.25);
+      const result = this.game.tick(dt);
+      const slideEvent = result.events.find((event) => event.type === 'items_slid');
+      if (slideEvent && slideEvent.type === 'items_slid') {
+        this.startSlideAnimation(slideEvent.dx, slideEvent.dy, slideEvent.phases, slideEvent.moved);
+        this.updateImbalanceCountdownUi(null);
+        return;
+      }
+    }
+    this.updateImbalanceCountdownUi(this.game.getImbalanceRemaining());
   }
 
   // ---------------------------------------------------------------- bootstrap
@@ -627,8 +682,11 @@ export class StorageStage extends Component {
 
   private onTouchStart(event: EventTouch): void {
     if (this.pointerActive) return;
-    this.pointerActive = true;
     const point = this.toLocal(event);
+    // Touching a block while the imbalance slide is still travelling stops it at the nearest
+    // grid cells (and charges +1 move for operating the block).
+    if (this.slideAnimation && this.interruptSlideForTouch(point.x, point.y)) return;
+    this.pointerActive = true;
     this.pointer = point;
 
     const button = this.hitButton(this.currentButtons(), point.x, point.y);
@@ -1450,6 +1508,11 @@ export class StorageStage extends Component {
     this.suitcaseShadowNode = null;
     this.suitcaseFrontNode = null;
     this.badgeRoot = null;
+    this.imbalanceCountdownNode = null;
+    this.imbalanceCountdownLabel = null;
+    this.imbalanceCountdownTenths = -1;
+    this.imbalanceCountdownSecond = -1;
+    this.slideAnimation = null;
     this.boardPivot = null;
     this.boardGroup = null;
     this.lastBalanceOut = false;
@@ -1764,7 +1827,30 @@ export class StorageStage extends Component {
       });
       this.balanceStateLabel = addLabel(badge, 'BalanceStateLabel', '', 23, PALETTE.mintDark, 48, 30, 45, -11, { bold: true });
       this.balanceBadgeNode = badge;
+      this.buildImbalanceCountdown();
     }
+  }
+
+  /** Red HUD pill: "重心偏离 · 4.2 秒后滑移" shown only while the imbalance countdown runs. */
+  private buildImbalanceCountdown(): void {
+    if (!this.gameLayer || !this.config?.balance?.enabled) return;
+    const w = 336;
+    const h = 44;
+    const node = makeNode('ImbalanceCountdown', this.gameLayer, w, h, 0, this.hudBottom - 24);
+    const g = node.addComponent(Graphics);
+    drawRoundRect(g, -w / 2, -h / 2 - 6, w, h, 22, PALETTE.ink, 36);
+    drawRoundRect(g, -w / 2, -h / 2 - 3, w, h, 22, '#A62E27', 255);
+    drawRoundRect(g, -w / 2, -h / 2, w, h, 22, PALETTE.red, 255, PALETTE.cream, 255, 2.5);
+    g.fillColor = hexColor(PALETTE.cream, 255);
+    g.circle(-w / 2 + 26, 0, 12);
+    g.fill();
+    addLabel(node, 'ImbalanceBang', '!', 20, '#C0392B', 24, 24, -w / 2 + 26, -1, { bold: true });
+    this.imbalanceCountdownLabel = addLabel(node, 'ImbalanceText', '', 21, PALETTE.cream, w - 66, 30, 14, 0, {
+      bold: true,
+      shrink: true,
+    });
+    node.active = false;
+    this.imbalanceCountdownNode = node;
   }
 
   private buildActionBar(): void {
@@ -1923,6 +2009,7 @@ export class StorageStage extends Component {
 
     this.updateHud(state);
     this.updateBalanceMarker(state);
+    this.updateImbalanceCountdownUi(this.game.getImbalanceRemaining());
   }
 
   /** Floor decal: exact occupied-cells silhouette, drawn in the footprint layer below all props. */
@@ -2160,7 +2247,7 @@ export class StorageStage extends Component {
     const point = isoBoardPoint(this.boardCam, com.x, com.y);
     drawBalanceMarker(this.balanceMarkerGraphics, point.x, point.y, inBand, true);
     if (out && !this.lastBalanceOut && state.status === 'playing') {
-      this.showToast(TEXT.balanceWarn);
+      // The red countdown pill under the HUD now carries the warning, so no toast covers it.
       this.sfx.play('invalid', 0.5);
     }
     this.lastBalanceOut = out;
@@ -2186,6 +2273,263 @@ export class StorageStage extends Component {
         tween(pivot).to(0.18, { angle: degrees }, { easing: 'quadOut' }).start();
       }
     }
+  }
+
+  private updateImbalanceCountdownUi(remaining: number | null): void {
+    if (!this.imbalanceCountdownNode || !this.imbalanceCountdownLabel) return;
+    const active =
+      remaining !== null &&
+      !this.slideAnimation &&
+      this.screen === 'playing' &&
+      this.config?.balance?.enabled === true &&
+      this.game?.getState().status === 'playing';
+    if (this.imbalanceCountdownNode.active !== active) this.imbalanceCountdownNode.active = active;
+    if (!active || remaining === null) {
+      this.imbalanceCountdownTenths = -1;
+      this.imbalanceCountdownSecond = -1;
+      return;
+    }
+    const tenths = Math.max(0, Math.ceil(remaining * 10 - 1e-6));
+    if (tenths !== this.imbalanceCountdownTenths) {
+      this.imbalanceCountdownTenths = tenths;
+      this.imbalanceCountdownLabel.string = TEXT.balanceCountdown(tenths / 10);
+      const second = Math.ceil(tenths / 10);
+      if (second !== this.imbalanceCountdownSecond) {
+        this.imbalanceCountdownSecond = second;
+        const node = this.imbalanceCountdownNode;
+        Tween.stopAllByTarget(node);
+        node.setScale(1.05, 1.05, 1);
+        tween(node).to(0.12, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
+      }
+    }
+  }
+
+  /** Stop any in-flight drag so the slide animation can take over the board cleanly. */
+  private cancelActiveDragForSlide(): void {
+    if (this.pointerActive) {
+      this.pointerActive = false;
+      this.pressedButton?.setPressed(false);
+      this.pressedButton = null;
+    }
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = null;
+    this.destroyDragGhost(drag);
+    if (drag.from === 'tray') {
+      const node = this.trayNodes.get(drag.itemId);
+      if (node) node.active = true;
+    } else {
+      const node = this.placedNodes.get(drag.itemId);
+      if (node) node.active = true;
+      const footprint = this.placedFootprintNodes.get(drag.itemId);
+      if (footprint) footprint.active = true;
+      const badge = this.placedBadgeNodes.get(drag.itemId);
+      if (badge) badge.active = true;
+    }
+  }
+
+  private startSlideAnimation(
+    dx: number,
+    dy: number,
+    phases: ReadonlyArray<{ dx: number; dy: number; cells: number }>,
+    moved: readonly StorageSlideMove[],
+  ): void {
+    this.cancelActiveDragForSlide();
+    this.clearHint();
+    if (this.tutorialKind === 'balance' && this.balanceHelpExpanded) this.setBalanceHelpExpanded(false);
+    if (moved.length === 0) {
+      this.sfx.play('invalid', 0.45);
+      this.showToast(TEXT.balanceStuck);
+      this.renderGame();
+      return;
+    }
+    const items: SlideAnimItem[] = [];
+    for (const move of moved) {
+      const nodes: SlideAnimNode[] = [];
+      const addNode = (node: Node | undefined | null): void => {
+        if (!node || !node.isValid) return;
+        node.active = true;
+        nodes.push({ node, baseX: node.position.x, baseY: node.position.y });
+      };
+      addNode(this.placedNodes.get(move.itemId));
+      addNode(this.placedFootprintNodes.get(move.itemId));
+      addNode(this.placedBadgeNodes.get(move.itemId));
+      items.push({ itemId: move.itemId, ways: move.ways.map((point) => ({ ...point })), nodes });
+    }
+    const maxPathCells = Math.max(1, phases.reduce((sum, phase) => sum + Math.max(0, phase.cells), 0));
+    const duration = Math.min(0.78, 0.22 + 0.065 * Math.max(0, maxPathCells - 1));
+    const speed = maxPathCells / Math.max(0.16, duration);
+    this.slideAnimation = {
+      dx,
+      dy,
+      phases: phases.map((phase) => ({ ...phase })),
+      items,
+      moved: moved.map((move) => ({
+        itemId: move.itemId,
+        from: { ...move.from },
+        to: { ...move.to },
+        cells: move.cells.map((cell) => ({ ...cell })),
+        ways: move.ways.map((point) => ({ ...point })),
+      })),
+      phaseIndex: 0,
+      phaseDistance: 0,
+      speed,
+    };
+    this.sfx.play('place', 0.8);
+  }
+
+  private advanceSlideAnimation(deltaTime: number): void {
+    const anim = this.slideAnimation;
+    if (!anim) return;
+    if (!this.boardCam || !this.game) {
+      this.slideAnimation = null;
+      return;
+    }
+    // Skip zero-length phases before advancing.
+    while (anim.phaseIndex < anim.phases.length && anim.phases[anim.phaseIndex]!.cells <= 0) {
+      anim.phaseIndex++;
+      anim.phaseDistance = 0;
+    }
+    let advance = Math.min(Math.max(deltaTime, 0), 0.1) * anim.speed;
+    let guard = 0;
+    while (advance > 0 && anim.phaseIndex < anim.phases.length && guard++ < 8) {
+      const phase = anim.phases[anim.phaseIndex]!;
+      const need = phase.cells - anim.phaseDistance;
+      if (advance >= need - 1e-9) {
+        advance -= Math.max(0, need);
+        anim.phaseIndex++;
+        anim.phaseDistance = 0;
+        while (anim.phaseIndex < anim.phases.length && anim.phases[anim.phaseIndex]!.cells <= 0) {
+          anim.phaseIndex++;
+        }
+      } else {
+        anim.phaseDistance += advance;
+        advance = 0;
+      }
+    }
+    if (anim.phaseIndex >= anim.phases.length) {
+      this.slideAnimation = null;
+      this.completeSlideArrival(anim);
+      return;
+    }
+    this.applySlideAnimationPositions(anim);
+  }
+
+  private applySlideAnimationPositions(anim: SlideAnimState): void {
+    const cam = this.boardCam;
+    if (!cam) return;
+    const phaseIndex = Math.min(anim.phaseIndex, anim.phases.length - 1);
+    const phase = anim.phases[phaseIndex]!;
+    const axisIsX = phase.dx !== 0;
+    const sign = axisIsX ? phase.dx : phase.dy;
+    for (const item of anim.items) {
+      const start = item.ways[phaseIndex] ?? item.ways[item.ways.length - 1]!;
+      const end = item.ways[phaseIndex + 1] ?? start;
+      const phaseCells = axisIsX ? Math.abs(end.x - start.x) : Math.abs(end.y - start.y);
+      const dist = Math.min(Math.max(0, anim.phaseDistance), phaseCells);
+      const curX = start.x + (axisIsX ? sign * dist : 0);
+      const curY = start.y + (axisIsX ? 0 : sign * dist);
+      const origin = item.ways[0]!;
+      const dxCells = curX - origin.x;
+      const dyCells = curY - origin.y;
+      const sx = (dxCells - dyCells) * (cam.tw / 2);
+      const sy = (dxCells + dyCells) * (cam.th / 2);
+      for (const entry of item.nodes) {
+        if (!entry.node.isValid) continue;
+        entry.node.setPosition(entry.baseX + sx, entry.baseY + sy, 0);
+      }
+    }
+  }
+
+  private completeSlideArrival(anim: SlideAnimState): void {
+    if (!this.game || this.screen !== 'playing') return;
+    const state = this.game.getState();
+    this.renderGame();
+    if (state.status === 'failed') {
+      this.scheduleOnce(() => this.showFailResult(), 0.24);
+      return;
+    }
+    if (anim.moved.length > 0) {
+      for (const move of anim.moved) this.bouncePlacedItem(move.itemId);
+    }
+  }
+
+  /** Nearest grid anchor for an item at the current slide animation progress. */
+  private snapSlideItemAnchor(anim: SlideAnimState, item: SlideAnimItem): { x: number; y: number } {
+    const phaseIndex = Math.min(anim.phaseIndex, anim.phases.length - 1);
+    const ways = item.ways;
+    const start = ways[phaseIndex] ?? ways[ways.length - 1] ?? { x: 0, y: 0 };
+    const end = ways[phaseIndex + 1] ?? start;
+    const phase = anim.phases[phaseIndex];
+    if (!phase) return { x: ways[0]?.x ?? 0, y: ways[0]?.y ?? 0 };
+    const rounded = Math.max(0, Math.round(anim.phaseDistance));
+    if (phase.dx !== 0) {
+      const maxCells = Math.abs(end.x - start.x);
+      const k = Math.min(maxCells, rounded);
+      return { x: start.x + phase.dx * k, y: start.y };
+    }
+    if (phase.dy !== 0) {
+      const maxCells = Math.abs(end.y - start.y);
+      const k = Math.min(maxCells, rounded);
+      return { x: start.x, y: start.y + phase.dy * k };
+    }
+    return { x: start.x, y: start.y };
+  }
+
+  /**
+   * User touched the screen while the imbalance slide animation is still running: stop the
+   * motion at the nearest grid cells. Touching a placed block consumes the touch, settles the
+   * block at its nearest cell and charges +1 step; other touches settle without the surcharge so
+   * buttons / tray dragging keep working.
+   */
+  private interruptSlideForTouch(x: number, y: number): boolean {
+    const anim = this.slideAnimation;
+    if (!anim || !this.game || !this.boardCam) return false;
+    const snapped = new Map<string, { x: number; y: number }>();
+    for (const item of anim.items) snapped.set(item.itemId, this.snapSlideItemAnchor(anim, item));
+
+    const state = this.game.getState();
+    const boardPoint = this.toBoardLocal(x, y);
+    const picked = isoPickCell(this.boardCam, boardPoint.x, boardPoint.y);
+    let blockTouched = false;
+    for (const placement of valuesOf(state.placements)) {
+      const anchor = snapped.get(placement.itemId) ?? { x: placement.x, y: placement.y };
+      for (const cell of placement.cells) {
+        const cx = anchor.x + (cell.x - placement.x);
+        const cy = anchor.y + (cell.y - placement.y);
+        if (cx === picked.col && cy === picked.row) {
+          blockTouched = true;
+          break;
+        }
+      }
+      if (blockTouched) break;
+    }
+
+    const inputs: StoragePlacementInput[] = [];
+    for (const item of anim.items) {
+      const anchor = snapped.get(item.itemId);
+      const placement = this.game.getPlacement(item.itemId);
+      if (!anchor || !placement) continue;
+      inputs.push({ itemId: item.itemId, x: anchor.x, y: anchor.y, rotation: placement.rotation });
+    }
+    this.slideAnimation = null;
+    const result = this.game.settleInterruptedSlide(inputs, blockTouched ? 1 : 0);
+    if (!result.ok) {
+      // Extremely defensive fallback: keep the already-committed final slide layout.
+      this.renderGame();
+      return blockTouched;
+    }
+    this.clearHint();
+    this.renderGame();
+    if (blockTouched) {
+      this.showToast(TEXT.balanceInterrupted);
+      this.sfx.play('place', 0.55);
+      if (this.game.getState().status === 'failed') {
+        this.scheduleOnce(() => this.showFailResult(), 0.24);
+      }
+      return true;
+    }
+    return false;
   }
 
   // ------------------------------------------------------------------ motion
@@ -3070,6 +3414,12 @@ export class StorageStage extends Component {
       tutorialKind: this.tutorialKind,
       balanceHelpExpanded: this.balanceHelpExpanded,
       hasBalanceHelp: Boolean(this.balanceHelpRoot && this.balanceHelpRoot.isValid),
+      imbalanceRemaining: this.game?.getImbalanceRemaining() ?? null,
+      imbalanceCountdownVisible: Boolean(
+        this.imbalanceCountdownNode && this.imbalanceCountdownNode.isValid && this.imbalanceCountdownNode.active,
+      ),
+      imbalanceCountdownText: this.imbalanceCountdownLabel?.string ?? '',
+      slideAnimating: Boolean(this.slideAnimation),
       boardTilt: this.boardPivot ? this.boardPivot.angle : 0,
       balanceBubbleNorm: this.balanceBubbleNorm,
       balanceOut: this.lastBalanceOut,
