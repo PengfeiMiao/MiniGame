@@ -76,6 +76,8 @@ export interface StorageLevelBlueprint {
   allowedShapes: readonly StorageShapeKey[];
   /** One random shape from each group is always included. */
   requiredGroups: readonly (readonly StorageShapeKey[])[];
+  /** Optional hand-picked sprites (same order as picked shapes) whose silhouettes match shapes. */
+  itemSprites?: readonly string[];
   /** When set, weights 1–5 are assigned and balance is enabled with this tolerance. */
   balanceTolerance?: number;
   /** When true, `move_limit = itemCount + 2` (challenge levels). */
@@ -442,6 +444,24 @@ export const STORAGE_LEVEL_BLUEPRINTS: readonly StorageLevelBlueprint[] = [
     blockedCount: 3,
     allowedShapes: ALL_SHAPES,
     requiredGroups: CHALLENGE_GROUPS,
+    // Hand-picked so every tray footprint reads as the item's own silhouette:
+    // T4 razor/hairdryer, U5 earphone/sunglasses, L5 umbrella, bar5 shoe,
+    // square camera/scarf, L3 brush, mono bottle/cup, bar4 towel/wallet.
+    itemSprites: [
+      'razor',
+      'earphone',
+      'shoe',
+      'camera',
+      'brush',
+      'scarf',
+      'bottle',
+      'towel',
+      'wallet',
+      'hairdryer',
+      'umbrella',
+      'cup',
+      'sunglasses',
+    ],
     balanceTolerance: 0.1,
     moveLimit: true,
     minFillRatio: 0.54,
@@ -459,6 +479,25 @@ export const STORAGE_LEVEL_BLUEPRINTS: readonly StorageLevelBlueprint[] = [
     blockedCount: 3,
     allowedShapes: ALL_SHAPES,
     requiredGroups: CHALLENGE_GROUPS,
+    // Hand-picked silhouette matches: T4 razor, U5 earphone, bar4 towel/wallet,
+    // square book, L4 umbrella/hairdryer, L3 brush, mono bottle/cup,
+    // bar2 charger/sunglasses, bar5 shoe, S4 socks.
+    itemSprites: [
+      'razor',
+      'earphone',
+      'towel',
+      'book',
+      'umbrella',
+      'brush',
+      'wallet',
+      'bottle',
+      'charger',
+      'cup',
+      'shoe',
+      'socks',
+      'sunglasses',
+      'hairdryer',
+    ],
     balanceTolerance: 0.1,
     moveLimit: true,
     minFillRatio: 0.52,
@@ -476,6 +515,24 @@ export const STORAGE_LEVEL_BLUEPRINTS: readonly StorageLevelBlueprint[] = [
     blockedCount: 4,
     allowedShapes: ALL_SHAPES,
     requiredGroups: CHALLENGE_GROUPS,
+    // Hand-picked silhouette matches: T4 razor/hairdryer, U5 earphone, bar3 sunglasses/book,
+    // square wallet, L4 umbrella/shoe, bar2 charger/socks, mono bottle/cup, bar5 towel, L3 brush.
+    itemSprites: [
+      'razor',
+      'earphone',
+      'sunglasses',
+      'wallet',
+      'umbrella',
+      'hairdryer',
+      'charger',
+      'bottle',
+      'towel',
+      'shoe',
+      'cup',
+      'socks',
+      'book',
+      'brush',
+    ],
     balanceTolerance: 0.1,
     moveLimit: true,
     minFillRatio: 0.54,
@@ -727,7 +784,10 @@ function buildLevel(
   weights: readonly number[] | undefined,
   solution: readonly StoragePlacement[],
 ): LevelDefinition {
-  const sprites = shuffle(STORAGE_ITEM_SPRITES, createRng(0x9e3779b9 ^ (blueprint.level * 7919)));
+  const sprites = blueprint.itemSprites ?? shuffle(STORAGE_ITEM_SPRITES, createRng(0x9e3779b9 ^ (blueprint.level * 7919)));
+  if (sprites.length < shapes.length) {
+    throw new Error(`${blueprint.id}: itemSprites needs at least ${shapes.length} entries`);
+  }
   const items = shapes.map((shape, index) => {
     const id = `item-${index + 1}`;
     const weight = weights?.[index];

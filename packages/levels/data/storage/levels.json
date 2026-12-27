@@ -6310,7 +6310,7 @@
             }
           ],
           "weight": 3,
-          "sprite": "earphone"
+          "sprite": "razor"
         },
         {
           "id": "item-2",
@@ -6337,7 +6337,7 @@
             }
           ],
           "weight": 3,
-          "sprite": "razor"
+          "sprite": "earphone"
         },
         {
           "id": "item-3",
@@ -6364,7 +6364,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "hairdryer"
+          "sprite": "shoe"
         },
         {
           "id": "item-4",
@@ -6387,7 +6387,7 @@
             }
           ],
           "weight": 1,
-          "sprite": "snack"
+          "sprite": "camera"
         },
         {
           "id": "item-5",
@@ -6406,7 +6406,7 @@
             }
           ],
           "weight": 4,
-          "sprite": "towel"
+          "sprite": "brush"
         },
         {
           "id": "item-6",
@@ -6429,7 +6429,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "wallet"
+          "sprite": "scarf"
         },
         {
           "id": "item-7",
@@ -6463,7 +6463,7 @@
             }
           ],
           "weight": 1,
-          "sprite": "charger"
+          "sprite": "towel"
         },
         {
           "id": "item-9",
@@ -6486,7 +6486,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "hat"
+          "sprite": "wallet"
         },
         {
           "id": "item-10",
@@ -6509,7 +6509,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "cup"
+          "sprite": "hairdryer"
         },
         {
           "id": "item-11",
@@ -6536,7 +6536,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "sunglasses"
+          "sprite": "umbrella"
         },
         {
           "id": "item-12",
@@ -6547,7 +6547,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "socks"
+          "sprite": "cup"
         },
         {
           "id": "item-13",
@@ -6574,7 +6574,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "brush"
+          "sprite": "sunglasses"
         }
       ],
       "allow_rotation": true,
@@ -6748,7 +6748,7 @@
             }
           ],
           "weight": 4,
-          "sprite": "earphone"
+          "sprite": "razor"
         },
         {
           "id": "item-2",
@@ -6775,7 +6775,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "book"
+          "sprite": "earphone"
         },
         {
           "id": "item-3",
@@ -6798,7 +6798,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "shoe"
+          "sprite": "towel"
         },
         {
           "id": "item-4",
@@ -6821,7 +6821,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "scarf"
+          "sprite": "book"
         },
         {
           "id": "item-5",
@@ -6844,7 +6844,7 @@
             }
           ],
           "weight": 3,
-          "sprite": "bottle"
+          "sprite": "umbrella"
         },
         {
           "id": "item-6",
@@ -6886,7 +6886,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "umbrella"
+          "sprite": "wallet"
         },
         {
           "id": "item-8",
@@ -6897,7 +6897,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "cup"
+          "sprite": "bottle"
         },
         {
           "id": "item-9",
@@ -6923,7 +6923,7 @@
             }
           ],
           "weight": 4,
-          "sprite": "towel"
+          "sprite": "cup"
         },
         {
           "id": "item-11",
@@ -6950,7 +6950,7 @@
             }
           ],
           "weight": 1,
-          "sprite": "razor"
+          "sprite": "shoe"
         },
         {
           "id": "item-12",
@@ -6973,7 +6973,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "camera"
+          "sprite": "socks"
         },
         {
           "id": "item-13",
@@ -7196,7 +7196,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "earphone"
+          "sprite": "razor"
         },
         {
           "id": "item-2",
@@ -7223,7 +7223,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "snack"
+          "sprite": "earphone"
         },
         {
           "id": "item-3",
@@ -7242,7 +7242,7 @@
             }
           ],
           "weight": 3,
-          "sprite": "hat"
+          "sprite": "sunglasses"
         },
         {
           "id": "item-4",
@@ -7265,7 +7265,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "bottle"
+          "sprite": "wallet"
         },
         {
           "id": "item-5",
@@ -7288,7 +7288,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "charger"
+          "sprite": "umbrella"
         },
         {
           "id": "item-6",
@@ -7311,7 +7311,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "book"
+          "sprite": "hairdryer"
         },
         {
           "id": "item-7",
@@ -7326,7 +7326,7 @@
             }
           ],
           "weight": 4,
-          "sprite": "brush"
+          "sprite": "charger"
         },
         {
           "id": "item-8",
@@ -7337,7 +7337,7 @@
             }
           ],
           "weight": 1,
-          "sprite": "wallet"
+          "sprite": "bottle"
         },
         {
           "id": "item-9",
@@ -7398,7 +7398,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "camera"
+          "sprite": "cup"
         },
         {
           "id": "item-12",
@@ -7413,7 +7413,7 @@
             }
           ],
           "weight": 3,
-          "sprite": "scarf"
+          "sprite": "socks"
         },
         {
           "id": "item-13",
@@ -7432,7 +7432,7 @@
             }
           ],
           "weight": 2,
-          "sprite": "razor"
+          "sprite": "book"
         },
         {
           "id": "item-14",
@@ -7451,7 +7451,7 @@
             }
           ],
           "weight": 5,
-          "sprite": "sunglasses"
+          "sprite": "brush"
         }
       ],
       "allow_rotation": true,
