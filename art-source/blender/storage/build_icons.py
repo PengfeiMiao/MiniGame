@@ -380,20 +380,53 @@ def main():
     cam.data.ortho_scale = RES / PIXELS_PER_UNIT_2X
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cam_inv = scene.camera.matrix_world.inverted()
+    basis = scene.camera.matrix_world.to_3x3()
+    right = basis @ Vector((1.0, 0.0, 0.0))
+    up = basis @ Vector((0.0, 1.0, 0.0))
+    view_units = RES / PIXELS_PER_UNIT_2X
+
+    def pose_yaw(coll, originals, center, yaw):
+        for obj in coll.objects:
+            if obj.type == "MESH" and obj.name in originals:
+                obj.matrix_local = originals[obj.name].copy()
+        if yaw != 0:
+            rotate_about_vertical(coll, center, yaw)
+        bpy.context.view_layer.update()
+
+    def camera_extent(coll):
+        xs: list[float] = []
+        ys: list[float] = []
+        for obj in coll.objects:
+            if obj.type != "MESH":
+                continue
+            for corner in obj.bound_box:
+                point = cam_inv @ (obj.matrix_world @ Vector(corner))
+                xs.append(point.x)
+                ys.append(point.y)
+        return max(xs) - min(xs), max(ys) - min(ys)
+
     for key in keys:
         coll, root = make_subject()
         BUILDERS[key](coll, root)
         bpy.context.view_layer.update()
         center = local_vertical_axis(coll, root)
         originals = {obj.name: obj.matrix_local.copy() for obj in coll.objects if obj.type == "MESH"}
+        # One shared framing for all 4 yaw views: same scale (from the widest orientation) and the
+        # vertical rotation axis pinned to the frame centre, so the prop turns like a turntable
+        # with constant size and pivot instead of re-framing each frame independently.
+        extents = []
         for yaw in YAWS:
-            if yaw != 0:
-                # Restore the unrotated pose, then yaw the whole prop around its own vertical axis.
-                for obj in coll.objects:
-                    if obj.type == "MESH" and obj.name in originals:
-                        obj.matrix_local = originals[obj.name].copy()
-                rotate_about_vertical(coll, center, yaw)
-            frame_subject(coll, root, scene)
+            pose_yaw(coll, originals, center, yaw)
+            extents.append(camera_extent(coll))
+        max_w = max(extent[0] for extent in extents)
+        max_h = max(extent[1] for extent in extents)
+        scale = (view_units * 0.74) / max(max_w, max_h)
+        axis_cam = cam_inv @ Vector((center[0], center[1], 0.0))
+        root.scale = (scale, scale, scale)
+        root.location = right * (-axis_cam.x * scale) + up * (-axis_cam.y * scale)
+        for yaw in YAWS:
+            pose_yaw(coll, originals, center, yaw)
             out_path = OUT_DIR / f"storage_icon_{key}_r{yaw // 90}@2x.png"
             scene.render.filepath = str(out_path)
             bpy.ops.render.render(write_still=True)
