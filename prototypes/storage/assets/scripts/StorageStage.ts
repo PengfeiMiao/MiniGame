@@ -110,6 +110,9 @@ const Z_DOT_OFFSET_Y = (Z_FRAME_H / 2 - Z_CENTER_DOT.y) * Z_SCALE;
 
 const SCATTER_WIDTH = 656;
 const SCATTER_HEIGHT = 250;
+// Bring the box down and the desk tray up so dragging spans a shorter vertical distance.
+const BOARD_DOWN_SHIFT = 24;
+const TRAY_UP_SHIFT = 24;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
@@ -303,7 +306,7 @@ export class StorageStage extends Component {
   private scatterTop = -184;
   private trayBottom = -434;
   private trayTop = -184;
-  private deskPillY = -152;
+
   private boardCenterX = 0;
   private boardCenterY = 144;
 
@@ -366,8 +369,6 @@ export class StorageStage extends Component {
   private undoButton: GameButton | null = null;
   private restartButton: GameButton | null = null;
   private hintButton: GameButton | null = null;
-  private deskPillNode: Node | null = null;
-  private deskPillLabel: Label | null = null;
   private suitcaseShadowNode: Node | null = null;
   private suitcaseFrontNode: Node | null = null;
   private badgeRoot: Node | null = null;
@@ -520,18 +521,17 @@ export class StorageStage extends Component {
     this.hudY = this.topSafe - 48;
     this.hudBottom = this.hudY - 50;
     this.actionY = this.bottomSafe + 52;
-    // Bottom-up P1 game layout: action bar -> desk scatter area -> desk pill -> board.
-    this.scatterBottom = this.actionY + 44 + 10;
+    // Bottom-up P1 game layout: action bar -> desk scatter area -> board. The tray moves up and
+    // the box moves down to shorten the hand travel during drags.
+    this.scatterBottom = this.actionY + 44 + 10 + TRAY_UP_SHIFT;
     this.scatterTop = this.scatterBottom + SCATTER_HEIGHT;
     this.trayBottom = this.scatterBottom;
     this.trayTop = this.scatterTop;
-    // Tuck the desk pill 10px closer to the tray so the enlarged suitcase clears it cleanly.
-    this.deskPillY = this.scatterTop + 22;
-    const pillTop = this.deskPillY + 21;
     const availableTop = this.hudBottom - 14;
-    const lowestBoardCenter = pillTop + 22 + Z_VISIBLE_HALF_H;
-    const highestBoardCenter = availableTop - Z_VISIBLE_HALF_H;
-    this.boardCenterY = Math.min(highestBoardCenter, (availableTop + lowestBoardCenter) / 2);
+    const idealBoardCenter = availableTop - Z_VISIBLE_HALF_H - BOARD_DOWN_SHIFT;
+    // Keep a 10px gap under the box's visible bottom tip vs the topmost tray row.
+    const lowestBoardCenter = this.scatterTop + 268;
+    this.boardCenterY = Math.max(lowestBoardCenter, idealBoardCenter);
     this.boardCenterX = 0;
   }
 
@@ -1505,8 +1505,6 @@ export class StorageStage extends Component {
     this.undoButton = null;
     this.restartButton = null;
     this.hintButton = null;
-    this.deskPillNode = null;
-    this.deskPillLabel = null;
     this.suitcaseShadowNode = null;
     this.suitcaseFrontNode = null;
     this.badgeRoot = null;
@@ -1555,27 +1553,10 @@ export class StorageStage extends Component {
 
     this.trayRoot = makeNode('TrayLayer', this.gameLayer, 0, 0, 0, 0);
 
-    this.buildDeskPill();
     this.buildHud();
     this.buildActionBar();
     this.renderGame();
     this.setupTutorial();
-  }
-
-  private buildDeskPill(): void {
-    if (!this.gameLayer) return;
-    const pillW = 320;
-    const pillH = 42;
-    const pill = makeNode('DeskPill', this.gameLayer, pillW, pillH, 0, this.deskPillY);
-    const g = pill.addComponent(Graphics);
-    drawRoundRect(g, -pillW / 2, -pillH / 2 - 6, pillW, pillH, 21, PALETTE.ink, 22);
-    drawRoundRect(g, -pillW / 2, -pillH / 2 - 4, pillW, pillH, 21, PALETTE.lip, 255);
-    drawRoundRect(g, -pillW / 2, -pillH / 2, pillW, pillH, 21, PALETTE.cream, 255, PALETTE.wallDark, 255, 2);
-    this.deskPillNode = pill;
-    this.deskPillLabel = addLabel(pill, 'DeskPillLabel', '', 21, PALETTE.brown, pillW - 28, 32, 0, 0, {
-      bold: true,
-      shrink: true,
-    });
   }
 
   private createSuitcaseNode(): void {
@@ -2153,9 +2134,6 @@ export class StorageStage extends Component {
     if (!this.config || !this.game) return;
     const remaining = this.game.getTrayItemIds().length;
     if (this.titleLabel) this.titleLabel.string = TEXT.levelTitle(this.levelIndex + 1);
-    if (this.deskPillLabel) {
-      this.deskPillLabel.string = remaining > 0 ? TEXT.deskRemaining(remaining) : '桌面已清空，准备封箱';
-    }
     if (this.subtitleLabel) {
       let text = TEXT.remaining(remaining);
       if (this.config.moveLimit !== undefined) {
