@@ -118,4 +118,4 @@
 | D · 复古铜章 | 深棕底描古铜金虚线 + 行李角钉、复古黄铜罗盘/铜章重心标记 | [balance-style-d.png](./balance-style-d.png) |
 
 - 预览源文件：`balance-style-{a,b,c,d}.html`（叠加在 `balance-base.png` 上，可直接浏览器打开对比）。
-- **尚未改入 Cocos 工程**；选定或混搭（如「A 的框 + C 的标记」）后再实现并重出验收截图。
+- **已选择样式 B（行李缝线）并落地到 Cocos，按反馈微调**：金色虚线框做得**更细更浅**（奶油缝线带 7.5px/α42、淡金圆头虚线 12/9 段宽 3.2px/α200、极浅暖金填充 α20、细奶油内线 1.2px/α115、四角小黄铜铆钉 r7、中心点改为 16 点虚线环 + 细十字 + 小金币菱形）；重心标记**整体缩小约 20%**（奶油圆章 r13 + 墨线描边、内彩球 r8.8、短黄铜准星臂 14→21、柔光晕 r20）。实机验收截图：`docs/testing/screenshots/storage-redesign-balance-style-b-empty.png`、`storage-redesign-balance-style-b-balanced.png`、`storage-redesign-balance-style-b-off.png`。

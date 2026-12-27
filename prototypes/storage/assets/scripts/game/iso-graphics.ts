@@ -199,9 +199,32 @@ export function drawBlockedCell(g: Graphics, cam: IsoCamera, col: number, row: n
   }
 }
 
-function strokeDashedPolygon(g: Graphics, points: readonly IsoPoint[], color: Color, lineWidth: number, dash: number, gap: number): void {
-  g.lineWidth = lineWidth;
-  g.strokeColor = color;
+/** Filled rounded-capsule segment (round dash) using only Graphics primitives. */
+function fillCapsule(g: Graphics, ax: number, ay: number, bx: number, by: number, radius: number, color: Color): void {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = Math.hypot(dx, dy);
+  g.fillColor = color;
+  if (length <= 1e-6) {
+    g.circle(ax, ay, radius);
+    g.fill();
+    return;
+  }
+  const nx = (-dy / length) * radius;
+  const ny = (dx / length) * radius;
+  g.moveTo(ax + nx, ay + ny);
+  g.lineTo(bx + nx, by + ny);
+  g.lineTo(bx - nx, by - ny);
+  g.lineTo(ax - nx, ay - ny);
+  g.close();
+  g.fill();
+  g.circle(ax, ay, radius);
+  g.fill();
+  g.circle(bx, by, radius);
+  g.fill();
+}
+
+function strokeDashedPolygon(g: Graphics, points: readonly IsoPoint[], color: Color, dash: number, gap: number, radius: number): void {
   for (let i = 0; i < points.length; i++) {
     const a = points[i]!;
     const b = points[(i + 1) % points.length]!;
@@ -214,9 +237,15 @@ function strokeDashedPolygon(g: Graphics, points: readonly IsoPoint[], color: Co
     let traveled = 0;
     while (traveled < length) {
       const end = Math.min(length, traveled + dash);
-      g.moveTo(a.x + ux * traveled, a.y + uy * traveled);
-      g.lineTo(a.x + ux * end, a.y + uy * end);
-      g.stroke();
+      fillCapsule(
+        g,
+        a.x + ux * traveled,
+        a.y + uy * traveled,
+        a.x + ux * end,
+        a.y + uy * end,
+        radius,
+        color,
+      );
       traveled = end + gap;
     }
   }
@@ -225,6 +254,8 @@ function strokeDashedPolygon(g: Graphics, points: readonly IsoPoint[], color: Co
 /**
  * Balance band in continuous board coordinates (cell centers at x+0.5, y+0.5):
  * |cx - W/2| <= tol*W and |cy - H/2| <= tol*H → a parallelogram in iso view.
+ * Style B (行李缝线): soft cream stitched ribbon + fine pale-gold rounded stitches +
+ * small brass corner rivets; kept fine and light so footprints stay readable.
  */
 export function drawBalanceZone(
   g: Graphics,
@@ -243,44 +274,134 @@ export function drawBalanceZone(
     isoBoardPoint(cam, x2, y2),
     isoBoardPoint(cam, x1, y2),
   ];
-  fillPolygon(g, polygon, hexColor('#FFC940', 48));
-  strokeDashedPolygon(g, polygon, hexColor('#FFD45A', 250), 5.5, 14, 9);
-  // Center crosshair marker (balance target).
+  fillPolygon(g, polygon, hexColor('#FFE9A8', 20));
+  // Soft cream ribbon band + faint inner piping.
+  strokePolygon(g, polygon, hexColor('#FFF3D2', 42), 7.5);
+  strokePolygon(g, polygon, hexColor('#FFF6D8', 115), 1.2);
+  // Fine pale-gold rounded stitches.
+  strokeDashedPolygon(g, polygon, hexColor('#FFE08A', 200), 12, 9, 1.6);
+  // Corner brass rivets (small, with warm highlight and centre pin).
+  for (const point of polygon) {
+    g.fillColor = hexColor('#2B211A', 44);
+    g.circle(point.x, point.y - 1.4, 7);
+    g.fill();
+    g.fillColor = hexColor('#FFC940', 255);
+    g.circle(point.x, point.y, 7);
+    g.fill();
+    g.lineWidth = 2.2;
+    g.strokeColor = hexColor('#6B4C36', 245);
+    g.circle(point.x, point.y, 7);
+    g.stroke();
+    g.fillColor = hexColor('#FFF3C4', 225);
+    g.circle(point.x - 1.9, point.y + 1.9, 2);
+    g.fill();
+    g.fillColor = hexColor('#9A6B10', 225);
+    g.circle(point.x, point.y, 1.6);
+    g.fill();
+  }
+  // Center target: dotted outer ring + soft inner badge + four ticks + gold diamond.
   const center = isoBoardPoint(cam, cols / 2, rows / 2);
-  g.lineWidth = 4.5;
-  g.strokeColor = hexColor('#FFD45A', 250);
-  g.moveTo(center.x - 15, center.y);
-  g.lineTo(center.x + 15, center.y);
-  g.moveTo(center.x, center.y - 15);
-  g.lineTo(center.x, center.y + 15);
+  for (let i = 0; i < 16; i++) {
+    const angle = (Math.PI * 2 * i) / 16;
+    g.fillColor = hexColor('#FFE08A', 200);
+    g.circle(center.x + Math.cos(angle) * 25, center.y + Math.sin(angle) * 25, 1.6);
+    g.fill();
+  }
+  g.fillColor = hexColor('#FFC940', 28);
+  g.circle(center.x, center.y, 18);
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeColor = hexColor('#FFE08A', 170);
+  g.circle(center.x, center.y, 18);
   g.stroke();
-  g.lineWidth = 4.5;
-  g.strokeColor = hexColor('#FFD45A', 245);
-  g.circle(center.x, center.y, 11);
+  for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    fillCapsule(
+      g,
+      center.x + dx * 8,
+      center.y + dy * 8,
+      center.x + dx * 20,
+      center.y + dy * 20,
+      1.25,
+      hexColor('#FFF3C4', 225),
+    );
+  }
+  const r = 4.6;
+  g.fillColor = hexColor('#FFD45A', 238);
+  g.moveTo(center.x, center.y + r);
+  g.lineTo(center.x + r, center.y);
+  g.lineTo(center.x, center.y - r);
+  g.lineTo(center.x - r, center.y);
+  g.close();
+  g.fill();
+  g.lineWidth = 1.2;
+  g.strokeColor = hexColor('#8A5A12', 185);
+  g.moveTo(center.x, center.y + r);
+  g.lineTo(center.x + r, center.y);
+  g.lineTo(center.x, center.y - r);
+  g.lineTo(center.x - r, center.y);
+  g.close();
   g.stroke();
 }
 
-/** Gold ball + crosshair for current weighted center of mass. */
+/**
+ * Style B luggage-medallion centre-of-mass marker (compact): cream outer badge with
+ * ink outline, coloured inner ball, soft halo and four short rounded reticle arms.
+ */
 export function drawBalanceMarker(g: Graphics, x: number, y: number, balanced: boolean, active: boolean): void {
   g.clear();
   if (!active) return;
   const main = balanced ? '#FFC940' : '#E05252';
-  g.lineWidth = 4.5;
-  g.strokeColor = hexColor(main, 245);
-  g.moveTo(x - 22, y);
-  g.lineTo(x + 22, y);
-  g.moveTo(x, y - 22);
-  g.lineTo(x, y + 22);
+  const dark = balanced ? '#C98A1A' : '#A6322C';
+  const light = balanced ? '#FFF3C4' : '#FFE3DE';
+  g.fillColor = hexColor(main, 34);
+  g.circle(x, y, 20);
+  g.fill();
+  for (const angle of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2]) {
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    fillCapsule(
+      g,
+      x + dx * 14,
+      y + dy * 14,
+      x + dx * 21,
+      y + dy * 21,
+      2.4,
+      hexColor('#2B211A', 178),
+    );
+    fillCapsule(
+      g,
+      x + dx * 14,
+      y + dy * 14,
+      x + dx * 21,
+      y + dy * 21,
+      1.3,
+      hexColor(light, 245),
+    );
+  }
+  g.fillColor = hexColor('#2B211A', 64);
+  g.circle(x, y - 1.5, 13);
+  g.fill();
+  g.fillColor = hexColor('#FFF7E2', 255);
+  g.circle(x, y, 13);
+  g.fill();
+  g.lineWidth = 2.5;
+  g.strokeColor = hexColor('#2B211A', 255);
+  g.circle(x, y, 13);
   g.stroke();
   g.fillColor = hexColor(main, 255);
-  g.circle(x, y, 11);
+  g.circle(x, y, 8.8);
   g.fill();
-  g.lineWidth = 4;
-  g.strokeColor = hexColor('#2B211A', 255);
-  g.circle(x, y, 11);
+  g.lineWidth = 1.7;
+  g.strokeColor = hexColor(dark, 255);
+  g.circle(x, y, 8.8);
   g.stroke();
-  g.fillColor = hexColor('#FFFCF5', 255);
-  g.circle(x - 3, y + 3, 3);
+  g.fillColor = hexColor(light, 255);
+  g.circle(x, y, 2.8);
+  g.fill();
+  g.fillColor = hexColor('#FFFFFF', 180);
+  g.ellipse(x - 2.4, y + 2.4, 2.3, 1.6);
   g.fill();
 }
 
