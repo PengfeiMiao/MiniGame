@@ -119,9 +119,10 @@ const SCATTER_HEIGHT = 250;
 const BOX_TRAY_GAP = 12;
 const TRAY_TOP_SLACK = 10;
 // Center-of-mass marker breathing opacity: resets to 1 whenever the center is recalculated,
-// then loops 1 → min → 1. 4s full cycle (2s fade each way) reads as slow breathing instead of
-// a 1.6s flash.
-const COM_MARKER_MIN_ALPHA = 0;
+// then loops 1 → min → 1 over 4s (2s fade each way, smooth cosine curve).
+// Tuning notes: 0.5 was too subtle on device; 0 made the marker vanish at the trough and read
+// as a blink every cycle. 0.25 keeps a ghost of the medallion visible while fading clearly.
+const COM_MARKER_MIN_ALPHA = 0.25;
 const COM_MARKER_PULSE_PERIOD = 4;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
