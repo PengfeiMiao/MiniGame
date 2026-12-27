@@ -118,6 +118,10 @@ const SCATTER_HEIGHT = 250;
 // pinning the box to the top and the tray to the bottom, which left a huge gap on tall phones).
 const BOX_TRAY_GAP = 12;
 const TRAY_TOP_SLACK = 10;
+// Center-of-mass marker breathing opacity: resets to 1 whenever the center is recalculated,
+// then loops 1 → min → 1. Tune COM_MARKER_MIN_ALPHA after real-device testing (0.5 provisional).
+const COM_MARKER_MIN_ALPHA = 0.5;
+const COM_MARKER_PULSE_PERIOD = 1.6;
 const PROGRESS_KEY = 'storage.progress.v1';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
@@ -362,6 +366,10 @@ export class StorageStage extends Component {
   private hintGraphics: Graphics | null = null;
   private balanceMarkerNode: Node | null = null;
   private balanceMarkerGraphics: Graphics | null = null;
+  private balanceMarkerOpacity: UIOpacity | null = null;
+  private balanceMarkerSignature = '';
+  private balanceMarkerPulseTime = 0;
+  private balanceMarkerPulsing = false;
   private trayRoot: Node | null = null;
   private placedNodes: Map<string, Node> = new Map();
   private trayNodes: Map<string, Node> = new Map();
@@ -434,6 +442,7 @@ export class StorageStage extends Component {
 
   protected update(deltaTime: number): void {
     if (this.screen !== 'playing' || !this.game) return;
+    this.updateBalanceMarkerPulse(deltaTime);
     if (this.slideAnimation) {
       this.advanceSlideAnimation(deltaTime);
       this.updateImbalanceCountdownUi(null);
@@ -1504,6 +1513,10 @@ export class StorageStage extends Component {
     this.hintGraphics = null;
     this.balanceMarkerNode = null;
     this.balanceMarkerGraphics = null;
+    this.balanceMarkerOpacity = null;
+    this.balanceMarkerSignature = '';
+    this.balanceMarkerPulseTime = 0;
+    this.balanceMarkerPulsing = false;
     this.trayRoot = null;
     this.titleLabel = null;
     this.subtitleLabel = null;
@@ -1547,9 +1560,10 @@ export class StorageStage extends Component {
 
     this.balanceMarkerNode = makeNode('ComMarker', this.boardGroup, 0, 0, 0, 0);
     this.balanceMarkerGraphics = this.balanceMarkerNode.addComponent(Graphics);
-    // Semi-transparent so the centre-of-mass marker stays readable without hiding items below.
+    // Breathing opacity: resets to 1 on every center-of-mass recalculation, then pulses 1→0.5→1.
     const markerOpacity = this.balanceMarkerNode.addComponent(UIOpacity);
-    markerOpacity.opacity = 185;
+    markerOpacity.opacity = 255;
+    this.balanceMarkerOpacity = markerOpacity;
 
     // Standing props live in their own layer above all floor decals (footprints, hints, marker),
     // back-to-front sorted, so a lower item's footprint can never cover an upper item's model.
@@ -2211,6 +2225,21 @@ export class StorageStage extends Component {
     }
   }
 
+  private updateBalanceMarkerPulse(deltaTime: number): void {
+    if (!this.balanceMarkerOpacity || !this.balanceMarkerPulsing) return;
+    const dt = Math.max(0, Math.min(deltaTime, 0.25));
+    this.balanceMarkerPulseTime = (this.balanceMarkerPulseTime + dt) % COM_MARKER_PULSE_PERIOD;
+    const phase = this.balanceMarkerPulseTime / COM_MARKER_PULSE_PERIOD;
+    const breath = 0.5 - 0.5 * Math.cos(phase * Math.PI * 2); // 0 at start/end, 1 at midpoint
+    const alpha = 1 - (1 - COM_MARKER_MIN_ALPHA) * breath;
+    this.balanceMarkerOpacity.opacity = Math.round(255 * alpha);
+  }
+
+  private resetBalanceMarkerPulse(): void {
+    this.balanceMarkerPulseTime = 0;
+    if (this.balanceMarkerOpacity) this.balanceMarkerOpacity.opacity = 255;
+  }
+
   private updateBalanceMarker(state: ReturnType<StorageGame['getState']>): void {
     if (!this.balanceMarkerGraphics || !this.boardCam || !this.config || !this.game) return;
     const balance = this.config.balance;
@@ -2220,11 +2249,25 @@ export class StorageStage extends Component {
     const placedCount = Object.keys(state.placements).length;
     if (placedCount === 0) {
       this.lastBalanceOut = false;
+      this.balanceMarkerSignature = '';
+      this.balanceMarkerPulsing = false;
+      this.resetBalanceMarkerPulse();
       if (pivot) {
         Tween.stopAllByTarget(pivot);
         tween(pivot).to(0.16, { angle: 0 }, { easing: 'quadOut' }).start();
       }
       return;
+    }
+    // Reset the marker opacity to 1 whenever the center of mass is recomputed after a change
+    // (placement / move / rotate / retrieve / undo), then restart the 1→min→1 breathing loop.
+    const signature = valuesOf(state.placements)
+      .map((placement) => `${placement.itemId}:${placement.x},${placement.y},${placement.rotation}`)
+      .sort()
+      .join('|');
+    if (signature !== this.balanceMarkerSignature) {
+      this.balanceMarkerSignature = signature;
+      this.balanceMarkerPulsing = true;
+      this.resetBalanceMarkerPulse();
     }
     const tolerance = balance.toleranceRatio ?? 0.35;
     const cols = this.config.board.width;
@@ -2236,6 +2279,13 @@ export class StorageStage extends Component {
     const out = !inBand;
     const point = isoBoardPoint(this.boardCam, com.x, com.y);
     drawBalanceMarker(this.balanceMarkerGraphics, point.x, point.y, inBand, true);
+    if (this.balanceMarkerOpacity) {
+      // Keep the current pulse frame if the center did not change; a fresh reset is already 255.
+      if (!this.balanceMarkerPulsing) {
+        this.balanceMarkerPulsing = true;
+        this.resetBalanceMarkerPulse();
+      }
+    }
     if (out && !this.lastBalanceOut && state.status === 'playing') {
       // The red countdown pill under the HUD now carries the warning, so no toast covers it.
       this.sfx.play('invalid', 0.5);
@@ -3505,6 +3555,9 @@ export class StorageStage extends Component {
       ),
       imbalanceCountdownText: this.imbalanceCountdownLabel?.string ?? '',
       slideAnimating: Boolean(this.slideAnimation),
+      comMarkerOpacity: this.balanceMarkerOpacity?.opacity ?? null,
+      comMarkerPulsing: this.balanceMarkerPulsing,
+      comMarkerPulseTime: this.balanceMarkerPulseTime,
       boardTilt: this.boardPivot ? this.boardPivot.angle : 0,
       balanceBubbleNorm: this.balanceBubbleNorm,
       balanceOut: this.lastBalanceOut,
