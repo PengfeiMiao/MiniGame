@@ -412,6 +412,8 @@ export class StorageStage extends Component {
   private tutorialRoot: Node | null = null;
   private tutorialActive = false;
   private tutorialKind: 'none' | 'rotate' | 'drag' | 'balance' = 'none';
+  private tutorialFocusItemId: string | null = null;
+  private tutorialTargetCells: GridCell[] | null = null;
   private tutorialSwayNode: Node | null = null;
   private balanceHelpRoot: Node | null = null;
   private balanceHelpCard: Node | null = null;
@@ -753,6 +755,13 @@ export class StorageStage extends Component {
       const dx = point.x - drag.startX;
       const dy = point.y - drag.startY;
       if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+      // Merged tutorial: the first step must be a tap-rotate; dragging is ignored until it is done.
+      if (this.tutorialKind === 'rotate') {
+        this.drag = null;
+        this.sfx.play('invalid', 0.5);
+        this.showToast(TEXT.tutorialRotateFirst);
+        return;
+      }
       drag.moved = true;
       this.activateDragGhost(drag);
     }
@@ -832,6 +841,14 @@ export class StorageStage extends Component {
     };
   }
 
+  private isTutorialGating(): boolean {
+    return this.tutorialKind === 'rotate' || this.tutorialKind === 'drag';
+  }
+
+  private tutorialGateToast(): string {
+    return this.tutorialKind === 'rotate' ? TEXT.tutorialRotateFirst : TEXT.tutorialDragTarget;
+  }
+
   private beginDrag(x: number, y: number): DragState | null {
     if (!this.game || !this.config || !this.boardCam) return null;
     const state = this.game.getState();
@@ -847,6 +864,14 @@ export class StorageStage extends Component {
         y >= slot.y + slot.bounds.bottom - pad &&
         y <= slot.y + slot.bounds.top + pad
       ) {
+        // Tutorial lock: only the highlighted item may be touched; all other items are ignored
+        // until the rotate → drag sequence is complete.
+        if (this.isTutorialGating() && itemId !== this.tutorialFocusItemId) {
+          this.sfx.play('invalid', 0.45);
+          this.showToast(this.tutorialGateToast());
+          this.shakeTrayItem(itemId);
+          return null;
+        }
         const rotation = this.trayRotationOf(itemId);
         const cells = shapeAtRotation(this.itemById(itemId)!.item.cells, rotation);
         const layout = isoMirrorLayout(cells, slot.tw, 0, 0);
@@ -873,6 +898,12 @@ export class StorageStage extends Component {
     for (const placement of valuesOf(state.placements)) {
       const hit = placement.cells.some((cell) => cell.x === picked.col && cell.y === picked.row);
       if (!hit) continue;
+      if (this.isTutorialGating()) {
+        this.sfx.play('invalid', 0.45);
+        this.showToast(this.tutorialGateToast());
+        this.shakePlacedItem(placement.itemId);
+        return null;
+      }
       return {
         itemId: placement.itemId,
         from: 'board',
@@ -910,8 +941,11 @@ export class StorageStage extends Component {
   }
 
   private activateDragGhost(drag: DragState): void {
-    this.clearTutorial();
-    // Level 6: starting a drag auto-collapses the balance help card into the floating pill.
+    // Keep the drag guide alive while the highlighted item itself is being dragged to the
+    // target cells; only a completed placement (afterAction) clears the merged tutorial.
+    const keepTutorial = this.tutorialKind === 'drag' && drag.itemId === this.tutorialFocusItemId;
+    if (!keepTutorial) this.clearTutorial();
+    // Level 2+: starting a drag auto-collapses the balance help card into the floating pill.
     if (this.tutorialKind === 'balance' && this.balanceHelpExpanded) {
       this.setBalanceHelpExpanded(false);
     }
@@ -1092,6 +1126,26 @@ export class StorageStage extends Component {
         x: anchor!.x + cell.x,
         y: anchor!.y + cell.y,
       }));
+      // Merged tutorial drag phase: the highlighted item must land exactly on the highlighted
+      // cells; any other release is rejected (returns to tray) and keeps the guide alive.
+      const tutorialTarget =
+        this.tutorialKind === 'drag' && drag.itemId === this.tutorialFocusItemId
+          ? this.tutorialTargetCells
+          : null;
+      if (tutorialTarget) {
+        const targetKeys = new Set(tutorialTarget.map((cell) => `${cell.x},${cell.y}`));
+        const matchesTarget =
+          droppedCells.length === tutorialTarget.length &&
+          droppedCells.every((cell) => targetKeys.has(`${cell.x},${cell.y}`));
+        if (!matchesTarget) {
+          this.destroyDragGhost(drag);
+          this.sfx.play('invalid');
+          this.renderGame();
+          this.shakeTrayItem(drag.itemId);
+          this.showToast(TEXT.tutorialDragTarget);
+          return;
+        }
+      }
       const completelyOutside =
         droppedCells.length > 0 &&
         droppedCells.every((cell) => cell.x < 0 || cell.x >= boardWidth || cell.y < 0 || cell.y >= boardHeight);
@@ -1177,6 +1231,15 @@ export class StorageStage extends Component {
 
   private handleItemTap(drag: DragState): void {
     if (!this.game || this.game.getState().status !== 'playing') return;
+    if (this.tutorialKind === 'drag') {
+      this.showToast(TEXT.tutorialDragTarget);
+      this.bounceTrayItem(drag.itemId);
+      return;
+    }
+    if (this.tutorialKind === 'rotate' && drag.itemId !== this.tutorialFocusItemId) {
+      this.showToast(TEXT.tutorialRotateFirst);
+      return;
+    }
     if (drag.from === 'tray') {
       const rotation = nextRotation(this.trayRotationOf(drag.itemId));
       const wasRotateCue = this.tutorialKind === 'rotate';
@@ -1250,6 +1313,10 @@ export class StorageStage extends Component {
   private onHintTap(): void {
     if (!this.game || !this.boardCam || !this.config || !this.level) return;
     if (this.game.getState().status !== 'playing') return;
+    if (this.isTutorialGating()) {
+      this.showToast(this.tutorialGateToast());
+      return;
+    }
     this.clearTutorial();
     const hint = this.game.getHint();
     this.hintsUsed++;
@@ -2225,7 +2292,7 @@ export class StorageStage extends Component {
     }
     if (this.undoButton) this.undoButton.setEnabled(this.game.canUndo() && state.status === 'playing');
     if (this.restartButton) this.restartButton.setEnabled(state.status === 'playing');
-    if (this.hintButton) this.hintButton.setEnabled(state.status === 'playing');
+    if (this.hintButton) this.hintButton.setEnabled(state.status === 'playing' && !this.isTutorialGating());
 
     if (this.balanceBadgeNode && this.balanceBadgeLabel && this.balanceStateLabel && this.balanceBadgeGraphics) {
       const placedCount = Object.keys(state.placements).length;
@@ -2854,6 +2921,8 @@ export class StorageStage extends Component {
     this.tutorialRoot = null;
     this.tutorialActive = false;
     this.tutorialKind = 'none';
+    this.tutorialFocusItemId = null;
+    this.tutorialTargetCells = null;
   }
 
   private setupTutorial(): void {
@@ -3182,7 +3251,10 @@ export class StorageStage extends Component {
     if (!slot) return;
     this.tutorialActive = true;
     this.tutorialKind = 'rotate';
+    this.tutorialFocusItemId = targetId;
+    this.tutorialTargetCells = null;
     this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+    if (this.hintButton) this.hintButton.setEnabled(false);
 
     const itemNode = this.trayNodes.get(targetId);
     if (itemNode && itemNode.isValid) {
@@ -3273,7 +3345,10 @@ export class StorageStage extends Component {
     if (!targetCells || targetCells.length === 0) return;
     this.tutorialActive = true;
     this.tutorialKind = 'drag';
+    this.tutorialFocusItemId = itemId;
+    this.tutorialTargetCells = targetCells.map((cell) => ({ x: cell.x, y: cell.y }));
     this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+    if (this.hintButton) this.hintButton.setEnabled(false);
     const cam = this.boardCam;
 
     const targetNode = makeNode('GuideTarget', this.tutorialRoot, 0, 0, 0, 0);

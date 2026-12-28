@@ -126,6 +126,8 @@ export const TEXT = {
   toastHintNone: '现在没有可用的提示',
   toastLocked: '先通过前面的关卡',
   toastTutorialRotate: '点一下物品可以旋转',
+  tutorialRotateFirst: '先点一下发光的方块旋转',
+  tutorialDragTarget: '跟着提示拖到高亮格子',
   toastRetrieved: '已放回托盘',
   resultWin: '装箱完成',
   resultStamp: '稳装',
