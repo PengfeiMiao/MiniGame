@@ -2259,10 +2259,11 @@ export class StorageStage extends Component {
     const cam = this.boardCam!;
     const node = makeNode(`Footprint_${placement.itemId}`, null, 0, 0, 0, 0);
     const g = node.addComponent(Graphics);
+    // Kept intentionally light so the standing prop stays the focal point: pale fill + fine rim.
     drawFootprint(g, cam, placement.cells, color, {
-      fillAlpha: 86,
-      creamWidth: 4,
-      haloWidth: 6.5,
+      fillAlpha: 46,
+      creamWidth: 1.7,
+      haloWidth: 2.8,
       inset: 0.955,
     });
     return node;
@@ -2290,10 +2291,11 @@ export class StorageStage extends Component {
     const centroid = footprintCentroid(layout.cam, slot.cells);
     drawSoftEllipse(g, centroid.x, centroid.y - Math.abs(layout.cam.th) * 0.34, Math.max(20, layout.bounds.width * 0.34), Math.max(7, Math.abs(layout.cam.th) * 0.2), '#6B3F16', 34);
     // Occupancy preview in the waiting list: exact shape-hugging footprint.
+    // Pastel, thin-rimmed occupancy preview: shape still reads, but the item icon dominates.
     const fp = drawFootprint(g, layout.cam, slot.cells, color, {
-      fillAlpha: 130,
-      creamWidth: 3.4,
-      haloWidth: 6,
+      fillAlpha: 72,
+      creamWidth: 1.9,
+      haloWidth: 3.2,
       inset: 0.93,
     });
     const iconSize = this.trayIconSize(slot);
