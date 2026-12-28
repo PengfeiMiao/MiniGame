@@ -1994,56 +1994,81 @@ export class StorageStage extends Component {
     g.fill();
   }
 
-  /** Icon set for the bottom action bar: undo ↶, restart ↻, hint lightbulb. */
-  private drawUndoIcon(g: Graphics, colorHex: string): void {
-    const cx = -37;
-    const cy = 1;
-    const radius = 10.5;
-    this.strokeIconArc(g, cx, cy, radius, -35, 165, colorHex, 4.8);
-    const endAngle = (165 * Math.PI) / 180;
-    const ex = cx + Math.cos(endAngle) * radius;
-    const ey = cy + Math.sin(endAngle) * radius;
-    // Tangent at the arc end (counter-clockwise travel → down-left).
-    this.fillIconArrowHead(g, ex, ey, -Math.sin(endAngle), Math.cos(endAngle), 12.5, colorHex);
-    // Small tail tick so the half-loop reads as a leftward "undo" arrow.
-    g.lineWidth = 4.8;
-    g.strokeColor = hexColor(colorHex, 255);
-    g.moveTo(cx + radius * Math.cos((-35 * Math.PI) / 180), cy + radius * Math.sin((-35 * Math.PI) / 180));
-    g.lineTo(cx + 7.5, cy - 9.5);
-    g.stroke();
-  }
-
-  private drawRestartIcon(g: Graphics, colorHex: string): void {
-    const cx = -37;
+  /**
+   * Option E · 暖阳圆徽按钮: a 44px tinted circular badge (soft blue / soft gold / cream)
+   * carrying the action glyph, paired with a 30px bold label on a cream/orange capsule.
+   */
+  private drawActionBadge(g: Graphics, action: 'undo' | 'restart' | 'hint', enabled: boolean): void {
+    const cx = -56;
     const cy = 0;
-    const radius = 10.6;
-    const startDeg = 35;
-    const endDeg = 35 + 295;
-    this.strokeIconArc(g, cx, cy, radius, startDeg, endDeg, colorHex, 4.8);
-    const endAngle = (endDeg * Math.PI) / 180;
-    const ex = cx + Math.cos(endAngle) * radius;
-    const ey = cy + Math.sin(endAngle) * radius;
-    this.fillIconArrowHead(g, ex, ey, -Math.sin(endAngle), Math.cos(endAngle), 12.5, colorHex);
+    const radius = 22;
+    const enabledColors = {
+      undo: { bg: '#E3F4FD', stroke: '#9DD7F2', ink: '#2B7FA8' },
+      restart: { bg: '#FFF3CC', stroke: '#EBCB73', ink: '#8A5E0C' },
+      hint: { bg: '#FFFCF5', stroke: '#FFD6B4', ink: '#FF7A2F' },
+    } as const;
+    const colors = enabled
+      ? enabledColors[action]
+      : { bg: '#E2D6C5', stroke: '#C9B79E', ink: '#B6A590' };
+    g.fillColor = hexColor(colors.bg, 255);
+    g.circle(cx, cy, radius);
+    g.fill();
+    g.lineWidth = 2.5;
+    g.strokeColor = hexColor(colors.stroke, 255);
+    g.circle(cx, cy, radius);
+    g.stroke();
+    this.drawBadgeGlyph(g, action, cx, cy, colors.ink);
   }
 
-  private drawHintIcon(g: Graphics, colorHex: string): void {
-    const cx = -37;
-    const cy = 3;
-    // Bulb glass + base + bottom nub (solid silhouette reads well at 30px).
-    g.fillColor = hexColor(colorHex, 255);
-    g.circle(cx, cy, 8);
-    g.fill();
-    drawRoundRect(g, cx - 5.5, cy - 15, 11, 6, 2.5, colorHex, 255);
-    drawRoundRect(g, cx - 3, cy - 18.5, 6, 4, 1.8, colorHex, 255);
-    // Three rays around the top.
+  private drawBadgeGlyph(g: Graphics, action: 'undo' | 'restart' | 'hint', cx: number, cy: number, colorHex: string): void {
+    if (action === 'undo') {
+      const radius = 9;
+      this.strokeIconArc(g, cx, cy, radius, -35, 165, colorHex, 4.2);
+      const endAngle = (165 * Math.PI) / 180;
+      this.fillIconArrowHead(
+        g,
+        cx + Math.cos(endAngle) * radius,
+        cy + Math.sin(endAngle) * radius,
+        -Math.sin(endAngle),
+        Math.cos(endAngle),
+        11,
+        colorHex,
+      );
+      g.lineWidth = 4.2;
+      g.strokeColor = hexColor(colorHex, 255);
+      g.moveTo(cx + radius * Math.cos((-35 * Math.PI) / 180), cy + radius * Math.sin((-35 * Math.PI) / 180));
+      g.lineTo(cx + 6.5, cy - 8);
+      g.stroke();
+      return;
+    }
+    if (action === 'restart') {
+      const radius = 9.2;
+      // Clockwise near-loop: starts lower-right, sweeps through bottom/left/top and ends at the
+      // upper-right with a clockwise arrowhead (classic restart glyph).
+      const startDeg = 345;
+      const endDeg = 45;
+      this.strokeIconArc(g, cx, cy, radius, startDeg, endDeg, colorHex, 4.2);
+      const endAngle = (endDeg * Math.PI) / 180;
+      this.fillIconArrowHead(
+        g,
+        cx + Math.cos(endAngle) * radius,
+        cy + Math.sin(endAngle) * radius,
+        Math.sin(endAngle),
+        -Math.cos(endAngle),
+        11,
+        colorHex,
+      );
+      return;
+    }
+    // Hint: minimal line lightbulb (glass circle + two base bars).
     g.lineWidth = 3;
     g.strokeColor = hexColor(colorHex, 255);
-    g.moveTo(cx, cy + 12);
-    g.lineTo(cx, cy + 16.5);
-    g.moveTo(cx - 8.8, cy + 7.8);
-    g.lineTo(cx - 12.2, cy + 11.2);
-    g.moveTo(cx + 8.8, cy + 7.8);
-    g.lineTo(cx + 12.2, cy + 11.2);
+    g.circle(cx, cy + 2.4, 7);
+    g.stroke();
+    g.moveTo(cx - 4.6, cy - 5.4);
+    g.lineTo(cx + 4.6, cy - 5.4);
+    g.moveTo(cx - 3.3, cy - 8.8);
+    g.lineTo(cx + 3.3, cy - 8.8);
     g.stroke();
   }
 
@@ -2053,15 +2078,16 @@ export class StorageStage extends Component {
       parent: this.gameLayer,
       name: 'UndoButton',
       text: TEXT.undo,
-      x: -208,
+      x: -216,
       y: this.actionY,
-      w: 190,
+      w: 198,
       h: 88,
       fontSize: 30,
       variant: 'secondary',
-      radius: 26,
-      labelX: 18,
-      icon: (g, color) => this.drawUndoIcon(g, color),
+      radius: 28,
+      labelX: 29,
+      labelColor: PALETTE.ink,
+      icon: (g, _color, enabled) => this.drawActionBadge(g, 'undo', enabled),
       onTap: () => this.onUndoTap(),
     });
     this.restartButton = new GameButton({
@@ -2070,28 +2096,30 @@ export class StorageStage extends Component {
       text: TEXT.restart,
       x: 0,
       y: this.actionY,
-      w: 190,
+      w: 198,
       h: 88,
       fontSize: 30,
       variant: 'secondary',
-      radius: 26,
-      labelX: 18,
-      icon: (g, color) => this.drawRestartIcon(g, color),
+      radius: 28,
+      labelX: 29,
+      labelColor: PALETTE.ink,
+      icon: (g, _color, enabled) => this.drawActionBadge(g, 'restart', enabled),
       onTap: () => this.onRestartTap(),
     });
     this.hintButton = new GameButton({
       parent: this.gameLayer,
       name: 'HintButton',
       text: TEXT.hint,
-      x: 208,
+      x: 216,
       y: this.actionY,
-      w: 190,
+      w: 198,
       h: 88,
       fontSize: 30,
       variant: 'primary',
-      radius: 26,
-      labelX: 18,
-      icon: (g, color) => this.drawHintIcon(g, color),
+      radius: 28,
+      labelX: 29,
+      labelColor: PALETTE.cream,
+      icon: (g, _color, enabled) => this.drawActionBadge(g, 'hint', enabled),
       onTap: () => this.onHintTap(),
     });
     this.gameButtons.push(this.undoButton, this.restartButton, this.hintButton);

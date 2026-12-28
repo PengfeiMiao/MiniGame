@@ -154,3 +154,5 @@
 | G · 暖阳圆徽工具坞 | A 升级版：统一奶油工具条内嵌蓝/金/橙三色圆徽章，保留整体感并补色彩焦点 | [actionbar-style-g.png](./actionbar-style-g.png) |
 
 - 预览源文件：`actionbar-style-{e,f,g}.html`，同样叠加在 `actionbar-base.png` 上并附可用/禁用小样。
+
+> **已选定（2026-12-28）：方案 E · 暖阳圆徽按钮** 已落地到 Cocos（`StorageStage.drawActionBadge()` / `buildActionBar()`；三枚 198×88 胶囊 + 浅蓝/浅金/奶油圆形图标徽章 + 橙色提示键）；实机验收截图见 `docs/testing/screenshots/storage-redesign-actionbar-active.png`、`storage-redesign-actionbar-tutorial-disabled.png`。
