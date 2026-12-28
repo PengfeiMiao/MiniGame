@@ -145,3 +145,12 @@
 | D · 描边贴纸按钮 | 白底粗墨线圆角贴纸 + 蓝/金/橙圆形图标徽章，提示键整块橙色，漫画贴纸感 | [actionbar-style-d.png](./actionbar-style-d.png) |
 
 - 预览源文件：`actionbar-style-{a,b,c,d}.html`，统一叠加在 `actionbar-base.png` 上；确认方案后再落地到 `StorageStage.buildActionBar()` 与 `GameButton`。
+### 追加 3 版协调向重设计（2026-12-28，A 反馈不够美观后）
+
+| 方案 | 关键点 | 预览 |
+| --- | --- | --- |
+| E · 暖阳圆徽按钮 | 三枚奶油胶囊 + 蓝/金/橙圆形图标徽章 + 软底边，色彩与物品色块/木桌/橙箱呼应 | [actionbar-style-e.png](./actionbar-style-e.png) |
+| F · 暖咖行李牌工具条 | 暖咖皮革工具条 + 奶油行李缝线 + 橙色提示胶囊，与 Z 箱体提手/橙边/行李缝线平衡框同一语言 | [actionbar-style-f.png](./actionbar-style-f.png) |
+| G · 暖阳圆徽工具坞 | A 升级版：统一奶油工具条内嵌蓝/金/橙三色圆徽章，保留整体感并补色彩焦点 | [actionbar-style-g.png](./actionbar-style-g.png) |
+
+- 预览源文件：`actionbar-style-{e,f,g}.html`，同样叠加在 `actionbar-base.png` 上并附可用/禁用小样。
