@@ -132,3 +132,16 @@
 | D · 深咖小方牌 | 深咖圆角小牌 + 奶油数字 + 浅金描边，对比最强 | [weight-tag-style-d.png](./weight-tag-style-d.png) |
 
 - 预览源文件：`weight-tag-style-{a,b,c,d}.html`，统一叠加在 `weight-tag-base.png` 上；实际落地见 `StorageStage.createWeightBadge()` 与 `docs/decisions/W8-装箱时刻P1暖阳木桌视觉重构与落地.md` §3.1.6。
+
+## 底部操作栏按钮样式预览（待选择，2026-12-28）
+
+针对底部「撤销 / 重开 / 提示」按钮的整体样式重设计 4 版预览（基于真实第 10 关空盘截图隐藏旧按钮后叠加；全部为 Cocos Graphics 圆角矩形/圆/弧线 + Label 可复现，不使用图片、渐变、滤镜或毛玻璃；页脚附「可用 / 禁用」小样）：
+
+| 方案 | 关键点 | 预览 |
+| --- | --- | --- |
+| A · 一体式奶油工具坞 | 三按钮收进同一块奶油圆角工具条，提示键内嵌橙色胶囊，整体最干净 | [actionbar-style-a.png](./actionbar-style-a.png) |
+| B · 深绿皮革工具箱 | 与箱内衬同色的深绿工具条 + 奶油线稿图标 + 橙色提示胶囊，沉稳高级 | [actionbar-style-b.png](./actionbar-style-b.png) |
+| C · 圆扣双行按钮 | 三枚 92px 圆扣独立凸起，图标在上文字在下，Q 弹卡通 | [actionbar-style-c.png](./actionbar-style-c.png) |
+| D · 描边贴纸按钮 | 白底粗墨线圆角贴纸 + 蓝/金/橙圆形图标徽章，提示键整块橙色，漫画贴纸感 | [actionbar-style-d.png](./actionbar-style-d.png) |
+
+- 预览源文件：`actionbar-style-{a,b,c,d}.html`，统一叠加在 `actionbar-base.png` 上；确认方案后再落地到 `StorageStage.buildActionBar()` 与 `GameButton`。
