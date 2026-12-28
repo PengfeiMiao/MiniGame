@@ -11,7 +11,7 @@
   - 已放入箱内与待整理列表中的每件物品都用 `drawFootprint` 画出**占用点阵范围**：逐格填充物品主色 + 只描外轮廓（奶油白内线 + 同色外晕），L/T/U/长条等不规则多格形状沿真实多格外形闭合，不用外接矩形；待整理物品在桌面上同时显示占位预览与模型；
   - 接管输入：`input` 的 TOUCH_START/MOVE/END/CANCEL（Web 预览下鼠标同样生效）；拖拽入箱/回桌面、点击旋转、提示自动转朝向并高亮目标格、撤销/重开；
   - 使用共享 `StorageGame`（`generated/game/`）+ 24 关 JSON（`generated/game/levels-data.ts`）+ `isoPickCell/isoBoardPoint/...` 等距数学；行李箱板相机按 Z 渲染的 7×7 点阵投影标定（`suitcaseBoardCamera`，镜像负 `tw/th`），6×6 / 7×7 / 8×8 棋盘共用同一菱形区域；
-  - 平台：`createDefaultPlatformAdapter()`（wx→微信、tt→抖音、预览→mock）；进度存 `storage.progress.v1`；埋点由 `AnalyticsReporter` 校验后上报 `first_open/session_start/session_end/level_start/level_complete/level_fail/level_exit/hint_request`。
+  - 平台：`createDefaultPlatformAdapter()`（wx→微信、tt→抖音、预览→mock）；进度存 `storage.progress.v2`；埋点由 `AnalyticsReporter` 校验后上报 `first_open/session_start/session_end/level_start/level_complete/level_fail/level_exit/hint_request`。
   - 调试钩子：`globalThis.__storageStage.debugState()` / `debugOpenLevel(n)`（仅本地验证用，上线前移除）。
 - `assets/scripts/game/theme.ts`：P1 色板（`#F5EBDD / #FFFCF5 / #FF7A2F / #FFC940 / #2B211A / #8C7A6B` 等）、zh-CN 文案表、`GameButton`（彩色底唇 + 顶部高光）、`drawTierTab`、`drawSoftEllipse`、圆角面板/彩带。
 - `assets/scripts/game/iso-graphics.ts`：`drawFootprint`（多格并集轮廓）/`footprintCentroid`/`footprintBottomPoint`、障碍格、金色虚线平衡区、重心标记、高亮。
@@ -70,8 +70,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 | P1 视觉重构（Z 箱体 + 暖阳木桌） | ✅ 720×1280 与 390×844 高屏截图 `docs/testing/screenshots/storage-redesign-*.png`；W8 决策 |
 | 埋点 | ✅ `AnalyticsReporter` + `PlatformAdapter.track`；mock 适配器事件已验证 |
 | 音效（7 个动作） | ✅ `StorageSfx` + `assets/resources/audio/`；Web `audioLoaded=7`，真机试听待做 |
-| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,626,405 B（3.46MB）、抖音 3,600,248 B（3.43MB）；均 `build Task Finished`（2026-12-26） |
-| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,599,153 B / 3.4MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
+| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,631,825 B（3.46MB）、抖音 3,605,668 B（3.43MB）；均 `build Task Finished`（2026-12-26） |
+| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,604,579 B / 3.4MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
 | 真机扫码与基本交互 | ✅ 旧版微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26）；P1 重构版待真机复测 |
 | 真机细分项（音效试听/安全区/帧率/绘制批次/后台切回） | ☐ 待补测 |
 | 真机绘制批次 / 帧率 / 首屏 | ☐ 待真机实测 |

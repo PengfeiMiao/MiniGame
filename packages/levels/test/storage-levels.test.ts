@@ -129,84 +129,84 @@ describe.skipIf(updateMode)('storage 24-level set', () => {
 
   it('follows the 24-level progression table (tiers, boards, items, obstacles, balance tightening)', () => {
     const lv = (n: number): LevelDefinition => STORAGE_LEVELS[n - 1]!;
-    // Concrete 24-level structure table in the spec: 6 tutorial + 12 intermediate + 6 challenge.
-    // (The spec summary still says 6/10/8; the table is treated as authoritative, see W4 decision.)
-    expect(STORAGE_LEVELS.filter((level) => level.difficulty_tier === 'tutorial')).toHaveLength(6);
-    expect(STORAGE_LEVELS.filter((level) => level.difficulty_tier === 'intermediate')).toHaveLength(12);
-    expect(STORAGE_LEVELS.filter((level) => level.difficulty_tier === 'challenge')).toHaveLength(6);
+    // Compressed tutorial + expanded tiers: 2 tutorial + 14 intermediate + 8 challenge.
+    expect(STORAGE_LEVELS.filter((level) => level.difficulty_tier === 'tutorial')).toHaveLength(2);
+    expect(STORAGE_LEVELS.filter((level) => level.difficulty_tier === 'intermediate')).toHaveLength(14);
+    expect(STORAGE_LEVELS.filter((level) => level.difficulty_tier === 'challenge')).toHaveLength(8);
     STORAGE_LEVELS.forEach((level, index) => {
-      const expectedTier = index < 6 ? 'tutorial' : index < 18 ? 'intermediate' : 'challenge';
+      const expectedTier = index < 2 ? 'tutorial' : index < 16 ? 'intermediate' : 'challenge';
       expect(level.difficulty_tier).toBe(expectedTier);
     });
 
-    // Levels 1–5: tutorial boards / item counts, no balance, no move limit.
-    expect([1, 2, 3, 4, 5].map((n) => [lv(n).board.width, lv(n).board.height, levelItems(lv(n)).length])).toEqual([
-      [6, 6, 3],
-      [6, 6, 4],
-      [6, 6, 5],
-      [6, 6, 6],
-      [6, 6, 7],
-    ]);
-    for (let n = 1; n <= 5; n++) {
-      expect(lv(n).content['balance']).toBeUndefined();
-      expect(lv(n).content['move_limit']).toBeUndefined();
-      expect(lv(n).rules.some((rule) => rule.includes('balance') || rule.includes('move_limit'))).toBe(false);
-    }
-    // Level 6: balance tutorial — 7×7, few weighted items, ±35% balance band, no move limit.
-    expect([lv(6).board.width, lv(6).board.height, levelItems(lv(6)).length]).toEqual([7, 7, 4]);
-    expect(levelBalance(lv(6))).toEqual({ enabled: true, tolerance_ratio: 0.35 });
-    expect(lv(6).rules).toContain('storage.balance');
-    expect(lv(6).content['move_limit']).toBeUndefined();
-    for (const item of levelItems(lv(6))) {
+    // Level 1: merged tutorial (former levels 1+2) — simple shapes + a rotatable L/T shape,
+    // no balance, no move limit.
+    expect([lv(1).board.width, lv(1).board.height, levelItems(lv(1)).length]).toEqual([6, 6, 4]);
+    expect(lv(1).content['balance']).toBeUndefined();
+    expect(lv(1).content['move_limit']).toBeUndefined();
+    expect(lv(1).rules.some((rule) => rule.includes('balance') || rule.includes('move_limit'))).toBe(false);
+    expect(itemShapeKeys(lv(1)).some((key) => ['L3', 'L4', 'T4'].includes(key))).toBe(true);
+    expect(itemShapeKeys(lv(1)).some((key) => ['square', 'bar2', 'bar3', 'bar4'].includes(key))).toBe(true);
+
+    // Level 2: balance tutorial — 7×7, few weighted items, ±35% balance band, no move limit.
+    expect([lv(2).board.width, lv(2).board.height, levelItems(lv(2)).length]).toEqual([7, 7, 4]);
+    expect(levelBalance(lv(2))).toEqual({ enabled: true, tolerance_ratio: 0.35 });
+    expect(lv(2).rules).toContain('storage.balance');
+    expect(lv(2).content['move_limit']).toBeUndefined();
+    for (const item of levelItems(lv(2))) {
       expect(item.weight).toBeGreaterThanOrEqual(1);
       expect(item.weight).toBeLessThanOrEqual(5);
     }
-    // New elements introduced in tutorial levels.
-    expect(itemShapeKeys(lv(2)).some((key) => ['L3', 'L4', 'T4'].includes(key))).toBe(true);
-    expect(itemShapeKeys(lv(3)).some((key) => ['bar4', 'bar5'].includes(key))).toBe(true);
-    expect(itemShapeKeys(lv(4)).some((key) => ['L3', 'L4', 'L5'].includes(key))).toBe(true);
-    expect(lv(5).board.blocked_cells?.length ?? 0).toBeGreaterThan(0);
     expect([['square'], ['bar3']].every((group) =>
-      itemShapeKeys(lv(6)).some((key) => group.includes(key)),
+      itemShapeKeys(lv(2)).some((key) => group.includes(key)),
     )).toBe(true);
 
-    // Levels 7–12: 7×7, 8–10 items, T/U, balance ±35%.
-    for (let n = 7; n <= 12; n++) {
+    // Levels 3–8 (former 7–12): 7×7, 8–10 items, T/U, no obstacles, balance ±35%.
+    for (let n = 3; n <= 8; n++) {
       const level = lv(n);
       expect([level.board.width, level.board.height]).toEqual([7, 7]);
       expect(levelItems(level).length).toBeGreaterThanOrEqual(8);
       expect(levelItems(level).length).toBeLessThanOrEqual(10);
+      expect((level.board.blocked_cells?.length ?? 0)).toBe(0);
       expect(itemShapeKeys(level).some((key) => ['T4', 'U5'].includes(key))).toBe(true);
       expect(levelBalance(level)).toEqual({ enabled: true, tolerance_ratio: 0.35 });
       expect(level.content['move_limit']).toBeUndefined();
     }
 
-    // Levels 13–18: 7×7–8×8, 10–12 items, more obstacles, both T and U, tightening balance.
+    // Levels 9–16 (former 13–18 + 2 new): 7×7–8×8, 10–12 items, obstacles, both T and U,
+    // tightening balance (>±10%), no move limit.
     const balanceTolerances: number[] = [];
-    for (let n = 13; n <= 18; n++) {
+    const blocked9to16: number[] = [];
+    for (let n = 9; n <= 16; n++) {
       const level = lv(n);
       expect(level.board.width === 7 || level.board.width === 8).toBe(true);
       expect(level.board.width).toBe(level.board.height);
       expect(levelItems(level).length).toBeGreaterThanOrEqual(10);
       expect(levelItems(level).length).toBeLessThanOrEqual(12);
-      expect((level.board.blocked_cells?.length ?? 0)).toBeGreaterThanOrEqual(2);
+      const blockedCount = level.board.blocked_cells?.length ?? 0;
+      expect(blockedCount).toBeGreaterThanOrEqual(2);
+      blocked9to16.push(blockedCount);
       expect(itemShapeKeys(level)).toContain('T4');
       expect(itemShapeKeys(level)).toContain('U5');
       const tolerance = levelBalance(level)?.tolerance_ratio ?? 0;
       balanceTolerances.push(tolerance);
-      expect(tolerance).toBeLessThanOrEqual(0.35);
+      expect(tolerance).toBeLessThanOrEqual(0.3);
       expect(tolerance).toBeGreaterThan(0.1);
       expect(level.content['move_limit']).toBeUndefined();
     }
     for (let i = 1; i < balanceTolerances.length; i++) {
       expect(balanceTolerances[i]!).toBeLessThanOrEqual(balanceTolerances[i - 1]!);
     }
-    const blocked13to18 = [13, 14, 15, 16, 17, 18].map((n) => lv(n).board.blocked_cells?.length ?? 0);
-    expect(blocked13to18.every((count, index) => index === 0 || count >= blocked13to18[index - 1]!)).toBe(true);
-    expect(blocked13to18[0]!).toBeGreaterThanOrEqual(2);
+    expect(blocked9to16.every((count, index) => index === 0 || count >= blocked9to16[index - 1]!)).toBe(true);
+    // New intermediate bridge levels 15–16: 8×8, 12 items, 5–6 obstacles, ±13% / ±12%.
+    expect([15, 16].map((n) => [lv(n).board.width, lv(n).board.height, levelItems(lv(n)).length])).toEqual([
+      [8, 8, 12],
+      [8, 8, 12],
+    ]);
+    expect([15, 16].map((n) => levelBalance(lv(n))?.tolerance_ratio)).toEqual([0.13, 0.12]);
 
-    // Levels 19–24: 8×8, 12–14 items, all shape families, balance ±10%, move limit = items + 2.
-    for (let n = 19; n <= 24; n++) {
+    // Levels 17–24 (2 new challenge lead-ins + former 19–24): 8×8, 12–14 items,
+    // all shape families, balance ±10%, move limit = items + 2.
+    for (let n = 17; n <= 24; n++) {
       const level = lv(n);
       expect([level.board.width, level.board.height]).toEqual([8, 8]);
       expect(levelItems(level).length).toBeGreaterThanOrEqual(12);
@@ -220,7 +220,7 @@ describe.skipIf(updateMode)('storage 24-level set', () => {
     }
   });
 
-  it('every level is solvable, and levels 7+ have a verified 3-star balanced solution', () => {
+  it('every level is solvable, and balance levels have a verified 3-star balanced solution', () => {
     for (const level of STORAGE_LEVELS) {
       const puzzle = storageLevelPuzzle(level);
       const base = solveStorage(puzzle, { maxNodes: 300_000 });

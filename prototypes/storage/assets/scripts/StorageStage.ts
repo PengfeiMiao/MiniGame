@@ -132,7 +132,7 @@ const PLACED_WEIGHT_RADIUS = 12;
 const WEIGHT_TAG_FILL_ALPHA = 178; // ~70%
 const WEIGHT_TAG_STROKE_ALPHA = 196; // ~77%
 const WEIGHT_TAG_TEXT = '#B5450A';
-const PROGRESS_KEY = 'storage.progress.v1';
+const PROGRESS_KEY = 'storage.progress.v2';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
 
@@ -411,7 +411,7 @@ export class StorageStage extends Component {
   private balanceBubbleNorm = 0;
   private tutorialRoot: Node | null = null;
   private tutorialActive = false;
-  private tutorialKind: 'none' | 'level1' | 'level2' | 'balance' = 'none';
+  private tutorialKind: 'none' | 'rotate' | 'drag' | 'balance' = 'none';
   private tutorialSwayNode: Node | null = null;
   private balanceHelpRoot: Node | null = null;
   private balanceHelpCard: Node | null = null;
@@ -1179,11 +1179,15 @@ export class StorageStage extends Component {
     if (!this.game || this.game.getState().status !== 'playing') return;
     if (drag.from === 'tray') {
       const rotation = nextRotation(this.trayRotationOf(drag.itemId));
+      const wasRotateCue = this.tutorialKind === 'rotate';
       this.trayRotations[drag.itemId] = rotation;
       this.clearTutorial();
       this.sfx.play('rotate');
       this.redrawTrayItem(drag.itemId);
       this.bounceTrayItem(drag.itemId);
+      // Merged tutorial: the first rotation clears the rotate cue and reveals the drag guide
+      // for the very item the player just rotated, at its current orientation.
+      if (wasRotateCue) this.setupLevel1DragGuide(drag.itemId);
       return;
     }
     const result = this.game.rotatePlaced(drag.itemId);
@@ -2857,13 +2861,12 @@ export class StorageStage extends Component {
     if (!this.level || !this.config || !this.game || !this.boardCam || !this.gameLayer) return;
     if (this.screen !== 'playing' || this.game.getState().status !== 'playing') return;
     if (this.levelIndex === 0) {
-      this.setupLevel1Guide();
-    } else if (this.levelIndex === 1) {
-      this.setupLevel2RotateCue();
+      // Merged tutorial (former levels 1+2): rotate first, then drag.
+      this.setupLevel1RotateCue();
     } else if (this.config?.balance?.enabled) {
-      // Level 6 opens the card by default; later balance levels start collapsed to the
-      // floating "重心规则" pill and only expand when the player taps it.
-      this.setupBalanceTutorial(this.levelIndex === 5);
+      // Level 2 is the dedicated balance tutorial and opens the card by default; later
+      // balance levels start collapsed to the floating "重心规则" pill until tapped.
+      this.setupBalanceTutorial(this.levelIndex === 1);
     }
   }
 
@@ -3165,21 +3168,117 @@ export class StorageStage extends Component {
     this.balanceHelpExpanded = true;
   }
 
-  /** Level 1: a looping finger dot slides from the first tray item to the solver target cells (no text). */
-  private setupLevel1Guide(): void {
-    if (!this.game || !this.boardCam || !this.gameLayer) return;
-    const hint = this.game.getHint();
-    if (!hint) return;
-    const slot = this.traySlotFor(hint.itemId);
+  /** First tutorial phase: cue a rotatable tray item to be tapped (rotated). */
+  private setupLevel1RotateCue(): void {
+    if (!this.game || !this.gameLayer) return;
+    const trayIds = this.game.getTrayItemIds();
+    const targetId =
+      trayIds.find((id) => {
+        const item = this.itemById(id)?.item;
+        return item !== undefined && hasMultipleOrientations(item.cells);
+      }) ?? trayIds[0];
+    if (!targetId) return;
+    const slot = this.traySlotFor(targetId);
     if (!slot) return;
     this.tutorialActive = true;
-    this.tutorialKind = 'level1';
+    this.tutorialKind = 'rotate';
+    this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
+
+    const itemNode = this.trayNodes.get(targetId);
+    if (itemNode && itemNode.isValid) {
+      this.tutorialSwayNode = itemNode;
+      itemNode.angle = -4;
+      tween(itemNode)
+        .repeatForever(
+          tween(itemNode)
+            .to(0.45, { angle: 4 }, { easing: 'sineInOut' })
+            .to(0.45, { angle: -4 }, { easing: 'sineInOut' }),
+        )
+        .start();
+    }
+
+    const cue = makeNode('RotateCue', this.tutorialRoot, 64, 64, slot.x, slot.y + slot.bounds.top / 2 + 14);
+    const g = cue.addComponent(Graphics);
+    g.fillColor = hexColor(PALETTE.cream, 248);
+    g.circle(0, 0, 27);
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeColor = hexColor(PALETTE.goldDark, 255);
+    g.circle(0, 0, 27);
+    g.stroke();
+    // Circular arrow (open arc + arrowhead), no font/emoji dependency.
+    const radius = 14;
+    const arcPoints: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 20; i++) {
+      const angle = Math.PI * 0.35 + (Math.PI * 1.45 * i) / 20;
+      arcPoints.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+    }
+    g.lineWidth = 5;
+    g.strokeColor = hexColor(PALETTE.ink, 255);
+    g.moveTo(arcPoints[0]!.x, arcPoints[0]!.y);
+    for (let i = 1; i < arcPoints.length; i++) g.lineTo(arcPoints[i]!.x, arcPoints[i]!.y);
+    g.stroke();
+    const tip = arcPoints[arcPoints.length - 1]!;
+    const prev = arcPoints[arcPoints.length - 3]!;
+    const dx = tip.x - prev.x;
+    const dy = tip.y - prev.y;
+    const dl = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / dl;
+    const uy = dy / dl;
+    g.fillColor = hexColor(PALETTE.ink, 255);
+    g.moveTo(tip.x + ux * 3, tip.y + uy * 3);
+    g.lineTo(tip.x - ux * 10 - uy * 8, tip.y - uy * 10 + ux * 8);
+    g.lineTo(tip.x - ux * 10 + uy * 8, tip.y - uy * 10 - ux * 8);
+    g.close();
+    g.fill();
+
+    tween(cue)
+      .repeatForever(
+        tween(cue)
+          .to(0.5, { angle: -12 }, { easing: 'sineInOut' })
+          .to(0.5, { angle: 12 }, { easing: 'sineInOut' }),
+      )
+      .start();
+  }
+
+  /** First legal placement for the tutorial item at its current tray rotation, closest to board centre. */
+  private findTutorialTargetCells(itemId: string, rotation: StorageRotation): GridCell[] | null {
+    if (!this.config) return null;
+    const { width, height } = this.config.board;
+    let best: { cells: GridCell[]; distance: number } | null = null;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const result = this.canPlaceAt(itemId, x, y, rotation);
+        if (!result.ok || result.cells.length === 0) continue;
+        const cx = result.cells.reduce((sum, cell) => sum + cell.x, 0) / result.cells.length;
+        const cy = result.cells.reduce((sum, cell) => sum + cell.y, 0) / result.cells.length;
+        const distance = Math.hypot(cx - (width - 1) / 2, cy - (height - 1) / 2);
+        if (!best || distance < best.distance) best = { cells: result.cells, distance };
+      }
+    }
+    return best?.cells ?? null;
+  }
+
+  /** Second tutorial phase: a looping finger dot slides from the rotated tray item to target cells. */
+  private setupLevel1DragGuide(itemId: string): void {
+    if (!this.game || !this.boardCam || !this.gameLayer) return;
+    const slot = this.traySlotFor(itemId);
+    if (!slot) return;
+    const rotation = this.trayRotationOf(itemId);
+    const hint = this.game.getHint();
+    const targetCells =
+      hint && hint.itemId === itemId && hint.rotation === rotation
+        ? hint.cells
+        : this.findTutorialTargetCells(itemId, rotation);
+    if (!targetCells || targetCells.length === 0) return;
+    this.tutorialActive = true;
+    this.tutorialKind = 'drag';
     this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
     const cam = this.boardCam;
 
     const targetNode = makeNode('GuideTarget', this.tutorialRoot, 0, 0, 0, 0);
     const highlight = targetNode.addComponent(Graphics);
-    for (const cell of hint.cells) {
+    for (const cell of targetCells) {
       drawCellFill(highlight, cam, cell.x, cell.y, '#FFE08A', 130);
       drawCellOutline(highlight, cam, cell.x, cell.y, '#FFC940', 255, 5);
     }
@@ -3193,7 +3292,7 @@ export class StorageStage extends Component {
       )
       .start();
 
-    const targetPoints = hint.cells.map((cell) => isoGridToScreen(cam, cell.x, cell.y));
+    const targetPoints = targetCells.map((cell) => isoGridToScreen(cam, cell.x, cell.y));
     const target = {
       x: targetPoints.reduce((sum, point) => sum + point.x, 0) / targetPoints.length,
       y: targetPoints.reduce((sum, point) => sum + point.y, 0) / targetPoints.length,
@@ -3266,79 +3365,6 @@ export class StorageStage extends Component {
       chain.delay(0.28);
     }
     chain.start();
-  }
-
-  /** Level 2: sway a rotatable tray item and show a circular rotate-arrow cue until first rotation. */
-  private setupLevel2RotateCue(): void {
-    if (!this.game || !this.gameLayer) return;
-    const trayIds = this.game.getTrayItemIds();
-    const targetId =
-      trayIds.find((id) => {
-        const item = this.itemById(id)?.item;
-        return item !== undefined && hasMultipleOrientations(item.cells);
-      }) ?? trayIds[0];
-    if (!targetId) return;
-    const slot = this.traySlotFor(targetId);
-    if (!slot) return;
-    this.tutorialActive = true;
-    this.tutorialKind = 'level2';
-    this.tutorialRoot = makeNode('TutorialLayer', this.gameLayer, 0, 0, 0, 0);
-
-    const itemNode = this.trayNodes.get(targetId);
-    if (itemNode && itemNode.isValid) {
-      this.tutorialSwayNode = itemNode;
-      itemNode.angle = -4;
-      tween(itemNode)
-        .repeatForever(
-          tween(itemNode)
-            .to(0.45, { angle: 4 }, { easing: 'sineInOut' })
-            .to(0.45, { angle: -4 }, { easing: 'sineInOut' }),
-        )
-        .start();
-    }
-
-    const cue = makeNode('RotateCue', this.tutorialRoot, 64, 64, slot.x, slot.y + slot.bounds.top / 2 + 14);
-    const g = cue.addComponent(Graphics);
-    g.fillColor = hexColor(PALETTE.cream, 248);
-    g.circle(0, 0, 27);
-    g.fill();
-    g.lineWidth = 4;
-    g.strokeColor = hexColor(PALETTE.goldDark, 255);
-    g.circle(0, 0, 27);
-    g.stroke();
-    // Circular arrow (open arc + arrowhead), no font/emoji dependency.
-    const radius = 14;
-    const arcPoints: Array<{ x: number; y: number }> = [];
-    for (let i = 0; i <= 20; i++) {
-      const angle = Math.PI * 0.35 + (Math.PI * 1.45 * i) / 20;
-      arcPoints.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
-    }
-    g.lineWidth = 5;
-    g.strokeColor = hexColor(PALETTE.ink, 255);
-    g.moveTo(arcPoints[0]!.x, arcPoints[0]!.y);
-    for (let i = 1; i < arcPoints.length; i++) g.lineTo(arcPoints[i]!.x, arcPoints[i]!.y);
-    g.stroke();
-    const tip = arcPoints[arcPoints.length - 1]!;
-    const prev = arcPoints[arcPoints.length - 3]!;
-    const dx = tip.x - prev.x;
-    const dy = tip.y - prev.y;
-    const dl = Math.max(1, Math.hypot(dx, dy));
-    const ux = dx / dl;
-    const uy = dy / dl;
-    g.fillColor = hexColor(PALETTE.ink, 255);
-    g.moveTo(tip.x + ux * 3, tip.y + uy * 3);
-    g.lineTo(tip.x - ux * 10 - uy * 8, tip.y - uy * 10 + ux * 8);
-    g.lineTo(tip.x - ux * 10 + uy * 8, tip.y - uy * 10 - ux * 8);
-    g.close();
-    g.fill();
-
-    tween(cue)
-      .repeatForever(
-        tween(cue)
-          .to(0.5, { angle: -12 }, { easing: 'sineInOut' })
-          .to(0.5, { angle: 12 }, { easing: 'sineInOut' }),
-      )
-      .start();
   }
 
   private showWinCheck(): void {
