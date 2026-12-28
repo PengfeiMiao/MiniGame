@@ -109,7 +109,7 @@ export const TEXT = {
   moves: (used: number, limit: number) => `步数 ${used}/${limit}`,
   balance: '平衡',
   balanceTolerance: (percent: number) => `平衡 ±${percent}%`,
-  balanceWarn: '重心偏了！5 秒内把重物往中间挪一挪',
+  balanceWarn: '重心偏了！3 秒内把重物往中间挪一挪',
   balanceCountdown: (seconds: number) => `重心偏离 · ${seconds.toFixed(1)} 秒后滑移`,
   balanceSlid: '重心失衡，物品滑走了！',
   balanceStuck: '箱子被卡住了，重心仍然偏离',
@@ -313,6 +313,7 @@ export class GameButton {
   private readonly radius: number;
   private readonly fontSize: number;
   private readonly customDraw?: (g: Graphics, w: number, h: number, enabled: boolean) => void;
+  private readonly icon?: (g: Graphics, colorHex: string, enabled: boolean) => void;
   private readonly labelColor?: string;
 
   constructor(options: {
@@ -326,8 +327,10 @@ export class GameButton {
     fontSize?: number;
     variant?: ButtonVariant;
     radius?: number;
+    labelX?: number;
     labelY?: number;
     labelColor?: string;
+    icon?: (g: Graphics, colorHex: string, enabled: boolean) => void;
     customDraw?: (g: Graphics, w: number, h: number, enabled: boolean) => void;
     onTap: () => void;
   }) {
@@ -339,6 +342,7 @@ export class GameButton {
     this.radius = options.radius ?? 24;
     this.fontSize = options.fontSize ?? 30;
     this.customDraw = options.customDraw;
+    this.icon = options.icon;
     this.labelColor = options.labelColor;
     this.onTap = options.onTap;
     this.node = makeNode(options.name, options.parent, this.w, this.h, options.x, options.y);
@@ -350,9 +354,9 @@ export class GameButton {
       options.text,
       this.fontSize,
       PALETTE.ink,
-      this.w - 12,
+      this.w - (options.icon ? 78 : 12),
       this.h - 8,
-      0,
+      options.labelX ?? 0,
       options.labelY ?? 0,
       { bold: true, shrink: true },
     );
@@ -412,13 +416,16 @@ export class GameButton {
         2.5,
       );
       this.label.color = hexColor(style.disabledText ?? PALETTE.disabled);
+      if (this.icon) this.icon(g, style.disabledText ?? PALETTE.disabled, false);
       return;
     }
     // Chunky P1 button: solid bottom lip + body + top gloss.
     drawRoundRect(g, -this.w / 2, -this.h / 2 - 6, this.w, this.h, this.radius, style.lip ?? PALETTE.lip, 255);
     drawRoundRect(g, -this.w / 2, -this.h / 2, this.w, this.h, this.radius, style.fill, 255, style.stroke ?? style.fill, 255, 2.5);
     drawRoundRect(g, -this.w / 2 + 14, this.h / 2 - 15, this.w - 28, 7, 3.5, '#FFFFFF', 60);
-    this.label.color = hexColor(this.labelColor ?? style.text);
+    const iconColor = this.labelColor ?? style.text;
+    if (this.icon) this.icon(g, iconColor, true);
+    this.label.color = hexColor(iconColor);
   }
 }
 

@@ -265,19 +265,19 @@ describe('StorageGame', () => {
     // Heavy at cell 1: COM 1.5 vs centre 2.5 outside ±0.5 → tilts left and can slide to cell 0.
     const first = game.place('heavy', 1, 0, 0);
     expect(first.ok).toBe(true);
-    expect(first.events).toContainEqual({ type: 'imbalance_started', seconds: 5 });
-    expect(game.getImbalanceRemaining()).toBe(5);
+    expect(first.events).toContainEqual({ type: 'imbalance_started', seconds: 3 });
+    expect(game.getImbalanceRemaining()).toBe(3);
 
     // A tick that does not expire returns ok but emits no events.
     const partial = game.tick(2);
     expect(partial).toEqual({ ok: true, events: [] });
-    expect(game.getImbalanceRemaining()).toBeCloseTo(3, 5);
+    expect(game.getImbalanceRemaining()).toBeCloseTo(1, 5);
 
     // Placing another item while still unbalanced keeps the countdown running (no reset).
     const second = game.place('light', 3, 0, 0);
     expect(second.ok).toBe(true);
     expect(second.events.some((event) => event.type === 'imbalance_started')).toBe(false);
-    expect(game.getImbalanceRemaining()).toBeCloseTo(3, 5);
+    expect(game.getImbalanceRemaining()).toBeCloseTo(1, 5);
 
     // Moving back into the gold band cancels the countdown immediately.
     const balanced = game.move('heavy', 2, 0, 0);
@@ -290,7 +290,7 @@ describe('StorageGame', () => {
     // Retrieving the only placed item also cancels an active countdown.
     const emptied = new StorageGame(config);
     emptied.place('heavy', 1, 0, 0);
-    expect(emptied.getImbalanceRemaining()).toBe(5);
+    expect(emptied.getImbalanceRemaining()).toBe(3);
     const retrieved = emptied.retrieve('heavy');
     expect(retrieved.ok).toBe(true);
     expect(retrieved.events).toContainEqual({ type: 'imbalance_cancelled' });
@@ -336,7 +336,7 @@ describe('StorageGame', () => {
     });
     // Heavy at cell 2: COM x = 2.5 vs board centre 3.5 outside ±0.7 → slides left until the wall.
     expect(game.place('heavy', 2, 0, 0).ok).toBe(true);
-    expect(game.getImbalanceRemaining()).toBe(5);
+    expect(game.getImbalanceRemaining()).toBe(3);
     const result = game.tick(5);
     expect(result.ok).toBe(true);
     const slide = result.events.find((event) => event.type === 'items_slid');
@@ -363,7 +363,7 @@ describe('StorageGame', () => {
     expect(game.getPlacement('heavy')).toMatchObject({ x: 2, y: 0 });
     expect(game.getState().moves).toBe(1);
     expect(game.getState().undoCount).toBe(1);
-    expect(game.getImbalanceRemaining()).toBe(5);
+    expect(game.getImbalanceRemaining()).toBe(3);
   });
 
   it('stops a sliding item behind a blocked item and leaves the blocker in place', () => {
@@ -472,7 +472,7 @@ describe('StorageGame', () => {
     expect(game.getState().status).toBe('playing');
     expect(game.getPlacement('back')).toMatchObject({ x: 2, y: 0 });
     expect(game.getState().moves).toBe(2);
-    expect(game.getImbalanceRemaining()).toBe(5);
+    expect(game.getImbalanceRemaining()).toBe(3);
   });
 
   it('settles an interrupted slide at nearest cells and charges the manual operation one step', () => {

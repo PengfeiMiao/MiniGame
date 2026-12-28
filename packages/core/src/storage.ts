@@ -72,7 +72,7 @@ export interface StoragePlacementInput {
 }
 
 /** Seconds the center of mass may stay outside the gold balance band before items slide. */
-export const STORAGE_IMBALANCE_SECONDS = 5;
+export const STORAGE_IMBALANCE_SECONDS = 3;
 
 export type StorageGameEvent =
   | { type: 'placed'; itemId: string; cells: GridCell[] }

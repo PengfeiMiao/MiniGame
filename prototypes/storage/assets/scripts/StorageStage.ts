@@ -1947,6 +1947,106 @@ export class StorageStage extends Component {
     this.imbalanceCountdownNode = node;
   }
 
+  /** Stroke an arc (degrees, y-up) using line segments. */
+  private strokeIconArc(
+    g: Graphics,
+    cx: number,
+    cy: number,
+    radius: number,
+    startDeg: number,
+    endDeg: number,
+    colorHex: string,
+    width: number,
+  ): void {
+    const steps = 24;
+    g.lineWidth = width;
+    g.strokeColor = hexColor(colorHex, 255);
+    for (let i = 0; i <= steps; i++) {
+      const angle = ((startDeg + ((endDeg - startDeg) * i) / steps) * Math.PI) / 180;
+      const x = cx + Math.cos(angle) * radius;
+      const y = cy + Math.sin(angle) * radius;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  /** Filled arrowhead with its tip at (x,y) pointing along (dx,dy). */
+  private fillIconArrowHead(
+    g: Graphics,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    size: number,
+    colorHex: string,
+  ): void {
+    const len = Math.max(0.001, Math.hypot(dx, dy));
+    const ux = dx / len;
+    const uy = dy / len;
+    const px = -uy;
+    const py = ux;
+    g.fillColor = hexColor(colorHex, 255);
+    g.moveTo(x + ux * size * 0.35, y + uy * size * 0.35);
+    g.lineTo(x - ux * size * 0.75 + px * size * 0.58, y - uy * size * 0.75 + py * size * 0.58);
+    g.lineTo(x - ux * size * 0.75 - px * size * 0.58, y - uy * size * 0.75 - py * size * 0.58);
+    g.close();
+    g.fill();
+  }
+
+  /** Icon set for the bottom action bar: undo ↶, restart ↻, hint lightbulb. */
+  private drawUndoIcon(g: Graphics, colorHex: string): void {
+    const cx = -37;
+    const cy = 1;
+    const radius = 10.5;
+    this.strokeIconArc(g, cx, cy, radius, -35, 165, colorHex, 4.8);
+    const endAngle = (165 * Math.PI) / 180;
+    const ex = cx + Math.cos(endAngle) * radius;
+    const ey = cy + Math.sin(endAngle) * radius;
+    // Tangent at the arc end (counter-clockwise travel → down-left).
+    this.fillIconArrowHead(g, ex, ey, -Math.sin(endAngle), Math.cos(endAngle), 12.5, colorHex);
+    // Small tail tick so the half-loop reads as a leftward "undo" arrow.
+    g.lineWidth = 4.8;
+    g.strokeColor = hexColor(colorHex, 255);
+    g.moveTo(cx + radius * Math.cos((-35 * Math.PI) / 180), cy + radius * Math.sin((-35 * Math.PI) / 180));
+    g.lineTo(cx + 7.5, cy - 9.5);
+    g.stroke();
+  }
+
+  private drawRestartIcon(g: Graphics, colorHex: string): void {
+    const cx = -37;
+    const cy = 0;
+    const radius = 10.6;
+    const startDeg = 35;
+    const endDeg = 35 + 295;
+    this.strokeIconArc(g, cx, cy, radius, startDeg, endDeg, colorHex, 4.8);
+    const endAngle = (endDeg * Math.PI) / 180;
+    const ex = cx + Math.cos(endAngle) * radius;
+    const ey = cy + Math.sin(endAngle) * radius;
+    this.fillIconArrowHead(g, ex, ey, -Math.sin(endAngle), Math.cos(endAngle), 12.5, colorHex);
+  }
+
+  private drawHintIcon(g: Graphics, colorHex: string): void {
+    const cx = -37;
+    const cy = 3;
+    // Bulb glass + base + bottom nub (solid silhouette reads well at 30px).
+    g.fillColor = hexColor(colorHex, 255);
+    g.circle(cx, cy, 8);
+    g.fill();
+    drawRoundRect(g, cx - 5.5, cy - 15, 11, 6, 2.5, colorHex, 255);
+    drawRoundRect(g, cx - 3, cy - 18.5, 6, 4, 1.8, colorHex, 255);
+    // Three rays around the top.
+    g.lineWidth = 3;
+    g.strokeColor = hexColor(colorHex, 255);
+    g.moveTo(cx, cy + 12);
+    g.lineTo(cx, cy + 16.5);
+    g.moveTo(cx - 8.8, cy + 7.8);
+    g.lineTo(cx - 12.2, cy + 11.2);
+    g.moveTo(cx + 8.8, cy + 7.8);
+    g.lineTo(cx + 12.2, cy + 11.2);
+    g.stroke();
+  }
+
   private buildActionBar(): void {
     if (!this.gameLayer) return;
     this.undoButton = new GameButton({
@@ -1960,6 +2060,8 @@ export class StorageStage extends Component {
       fontSize: 30,
       variant: 'secondary',
       radius: 26,
+      labelX: 18,
+      icon: (g, color) => this.drawUndoIcon(g, color),
       onTap: () => this.onUndoTap(),
     });
     this.restartButton = new GameButton({
@@ -1973,6 +2075,8 @@ export class StorageStage extends Component {
       fontSize: 30,
       variant: 'secondary',
       radius: 26,
+      labelX: 18,
+      icon: (g, color) => this.drawRestartIcon(g, color),
       onTap: () => this.onRestartTap(),
     });
     this.hintButton = new GameButton({
@@ -1986,6 +2090,8 @@ export class StorageStage extends Component {
       fontSize: 30,
       variant: 'primary',
       radius: 26,
+      labelX: 18,
+      icon: (g, color) => this.drawHintIcon(g, color),
       onTap: () => this.onHintTap(),
     });
     this.gameButtons.push(this.undoButton, this.restartButton, this.hintButton);
