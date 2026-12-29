@@ -70,8 +70,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 | P1 视觉重构（Z 箱体 + 暖阳木桌） | ✅ 720×1280 与 390×844 高屏截图 `docs/testing/screenshots/storage-redesign-*.png`；W8 决策 |
 | 埋点 | ✅ `AnalyticsReporter` + `PlatformAdapter.track`；mock 适配器事件已验证 |
 | 音效（7 个动作） | ✅ `StorageSfx` + `assets/resources/audio/`；Web `audioLoaded=7`，真机试听待做 |
-| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,635,724 B（3.46MB）、抖音 3,609,567 B（3.43MB）；均 `build Task Finished`（2026-12-26） |
-| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,608,470 B / 3.4MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
+| Release 构建体积（P1 v3 3D 对齐 + 引擎裁剪后） | ✅ 微信 3,665,710 B（3.46MB）、抖音 3,639,553 B（3.43MB）；均 `build Task Finished`（2026-12-26） |
+| 微信/抖音开发者工具导入与预览 | ✅ 已用真实 AppID 部署 P1 重构版到本机开发者工具项目目录；微信 `cli preview` 成功（预览包 3,638,044 B / 3.4MB）并生成二维码；抖音 `create-preview-qrcode` 成功；二维码在 `C:\Users\Administrator\AppData\Local\Temp\opencode\{wechat,douyin}-preview-redesign-qr.png`（有时效） |
 | 真机扫码与基本交互 | ✅ 旧版微信/抖音真机扫码进入游戏，关卡基本交互正常（用户实测 2026-12-26）；P1 重构版待真机复测 |
 | 真机细分项（音效试听/安全区/帧率/绘制批次/后台切回） | ☐ 待补测 |
 | 真机绘制批次 / 帧率 / 首屏 | ☐ 待真机实测 |
@@ -81,3 +81,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 - Cocos Creator 3.8.8 `empty-2d` 工程模板：Cocos 官方模板。
 - 场景节点结构参考 `tx7do/CocosGameTemplate`（MIT，Copyright (c) 2026 Bobo，commit `226bdcd123f7311d9ca2f1acb952c5e38c4521e87950dd0006239c3787dc1ae1`），仅保留通用 Canvas/Camera 结构并移除模板业务脚本，详见 `THIRD_PARTY_NOTICES.md`。
 - 物品图标与贴图：自研（Blender 程序几何 + 自研脚本，见 `docs/assets/ledger-storage.md`）。
+
+## 房间前置玩法与完整流程（2026-12-29）
+
+- 启动流程：加载动画（约 1.9s，物品飞入行李箱动画 + 进度条）→ 房间主界面（单房间：墙纸/窗户/门/地板/地毯/衣柜/书桌/椅子/床/置物架，行李箱在门口）→ 待收纳清单收集（把清单要求的物品从家具拖到地毯，满足后自动进入现有收纳页）。
+- 顶部关卡名 + 左右箭头切换已解锁关卡；底部圆徽操作栏为 总览 / 撤销 / 重开 / 提示；通关后房间下方出现「下一关 · 第 N 关」。关卡总览不再默认展示（从总览可左上角返回房间）。
+- 调试钩子：`debugOpenRoom(n)` 打开房间；`debugCollectAllRoomItems()` 跳过收集阶段；`debugOpenLevel(n)` 仍直接进收纳页；详见 [W11 决策](../../docs/decisions/W11-装箱时刻房间前置玩法与完整流程重构.md)。

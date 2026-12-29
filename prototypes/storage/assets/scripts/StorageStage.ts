@@ -78,6 +78,16 @@ import {
   footprintSize,
   weightBadgeAnchor,
 } from './game/iso-graphics';
+import {
+  drawRoomBackground,
+  isOverRoomRug,
+  roomHostSlots,
+  roomRugSlot,
+  roomStyleFor,
+  ROOM_RUG,
+  ROOM_SUITCASE_POS,
+  type RoomVisualStyle,
+} from './game/room-art';
 
 const { ccclass } = _decorator;
 
@@ -195,11 +205,32 @@ function isoMirrorLayout(
   };
 }
 
-type Screen = 'boot' | 'home' | 'playing' | 'result';
+type Screen = 'boot' | 'loading' | 'room' | 'home' | 'playing' | 'result';
 
 interface Progress {
   unlocked: number;
   stars: Record<string, number>;
+}
+
+interface RoomItemState {
+  itemId: string;
+  spriteKey: string;
+  initial: { x: number; y: number };
+  node: Node | null;
+  collected: boolean;
+}
+
+interface RoomDragState {
+  itemId: string;
+  offsetX: number;
+  offsetY: number;
+  startX: number;
+  startY: number;
+}
+
+interface RoomRequiredGroup {
+  spriteKey: string;
+  need: number;
 }
 
 interface TraySlot {
@@ -306,6 +337,28 @@ function starText(stars: number): string {
   return '★'.repeat(stars) + '☆'.repeat(Math.max(0, 3 - stars));
 }
 
+function roomRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffledRoom<T>(values: readonly T[], rng: () => number): T[] {
+  const copy = [...values];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i]!;
+    copy[i] = copy[j]!;
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
 @ccclass('StorageStage')
 export class StorageStage extends Component {
   private adapter: PlatformAdapter | null = null;
@@ -335,6 +388,8 @@ export class StorageStage extends Component {
   private suitcaseFrontFrame: SpriteFrame | null = null;
   private iconFrames: Map<string, SpriteFrame> = new Map();
 
+  private loadingLayer!: Node;
+  private roomLayer!: Node;
   private homeLayer!: Node;
   private gameLayer!: Node;
   private dragLayer!: Node;
@@ -345,10 +400,29 @@ export class StorageStage extends Component {
   private progress: Progress = { unlocked: 1, stars: {} };
 
   private homeButtons: GameButton[] = [];
+  private roomButtons: GameButton[] = [];
   private gameButtons: GameButton[] = [];
   private resultButtons: GameButton[] = [];
   private pressedButton: GameButton | null = null;
   private toastNode: Node | null = null;
+
+  // New room hub + collection pre-phase.
+  private roomStyle: RoomVisualStyle = roomStyleFor(0);
+  private roomItems: Map<string, RoomItemState> = new Map();
+  private roomCollected: string[] = [];
+  private roomRequired: RoomRequiredGroup[] = [];
+  private roomItemsLayer: Node | null = null;
+  private roomChecklistLayer: Node | null = null;
+  private roomRugGlow: Node | null = null;
+  private roomHintNode: Node | null = null;
+  private roomSuitcaseNode: Node | null = null;
+  private roomDrag: RoomDragState | null = null;
+  private roomUndoButton: GameButton | null = null;
+  private roomRestartButton: GameButton | null = null;
+  private roomHintButton: GameButton | null = null;
+  private roomRunToken = 0;
+  private roomNextBanner: Node | null = null;
+  private loadingRunToken = 0;
 
   // Level runtime.
   private levelIndex = 0;
@@ -505,9 +579,9 @@ export class StorageStage extends Component {
       }),
     );
     this.progress = this.loadProgress();
-    this.showHome();
     const debugGlobal = globalThis as unknown as { __storageStage?: StorageStage };
     debugGlobal.__storageStage = this;
+    this.showLoading();
   }
 
   private loadProgress(): Progress {
@@ -577,11 +651,15 @@ export class StorageStage extends Component {
   }
 
   private createLayers(): void {
+    this.loadingLayer = makeNode('LoadingLayer', this.node, this.canvasW, this.canvasH, 0, 0);
+    this.roomLayer = makeNode('RoomLayer', this.node, this.canvasW, this.canvasH, 0, 0);
     this.gameLayer = makeNode('GameLayer', this.node, this.canvasW, this.canvasH, 0, 0);
     this.dragLayer = makeNode('DragLayer', this.node, this.canvasW, this.canvasH, 0, 0);
     this.homeLayer = makeNode('HomeLayer', this.node, this.canvasW, this.canvasH, 0, 0);
     this.resultLayer = makeNode('ResultLayer', this.node, this.canvasW, this.canvasH, 0, 0);
     this.toastLayer = makeNode('ToastLayer', this.node, this.canvasW, this.canvasH, 0, 0);
+    this.loadingLayer.active = false;
+    this.roomLayer.active = false;
     this.gameLayer.active = false;
     this.homeLayer.active = false;
     this.resultLayer.active = false;
@@ -626,6 +704,8 @@ export class StorageStage extends Component {
       if (this.screen === 'playing' && this.gameLayer.active && !this.suitcaseNode) {
         this.createSuitcaseNode();
       }
+      if (this.screen === 'loading') this.showLoading();
+      else if (this.screen === 'room' && this.roomCollected.length === 0) this.buildRoomLayer();
     });
     // Near-rim foreground layer: composited above footprints/items so bottom-edge placements
     // are partially occluded by the walls and rim (3D depth).
@@ -657,6 +737,8 @@ export class StorageStage extends Component {
       }
     });
     if (this.screen === 'playing') this.renderGame();
+    else if (this.screen === 'loading') this.showLoading();
+    else if (this.screen === 'room' && this.roomChecklistLayer && this.roomCollected.length === 0) this.buildRoomLayer();
   }
 
   /** Yaw-orientation sprite frame for a prop (rotation in degrees; 90-degree steps). */
@@ -703,6 +785,7 @@ export class StorageStage extends Component {
 
   private currentButtons(): GameButton[] {
     if (this.screen === 'home') return this.homeButtons;
+    if (this.screen === 'room') return this.roomButtons;
     if (this.screen === 'result') return this.resultButtons;
     if (this.screen === 'playing') return this.gameButtons;
     return [];
@@ -731,6 +814,10 @@ export class StorageStage extends Component {
       button.setPressed(true);
       return;
     }
+    if (this.screen === 'room') {
+      this.roomDrag = this.beginRoomDrag(point.x, point.y);
+      return;
+    }
     if (this.screen !== 'playing') return;
     if (!this.game || this.game.getState().status !== 'playing') return;
 
@@ -747,6 +834,10 @@ export class StorageStage extends Component {
       const pressed = this.pressedButton;
       const inside = pressed.contains(point.x, point.y);
       pressed.setPressed(inside);
+      return;
+    }
+    if (this.screen === 'room') {
+      if (this.roomDrag) this.updateRoomDrag(point.x, point.y);
       return;
     }
     const drag = this.drag;
@@ -785,6 +876,12 @@ export class StorageStage extends Component {
       return;
     }
 
+    if (this.screen === 'room') {
+      const roomDrag = this.roomDrag;
+      this.roomDrag = null;
+      if (roomDrag) this.finishRoomDrag(roomDrag, point.x, point.y);
+      return;
+    }
     const drag = this.drag;
     if (!drag) return;
     this.drag = null;
@@ -806,6 +903,10 @@ export class StorageStage extends Component {
     if (this.drag) {
       this.cancelDrag(this.drag);
       this.drag = null;
+    }
+    if (this.roomDrag) {
+      this.cancelRoomDrag();
+      this.roomDrag = null;
     }
   }
 
@@ -1310,6 +1411,20 @@ export class StorageStage extends Component {
     this.enterLevel(this.levelIndex);
   }
 
+  private returnToRoom(): void {
+    if (this.screen === 'playing' && this.level && this.config) {
+      const placed = Object.keys(this.game?.getState().placements ?? {}).length;
+      const total = this.config.items.length || 1;
+      this.analytics?.track('level_exit', {
+        level_id: this.level.id,
+        attempt: this.attempt,
+        duration_ms: Date.now() - this.levelStartedAt,
+        progress: Math.max(0, Math.min(1, placed / total)),
+      });
+    }
+    this.openLevelRoom(this.levelIndex);
+  }
+
   private onHintTap(): void {
     if (!this.game || !this.boardCam || !this.config || !this.level) return;
     if (this.game.getState().status !== 'playing') return;
@@ -1379,6 +1494,10 @@ export class StorageStage extends Component {
     this.tutorialKind = 'none';
     this.tutorialActive = false;
     this.clearHint();
+    this.roomDrag = null;
+    this.roomButtons = [];
+    this.loadingLayer.active = false;
+    this.roomLayer.active = false;
     this.gameLayer.active = false;
     this.resultLayer.active = false;
     this.homeLayer.active = true;
@@ -1486,7 +1605,7 @@ export class StorageStage extends Component {
         labelColor: unlocked ? PALETTE.ink : '#B7A48D',
         onTap: () => {
           if (unlocked) {
-            this.enterLevel(index);
+            this.openLevelRoom(index);
           } else {
             this.showToast(TEXT.toastLocked);
           }
@@ -1548,9 +1667,234 @@ export class StorageStage extends Component {
       bold: true,
       shrink: true,
     });
+
+    // Back to the current level's room hub (level overview is no longer the default screen).
+    const back = new GameButton({
+      parent: this.homeLayer,
+      name: 'HomeBackToRoom',
+      text: '',
+      x: -278,
+      y: top - 157,
+      w: 88,
+      h: 88,
+      fontSize: 20,
+      radius: 44,
+      labelColor: PALETTE.ink,
+      customDraw: (g) => {
+        g.fillColor = hexColor(PALETTE.ink, 22);
+        g.circle(0, -8, 38);
+        g.fill();
+        g.fillColor = hexColor(PALETTE.lip, 255);
+        g.circle(0, -5, 39);
+        g.fill();
+        g.fillColor = hexColor(PALETTE.cream, 255);
+        g.circle(0, 0, 38);
+        g.fill();
+        g.lineWidth = 2.5;
+        g.strokeColor = hexColor(PALETTE.wallDark, 255);
+        g.circle(0, 0, 38);
+        g.stroke();
+        g.lineWidth = 5;
+        g.strokeColor = hexColor(PALETTE.ink, 255);
+        g.moveTo(5, 10);
+        g.lineTo(-5, 0);
+        g.lineTo(5, -10);
+        g.stroke();
+      },
+      onTap: () => this.openLevelRoom(this.levelIndex),
+    });
+    back.label.node.active = false;
+    this.homeButtons.push(back);
   }
 
-  private enterLevel(index: number): void {
+  // ---------------------------------------------------- loading & room hub
+
+  /** Next unfinished unlocked level (or the furthest unlocked) for startup / loading finish. */
+  private defaultRoomLevelIndex(): number {
+    const unlocked = Math.max(1, Math.min(STORAGE_LEVELS.length, Math.floor(this.progress.unlocked)));
+    for (let i = 0; i < unlocked; i++) {
+      if (!this.progress.stars[STORAGE_LEVELS[i]!.id]) return i;
+    }
+    return unlocked - 1;
+  }
+
+  /** Cozy packing-themed loading screen with flying luggage items + progress bar. */
+  private showLoading(): void {
+    this.refreshCanvasSize();
+    this.loadingRunToken++;
+    const token = this.loadingRunToken;
+    this.screen = 'loading';
+    this.roomDrag = null;
+    this.loadingLayer.active = true;
+    this.roomLayer.active = false;
+    this.gameLayer.active = false;
+    this.homeLayer.active = false;
+    this.resultLayer.active = false;
+    clearLayer(this.loadingLayer);
+    clearLayer(this.dragLayer);
+    clearLayer(this.toastLayer);
+    this.toastNode = null;
+    const W = this.canvasW;
+    const H = this.canvasH;
+    const top = H / 2;
+
+    const bg = makeNode('LoadingBackdrop', this.loadingLayer, W, H, 0, 0);
+    const g = bg.addComponent(Graphics);
+    g.fillColor = hexColor('#F8ECD8', 255);
+    g.rect(-W / 2, -H / 2, W, H);
+    g.fill();
+    // Warm sun + soft wall blobs.
+    g.fillColor = hexColor('#FFD45A', 230);
+    g.circle(252, top - 155, 142);
+    g.fill();
+    g.fillColor = hexColor('#F2DDBD', 120);
+    g.circle(-278, top - 120, 96);
+    g.circle(-240, top - 280, 54);
+    g.fill();
+    // Wooden floor band at the bottom.
+    g.fillColor = hexColor('#D8B07D', 255);
+    g.rect(-W / 2, -H / 2, W, 392);
+    g.fill();
+    drawRoundRect(g, -W / 2, -H / 2 + 376, W, 22, 0, '#C9A97A', 255);
+    g.fillColor = hexColor('#C79B66', 190);
+    for (let i = 0; i < 6; i++) g.rect(-W / 2, -H / 2 + 46 + i * 56, W, 2.5);
+    for (let i = 0; i < 5; i++) g.rect(-330 + i * 150, -H / 2 + 110, 2, 250);
+
+    // Title block.
+    const title = addLabel(this.loadingLayer, 'LoadingTitle', TEXT.title, 62, PALETTE.orange, 520, 80, 0, 438, {
+      bold: true,
+      outline: PALETTE.ink,
+      outlineWidth: 6,
+      shadow: PALETTE.ink,
+      shadowX: 0,
+      shadowY: -6,
+    });
+    title.node.setScale(0.82, 0.82, 1);
+    tween(title.node).to(0.28, { scale: new Vec3(1, 1, 1) }, { easing: 'backOut' }).start();
+    addLabel(this.loadingLayer, 'LoadingSub', TEXT.subtitle, 26, PALETTE.brown, 520, 38, 0, 378, { bold: true });
+    // Small golden stars around the title.
+    const starG = makeNode('LoadingStars', this.loadingLayer, W, H, 0, 0).addComponent(Graphics);
+    for (const [sx, sy, sr] of [[-238, 474, 15], [252, 456, 12], [-196, 420, 9], [214, 406, 9]] as const) {
+      starG.fillColor = hexColor(PALETTE.gold, 255);
+      starG.moveTo(sx, sy + sr);
+      starG.lineTo(sx + sr * 0.32, sy + sr * 0.32);
+      starG.lineTo(sx + sr, sy);
+      starG.lineTo(sx + sr * 0.32, sy - sr * 0.32);
+      starG.lineTo(sx, sy - sr);
+      starG.lineTo(sx - sr * 0.32, sy - sr * 0.32);
+      starG.lineTo(sx - sr, sy);
+      starG.lineTo(sx - sr * 0.32, sy + sr * 0.32);
+      starG.close();
+      starG.fill();
+    }
+
+    // Rug mat under the suitcase illustration.
+    g.fillColor = hexColor('#2B211A', 32);
+    g.ellipse(0, -36, 228, 52);
+    g.fill();
+    g.fillColor = hexColor('#E7A15A', 255);
+    g.ellipse(0, -22, 222, 50);
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeColor = hexColor('#C9863D', 230);
+    g.ellipse(0, -22, 222, 50);
+    g.stroke();
+    g.fillColor = hexColor('#F6CE8F', 255);
+    g.ellipse(0, -22, 188, 38);
+    g.fill();
+
+    // Suitcase center piece (uses the same Z suitcase art as the game page; vector fallback).
+    const hold = makeNode('LoadingSuitcase', this.loadingLayer, 340, 320, 0, 128);
+    const hg = hold.addComponent(Graphics);
+    if (this.suitcaseFrame) {
+      this.addLoadingSuitcaseSprite(hold);
+    } else {
+      drawRoundRect(hg, -126, -108 - 12, 252, 190, 48, '#8E7455', 255);
+      drawRoundRect(hg, -126, -108, 252, 190, 48, PALETTE.orange, 255, PALETTE.orangeDark, 255, 4);
+      drawRoundRect(hg, -92, 26, 44, 112, 16, '#FFFCF5', 235);
+      drawRoundRect(hg, 48, 26, 44, 112, 16, '#FFFCF5', 235);
+      drawRoundRect(hg, -38, -58, 76, 58, 16, '#FFC940', 255, '#9A6B10', 255, 4);
+      hg.fillColor = hexColor(PALETTE.gold, 255);
+      hg.circle(-118, 20, 14);
+      hg.circle(118, 20, 14);
+      hg.fill();
+    }
+    hold.setScale(0.94, 0.94, 1);
+    tween(hold)
+      .repeatForever(
+        tween(hold)
+          .to(0.9, { position: new Vec3(0, 138, 0) }, { easing: 'sineInOut' })
+          .to(0.9, { position: new Vec3(0, 118, 0) }, { easing: 'sineInOut' }),
+      )
+      .start();
+
+    // Flying luggage items being packed into the case.
+    const flySprites = ['shoe', 'towel', 'camera', 'earphone', 'sunglasses', 'hairdryer'];
+    const starts = [
+      { x: -238, y: 258 },
+      { x: 228, y: 262 },
+      { x: -274, y: 96 },
+      { x: 276, y: 104 },
+      { x: -196, y: -62 },
+      { x: 198, y: -76 },
+    ];
+    flySprites.forEach((spriteKey, i) => {
+      const start = starts[i]!;
+      const fly = makeNode(`LoadingFly_${i}`, this.loadingLayer, 84, 84, start.x, start.y);
+      const fg = fly.addComponent(Graphics);
+      drawSoftEllipse(fg, 0, -28, 27, 9, '#2B211A', 30);
+      drawSoftEllipse(fg, 0, -23, 27, 10, '#FFFCF5', 120);
+      this.createPropSprite(fly, 0, 0, 62, ITEM_COLORS[i % ITEM_COLORS.length]!, spriteKey, 0);
+      const target = { x: 0, y: 128 };
+      tween(fly)
+        .repeatForever(
+          tween(fly)
+            .delay(i * 0.13)
+            .to(0.55, { position: new Vec3(target.x, target.y, 0), scale: new Vec3(0.24, 0.24, 1) }, { easing: 'quadIn' })
+            .call(() => {
+              if (!fly.isValid) return;
+              fly.setPosition(start.x, start.y, 0);
+              fly.setScale(1, 1, 1);
+            })
+            .delay(0.35),
+        )
+        .start();
+    });
+
+    // Loading label + progress bar.
+    addLabel(this.loadingLayer, 'LoadingLabel', '正在整理行李，请稍候…', 22, PALETTE.brown, 520, 34, 0, -304, {
+      bold: true,
+    });
+    const barW = 420;
+    const barH = 18;
+    const barNode = makeNode('LoadingBar', this.loadingLayer, barW, barH + 10, 0, -354);
+    const barG = barNode.addComponent(Graphics);
+    drawRoundRect(barG, -barW / 2, -barH / 2 - 7, barW, barH, 9, PALETTE.ink, 30);
+    drawRoundRect(barG, -barW / 2, -barH / 2, barW, barH, 9, '#EADBC4', 255, PALETTE.wallDark, 255, 2);
+    const fill = makeNode('LoadingBarFill', barNode, barW - 8, barH - 6, 0, 0);
+    const fillG = fill.addComponent(Graphics);
+    drawRoundRect(fillG, -(barW - 8) / 2, -(barH - 6) / 2, barW - 8, barH - 6, 6.5, PALETTE.orange, 255);
+    fill.setScale(0.03, 1, 1);
+    tween(fill).to(1.55, { scale: new Vec3(1, 1, 1) }, { easing: 'sineInOut' }).start();
+    addLabel(this.loadingLayer, 'LoadingTip', '首次加载请耐心等待', 16, PALETTE.inkSoft, 360, 24, 0, -404, { bold: true });
+
+    this.scheduleOnce(() => {
+      if (this.screen === 'loading' && this.loadingRunToken === token) {
+        this.openLevelRoom(this.defaultRoomLevelIndex());
+      }
+    }, 1.9);
+  }
+
+  private addLoadingSuitcaseSprite(holder: Node): void {
+    if (!this.suitcaseFrame || holder.getChildByName('BoardSprite')) return;
+    const sp = makeNode('BoardSprite', holder, 316, 294, 0, 4);
+    const sprite = sp.addComponent(Sprite);
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.spriteFrame = this.suitcaseFrame;
+  }
+
+  /** Open the room hub for a level: furniture scene + required-item checklist collection phase. */
+  private openLevelRoom(index: number): void {
     const level = STORAGE_LEVELS[index];
     if (!level) return;
     this.refreshCanvasSize();
@@ -1563,10 +1907,666 @@ export class StorageStage extends Component {
     this.hintsUsed = 0;
     this.trayRotations = {};
     this.levelStartedAt = Date.now();
-    this.screen = 'playing';
+    this.screen = 'room';
     this.drag = null;
+    this.roomDrag = null;
     this.pointerActive = false;
     this.pressedButton = null;
+    this.clearTutorial();
+    this.tutorialKind = 'none';
+    this.tutorialActive = false;
+    this.clearBalanceHelp();
+    this.clearHint();
+    this.loadingLayer.active = false;
+    this.gameLayer.active = false;
+    this.homeLayer.active = false;
+    this.resultLayer.active = false;
+    this.roomLayer.active = true;
+    clearLayer(this.dragLayer);
+    clearLayer(this.toastLayer);
+    this.toastNode = null;
+    this.roomRunToken++;
+    this.buildRoomLayer();
+    this.analytics?.track('level_start', { level_id: level.id, attempt: this.attempt });
+  }
+
+  private buildRoomLayer(): void {
+    if (!this.level || !this.config || !this.roomLayer) return;
+    this.roomRunToken++;
+    this.roomButtons = [];
+    this.roomItems.clear();
+    this.roomCollected = [];
+    this.roomRequired = [];
+    this.roomDrag = null;
+    this.roomHintNode = null;
+    this.roomRugGlow = null;
+    this.roomSuitcaseNode = null;
+    this.roomNextBanner = null;
+    this.roomUndoButton = null;
+    this.roomRestartButton = null;
+    this.roomHintButton = null;
+    clearLayer(this.roomLayer);
+    this.roomItemsLayer = null;
+    this.roomChecklistLayer = null;
+
+    const style = (this.roomStyle = roomStyleFor(this.levelIndex));
+    const levelItems = this.config.items;
+
+    // 1) Required checklist groups (by item sprite type).
+    const order: string[] = [];
+    const needMap = new Map<string, number>();
+    for (const item of levelItems) {
+      const key = item.sprite ?? '';
+      if (!needMap.has(key)) {
+        needMap.set(key, 0);
+        order.push(key);
+      }
+      needMap.set(key, (needMap.get(key) ?? 0) + 1);
+    }
+    this.roomRequired = order.map((spriteKey) => ({ spriteKey, need: needMap.get(spriteKey) ?? 1 }));
+
+    // 2) Randomly distribute room items across furniture slots (seeded per level so it varies).
+    const rng = roomRandom(0x524f4f4d ^ Math.imul(this.levelIndex + 1, 2654435761));
+    const slots = roomHostSlots(style.variant);
+    const byHost = new Map<string, Array<{ x: number; y: number }>>();
+    for (const slot of slots) {
+      const list = byHost.get(slot.host) ?? [];
+      list.push({ x: slot.x, y: slot.y });
+      byHost.set(slot.host, list);
+    }
+    for (const [key, list] of Array.from(byHost.entries())) byHost.set(key, shuffledRoom(list, rng));
+    const chosenSlots: Array<{ x: number; y: number }> = [];
+    const usedHosts = new Map<string, number>();
+    const hostKeys = shuffledRoom(Array.from(byHost.keys()), rng);
+    if (levelItems.length >= hostKeys.length) {
+      for (const key of hostKeys) {
+        const list = byHost.get(key)!;
+        const slot = list[0]!;
+        usedHosts.set(key, 1);
+        chosenSlots.push(slot);
+      }
+    }
+    const leftovers: Array<{ x: number; y: number }> = [];
+    for (const key of hostKeys) {
+      const list = byHost.get(key)!;
+      const start = usedHosts.get(key) ?? 0;
+      for (let i = start; i < list.length; i++) leftovers.push(list[i]!);
+    }
+    for (const slot of shuffledRoom(leftovers, rng)) {
+      if (chosenSlots.length >= levelItems.length) break;
+      chosenSlots.push(slot);
+    }
+    levelItems.forEach((item, index) => {
+      const slot = chosenSlots[index] ?? { x: -200 + (index % 5) * 80, y: 60 };
+      this.roomItems.set(item.id, {
+        itemId: item.id,
+        spriteKey: item.sprite ?? '',
+        initial: { x: slot.x, y: slot.y },
+        node: null,
+        collected: false,
+      });
+    });
+
+    // 3) Static cozy room backdrop (wallpaper / floor / window / door / rug / furniture).
+    const art = makeNode('RoomArt', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
+    const g = art.addComponent(Graphics);
+    drawRoomBackground(g, style);
+
+    // Rug highlight shown while dragging over the rug.
+    const glow = makeNode('RoomRugGlow', this.roomLayer, 0, 0, 0, 0);
+    const gg = glow.addComponent(Graphics);
+    gg.fillColor = hexColor('#FFE9A8', 45);
+    gg.ellipse(ROOM_RUG.x, ROOM_RUG.y, ROOM_RUG.rx + 4, ROOM_RUG.ry + 4);
+    gg.fill();
+    gg.lineWidth = 6;
+    gg.strokeColor = hexColor('#FFD45A', 255);
+    gg.ellipse(ROOM_RUG.x, ROOM_RUG.y, ROOM_RUG.rx + 4, ROOM_RUG.ry + 4);
+    gg.stroke();
+    glow.active = false;
+    this.roomRugGlow = glow;
+
+    // Suitcase waiting at the doorway.
+    const suitcase = makeNode('RoomSuitcase', this.roomLayer, 170, 160, ROOM_SUITCASE_POS.x, ROOM_SUITCASE_POS.y);
+    const sg = suitcase.addComponent(Graphics);
+    sg.fillColor = hexColor('#2B211A', 36);
+    sg.ellipse(0, -52, 60, 14);
+    sg.fill();
+    if (this.suitcaseFrame) {
+      const sp = makeNode('SuitcaseSprite', suitcase, 136, 126, 0, 4);
+      const spr = sp.addComponent(Sprite);
+      spr.sizeMode = Sprite.SizeMode.CUSTOM;
+      spr.spriteFrame = this.suitcaseFrame;
+    } else {
+      drawRoundRect(sg, -54, -42 - 6, 108, 84, 22, '#8E7455', 255);
+      drawRoundRect(sg, -54, -42, 108, 84, 22, PALETTE.orange, 255, PALETTE.orangeDark, 255, 3);
+      drawRoundRect(sg, -40, -10, 18, 46, 7, '#FFFCF5', 230);
+      drawRoundRect(sg, 22, -10, 18, 46, 7, '#FFFCF5', 230);
+      sg.lineWidth = 8;
+      sg.strokeColor = hexColor('#6B4C36', 255);
+      sg.arc(0, 44, 26, 0, Math.PI, true);
+      sg.stroke();
+    }
+    suitcase.angle = -3;
+    this.roomSuitcaseNode = suitcase;
+
+    // 4) Draggable room items on furniture.
+    this.roomItemsLayer = makeNode('RoomItemsLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
+    for (const item of Array.from(this.roomItems.values())) {
+      const node = makeNode(`RoomItem_${item.itemId}`, this.roomItemsLayer, 66, 66, item.initial.x, item.initial.y);
+      const ig = node.addComponent(Graphics);
+      drawSoftEllipse(ig, 0, -22, 22, 8, '#2B211A', 38);
+      drawSoftEllipse(ig, 0, -17, 22, 8, '#FFFCF5', 135);
+      const entry = this.itemById(item.itemId);
+      const color = ITEM_COLORS[(entry?.index ?? 0) % ITEM_COLORS.length]!;
+      this.createPropSprite(node, 0, 0, 58, color, item.spriteKey, 0);
+      item.node = node;
+    }
+
+    // 5) Checklist panel overlay.
+    this.roomChecklistLayer = makeNode('RoomChecklistLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
+    this.refreshRoomChecklist();
+
+    // 6) Header (level name + prev/next arrows) & bottom action bar (overview / undo / restart / hint).
+    this.buildRoomHeader();
+    this.buildRoomActions();
+    this.refreshRoomActions();
+
+    // 7) "Next level" prompt when this level is already cleared.
+    const nextExists = this.levelIndex + 1 < STORAGE_LEVELS.length;
+    if (nextExists && (this.progress.stars[this.level.id] ?? 0) > 0) {
+      const next = new GameButton({
+        parent: this.roomLayer,
+        name: 'RoomNextLevel',
+        text: `下一关 · 第 ${this.levelIndex + 2} 关`,
+        x: 0,
+        y: -396,
+        w: 336,
+        h: 88,
+        fontSize: 28,
+        variant: 'primary',
+        radius: 28,
+        onTap: () => this.openLevelRoom(this.levelIndex + 1),
+      });
+      this.roomNextBanner = next.node;
+      this.roomButtons.push(next);
+    }
+  }
+
+  private buildRoomHeader(): void {
+    if (!this.level || !this.roomLayer) return;
+    const headerY = this.topSafe - 48;
+    const plaqueW = 366;
+    const plaqueH = 70;
+    const plaque = makeNode('RoomLevelPlaque', this.roomLayer, plaqueW, plaqueH, 0, headerY);
+    const pg = plaque.addComponent(Graphics);
+    drawRoundRect(pg, -plaqueW / 2, -plaqueH / 2 - 9, plaqueW, plaqueH, 28, PALETTE.ink, 20);
+    drawRoundRect(pg, -plaqueW / 2, -plaqueH / 2 - 5, plaqueW, plaqueH, 28, PALETTE.lip, 255);
+    drawRoundRect(
+      pg,
+      -plaqueW / 2,
+      -plaqueH / 2,
+      plaqueW,
+      plaqueH,
+      28,
+      PALETTE.cream,
+      255,
+      PALETTE.wallDark,
+      255,
+      2.5,
+    );
+    drawRoundRect(pg, -plaqueW / 2 + 24, plaqueH / 2 - 13, plaqueW - 48, 6, 3, '#FFFFFF', 215);
+    const tierName = TIER_LABEL[this.level.difficulty_tier] ?? '';
+    addLabel(plaque, 'RoomLevelTitle', `第 ${this.levelIndex + 1} 关 · ${tierName}`, 30, PALETTE.ink, plaqueW - 30, 44, 0, 1, {
+      bold: true,
+      shrink: true,
+    });
+
+    const makeArrow = (dir: -1 | 1, enabled: boolean, onTap: () => void): void => {
+      const btn = new GameButton({
+        parent: this.roomLayer!,
+        name: dir < 0 ? 'RoomPrevLevel' : 'RoomNextLevelArrow',
+        text: '',
+        x: dir * 278,
+        y: headerY,
+        w: 88,
+        h: 88,
+        fontSize: 20,
+        radius: 44,
+        customDraw: (cg, _w, _h, enabled) => {
+          const on = enabled;
+          cg.fillColor = hexColor(PALETTE.ink, on ? 22 : 10);
+          cg.circle(0, -8, 38);
+          cg.fill();
+          cg.fillColor = hexColor(on ? PALETTE.lip : PALETTE.disabledLip, 255);
+          cg.circle(0, -5, 39);
+          cg.fill();
+          cg.fillColor = hexColor(on ? PALETTE.cream : PALETTE.disabledFill, 255);
+          cg.circle(0, 0, 38);
+          cg.fill();
+          cg.lineWidth = 2.5;
+          cg.strokeColor = hexColor(on ? PALETTE.wallDark : PALETTE.disabledStroke, 255);
+          cg.circle(0, 0, 38);
+          cg.stroke();
+          cg.lineWidth = 5.5;
+          cg.strokeColor = hexColor(on ? PALETTE.ink : PALETTE.disabled, 255);
+          const s = dir;
+          cg.moveTo(s * -5, 11);
+          cg.lineTo(s * 5, 0);
+          cg.lineTo(s * -5, -10);
+          cg.stroke();
+        },
+        onTap,
+      });
+      btn.label.node.active = false;
+      btn.setEnabled(enabled);
+      this.roomButtons.push(btn);
+    };
+    const prevEnabled = this.levelIndex > 0;
+    const unlocked = Math.max(1, Math.floor(this.progress.unlocked));
+    const nextEnabled = this.levelIndex + 1 < STORAGE_LEVELS.length && this.levelIndex + 1 < unlocked;
+    makeArrow(-1, prevEnabled, () => {
+      if (this.levelIndex > 0) this.openLevelRoom(this.levelIndex - 1);
+    });
+    makeArrow(1, nextEnabled, () => {
+      if (this.levelIndex + 1 < STORAGE_LEVELS.length && this.levelIndex + 1 < unlocked) {
+        this.openLevelRoom(this.levelIndex + 1);
+      } else {
+        this.showToast(TEXT.toastLocked);
+      }
+    });
+  }
+
+  private refreshRoomChecklist(): void {
+    const layer = this.roomChecklistLayer;
+    if (!layer) return;
+    clearLayer(layer);
+    const totalItems = this.roomItems.size;
+    const collectedCounts = new Map<string, number>();
+    for (const id of this.roomCollected) {
+      const item = this.roomItems.get(id);
+      if (!item) continue;
+      collectedCounts.set(item.spriteKey, (collectedCounts.get(item.spriteKey) ?? 0) + 1);
+    }
+    const groups = this.roomRequired;
+    const perRow = 7;
+    const rows = Math.max(1, Math.ceil(groups.length / perRow));
+    const panelW = 668;
+    const panelH = 34 + rows * 42 + 10;
+    const panelTop = 432;
+    const panelCenterY = panelTop - panelH / 2;
+    const panel = makeNode('RoomChecklist', layer, panelW, panelH, 0, panelCenterY);
+    const g = panel.addComponent(Graphics);
+    drawRoundRect(g, -panelW / 2, -panelH / 2 - 8, panelW, panelH, 24, PALETTE.ink, 18);
+    drawRoundRect(g, -panelW / 2, -panelH / 2 - 4, panelW, panelH, 24, PALETTE.lip, 255);
+    drawRoundRect(g, -panelW / 2, -panelH / 2, panelW, panelH, 24, PALETTE.cream, 252, PALETTE.cardStroke, 255, 2.2);
+    drawRoundRect(g, -panelW / 2 + 20, panelH / 2 - 11, panelW - 40, 5, 2.5, '#FFFFFF', 210);
+
+    const headerY = panelH / 2 - 18;
+    addLabel(panel, 'ChecklistTitle', '待收纳清单', 20, PALETTE.ink, 150, 28, -panelW / 2 + 92, headerY, {
+      bold: true,
+      align: 'left',
+    });
+    addLabel(panel, 'ChecklistHint', '把物品从家具拖到地毯上', 16, PALETTE.inkSoft, 250, 24, 52, headerY, {
+      bold: true,
+    });
+    addLabel(
+      panel,
+      'ChecklistProgress',
+      `${this.roomCollected.length}/${totalItems}`,
+      20,
+      PALETTE.orangeDark,
+      110,
+      28,
+      panelW / 2 - 74,
+      headerY,
+      { bold: true, align: 'right' },
+    );
+
+    const chipW = 84;
+    const gap = 4;
+    const totalW = perRow * chipW + (perRow - 1) * gap;
+    const firstX = -totalW / 2 + chipW / 2;
+    for (let i = 0; i < groups.length; i++) {
+      const group = groups[i]!;
+      const got = collectedCounts.get(group.spriteKey) ?? 0;
+      const done = got >= group.need;
+      const row = Math.floor(i / perRow);
+      const col = i % perRow;
+      const chip = makeNode(`CheckChip_${i}`, panel, chipW, 38, firstX + col * (chipW + gap), panelH / 2 - 55 - row * 42);
+      const cg = chip.addComponent(Graphics);
+      drawRoundRect(cg, -chipW / 2, -19, chipW, 38, 12, done ? '#E7F6EC' : '#FFF7E8', 255, done ? '#8EDFA4' : '#EAD8BC', 255, 1.8);
+      this.addChecklistMiniIcon(chip, group.spriteKey, -22, 0, 34);
+      const text = done ? '✓' : group.need > 1 ? `${got}/${group.need}` : `×${group.need}`;
+      addLabel(chip, 'CheckCount', text, done ? 20 : 16, done ? PALETTE.greenDark : PALETTE.ink, 38, 26, 18, 0, {
+        bold: true,
+      });
+    }
+  }
+
+  private addChecklistMiniIcon(parent: Node, spriteKey: string, x: number, y: number, size: number): void {
+    const frame = this.propFrame(spriteKey, 0);
+    if (frame) {
+      const icon = makeNode('MiniIcon', parent, size, size, x, y);
+      const sprite = icon.addComponent(Sprite);
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      sprite.spriteFrame = frame;
+      return;
+    }
+    addLabel(parent, 'MiniGlyph', SPRITE_GLYPH[spriteKey] ?? '?', Math.round(size * 0.58), PALETTE.ink, size, size, x, y, {
+      bold: true,
+    });
+  }
+
+  private drawRoomActionBadge(g: Graphics, kind: 'overview' | 'undo' | 'restart' | 'hint', enabled: boolean): void {
+    const cx = -30;
+    const cy = 0;
+    const radius = 18;
+    const colorsEnabled = {
+      overview: { bg: '#E8F4E5', stroke: '#9FD4A8', ink: '#2E7D4F' },
+      undo: { bg: '#E3F4FD', stroke: '#9DD7F2', ink: '#2B7FA8' },
+      restart: { bg: '#FFF3CC', stroke: '#EBCB73', ink: '#8A5E0C' },
+      hint: { bg: '#FFFCF5', stroke: '#FFD6B4', ink: '#FF7A2F' },
+    } as const;
+    const colors = enabled ? colorsEnabled[kind] : { bg: '#E2D6C5', stroke: '#C9B79E', ink: '#B6A590' };
+    g.fillColor = hexColor(colors.bg, 255);
+    g.circle(cx, cy, radius);
+    g.fill();
+    g.lineWidth = 2.2;
+    g.strokeColor = hexColor(colors.stroke, 255);
+    g.circle(cx, cy, radius);
+    g.stroke();
+    if (kind === 'overview') {
+      drawRoundRect(g, cx - 7.5, cy + 1.5, 6.5, 6.5, 1.8, colors.ink, 255);
+      drawRoundRect(g, cx + 1, cy + 1.5, 6.5, 6.5, 1.8, colors.ink, 255);
+      drawRoundRect(g, cx - 7.5, cy - 8, 6.5, 6.5, 1.8, colors.ink, 255);
+      drawRoundRect(g, cx + 1, cy - 8, 6.5, 6.5, 1.8, colors.ink, 255);
+      return;
+    }
+    if (kind === 'undo') {
+      const r = 7.2;
+      this.strokeIconArc(g, cx, cy, r, -35, 165, colors.ink, 3.4);
+      const endAngle = (165 * Math.PI) / 180;
+      this.fillIconArrowHead(
+        g,
+        cx + Math.cos(endAngle) * r,
+        cy + Math.sin(endAngle) * r,
+        -Math.sin(endAngle),
+        Math.cos(endAngle),
+        9,
+        colors.ink,
+      );
+      g.lineWidth = 3.4;
+      g.strokeColor = hexColor(colors.ink, 255);
+      g.moveTo(cx + r * Math.cos((-35 * Math.PI) / 180), cy + r * Math.sin((-35 * Math.PI) / 180));
+      g.lineTo(cx + 5.2, cy - 6.4);
+      g.stroke();
+      return;
+    }
+    if (kind === 'restart') {
+      const r = 7.4;
+      this.strokeIconArc(g, cx, cy, r, 345, 45, colors.ink, 3.4);
+      const endAngle = (45 * Math.PI) / 180;
+      this.fillIconArrowHead(
+        g,
+        cx + Math.cos(endAngle) * r,
+        cy + Math.sin(endAngle) * r,
+        Math.sin(endAngle),
+        -Math.cos(endAngle),
+        9,
+        colors.ink,
+      );
+      return;
+    }
+    // Hint: line bulb.
+    g.lineWidth = 2.4;
+    g.strokeColor = hexColor(colors.ink, 255);
+    g.circle(cx, cy + 1.8, 5.4);
+    g.stroke();
+    g.moveTo(cx - 3.5, cy - 4.3);
+    g.lineTo(cx + 3.5, cy - 4.3);
+    g.moveTo(cx - 2.4, cy - 7.1);
+    g.lineTo(cx + 2.4, cy - 7.1);
+    g.stroke();
+  }
+
+  private roomActionButton(
+    name: string,
+    label: string,
+    x: number,
+    kind: 'overview' | 'undo' | 'restart' | 'hint',
+    primary: boolean,
+    onTap: () => void,
+  ): GameButton {
+    return new GameButton({
+      parent: this.roomLayer,
+      name,
+      text: label,
+      x,
+      y: this.actionY,
+      w: 154,
+      h: 88,
+      fontSize: 26,
+      variant: primary ? 'primary' : 'secondary',
+      radius: 26,
+      labelX: 22,
+      labelColor: primary ? PALETTE.cream : PALETTE.ink,
+      icon: (g, _color, enabled) => this.drawRoomActionBadge(g, kind, enabled),
+      onTap,
+    });
+  }
+
+  private buildRoomActions(): void {
+    if (!this.roomLayer) return;
+    const xs = [-246, -82, 82, 246];
+    const overview = this.roomActionButton('RoomOverview', '总览', xs[0]!, 'overview', false, () => {
+      if (this.roomDrag) return;
+      this.showHome();
+    });
+    this.roomUndoButton = this.roomActionButton('RoomUndo', '撤销', xs[1]!, 'undo', false, () => this.onRoomUndoTap());
+    this.roomRestartButton = this.roomActionButton('RoomRestart', '重开', xs[2]!, 'restart', false, () =>
+      this.onRoomRestartTap(),
+    );
+    this.roomHintButton = this.roomActionButton('RoomHint', '提示', xs[3]!, 'hint', true, () => this.onRoomHintTap());
+    this.roomButtons.push(overview, this.roomUndoButton, this.roomRestartButton, this.roomHintButton);
+  }
+
+  private refreshRoomActions(): void {
+    if (this.roomUndoButton) this.roomUndoButton.setEnabled(this.roomCollected.length > 0);
+    if (this.roomRestartButton) this.roomRestartButton.setEnabled(true);
+    if (this.roomHintButton) this.roomHintButton.setEnabled(this.roomCollected.length < this.roomItems.size);
+  }
+
+  private clearRoomHint(): void {
+    if (this.roomHintNode && this.roomHintNode.isValid) {
+      Tween.stopAllByTarget(this.roomHintNode);
+      this.roomHintNode.destroy();
+    }
+    this.roomHintNode = null;
+  }
+
+  private beginRoomDrag(x: number, y: number): RoomDragState | null {
+    if (!this.roomItemsLayer || this.screen !== 'room') return null;
+    let best: RoomItemState | null = null;
+    let bestDist = 44;
+    for (const item of Array.from(this.roomItems.values())) {
+      if (item.collected || !item.node || !item.node.isValid) continue;
+      const dist = Math.hypot(item.node.position.x - x, item.node.position.y - y);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        best = item;
+      }
+    }
+    if (!best || !best.node) return null;
+    this.clearRoomHint();
+    const node = best.node;
+    node.setSiblingIndex(this.roomItemsLayer.children.length - 1);
+    tween(node).to(0.08, { scale: new Vec3(1.14, 1.14, 1) }, { easing: 'quadOut' }).start();
+    this.sfx.play('pickup', 0.75);
+    if (this.roomRugGlow) this.roomRugGlow.active = false;
+    return {
+      itemId: best.itemId,
+      offsetX: node.position.x - x,
+      offsetY: node.position.y - y,
+      startX: x,
+      startY: y,
+    };
+  }
+
+  private updateRoomDrag(x: number, y: number): void {
+    const rd = this.roomDrag;
+    if (!rd) return;
+    const item = this.roomItems.get(rd.itemId);
+    if (!item?.node) return;
+    item.node.setPosition(x + rd.offsetX, y + rd.offsetY, 0);
+    if (this.roomRugGlow) this.roomRugGlow.active = isOverRoomRug(x, y);
+  }
+
+  private finishRoomDrag(rd: RoomDragState, x: number, y: number): void {
+    const item = this.roomItems.get(rd.itemId);
+    if (this.roomRugGlow) this.roomRugGlow.active = false;
+    if (!item?.node) return;
+    if (isOverRoomRug(x, y)) {
+      this.collectRoomItem(item);
+    } else {
+      const node = item.node;
+      this.sfx.play('invalid', 0.45);
+      tween(node)
+        .to(0.18, { position: new Vec3(item.initial.x, item.initial.y, 0), scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
+        .start();
+    }
+  }
+
+  private cancelRoomDrag(): void {
+    const rd = this.roomDrag;
+    if (this.roomRugGlow) this.roomRugGlow.active = false;
+    if (!rd) return;
+    const item = this.roomItems.get(rd.itemId);
+    const node = item?.node;
+    if (node && node.isValid) {
+      tween(node)
+        .to(0.14, { position: new Vec3(item!.initial.x, item!.initial.y, 0), scale: new Vec3(1, 1, 1) }, { easing: 'quadOut' })
+        .start();
+    }
+  }
+
+  private collectRoomItem(item: RoomItemState): void {
+    if (item.collected || !item.node) return;
+    item.collected = true;
+    this.roomCollected.push(item.itemId);
+    this.clearRoomHint();
+    const target = roomRugSlot(this.roomCollected.length - 1, this.roomItems.size);
+    const node = item.node;
+    tween(node)
+      .to(0.15, { position: new Vec3(target.x, target.y, 0), scale: new Vec3(0.88, 0.88, 1) }, { easing: 'backOut' })
+      .start();
+    this.sfx.play('place', 0.9);
+    this.refreshRoomChecklist();
+    this.refreshRoomActions();
+    if (this.roomCollected.length >= this.roomItems.size) {
+      if (this.roomHintButton) this.roomHintButton.setEnabled(false);
+      this.showToast('清单齐了！开始装箱');
+      const token = this.roomRunToken;
+      this.scheduleOnce(() => {
+        if (
+          this.screen === 'room' &&
+          this.roomRunToken === token &&
+          this.roomCollected.length >= this.roomItems.size
+        ) {
+          this.enterLevel(this.levelIndex, true);
+        }
+      }, 0.55);
+    }
+  }
+
+  private onRoomUndoTap(): void {
+    if (this.screen !== 'room' || this.roomCollected.length === 0) return;
+    const id = this.roomCollected.pop()!;
+    const item = this.roomItems.get(id);
+    if (item?.node) {
+      item.collected = false;
+      const node = item.node;
+      tween(node)
+        .to(0.18, { position: new Vec3(item.initial.x, item.initial.y, 0), scale: new Vec3(1, 1, 1) }, { easing: 'backOut' })
+        .start();
+    }
+    this.clearRoomHint();
+    this.sfx.play('button', 0.7);
+    this.refreshRoomChecklist();
+    this.refreshRoomActions();
+    this.showToast('已放回原处');
+  }
+
+  private onRoomRestartTap(): void {
+    if (this.screen !== 'room') return;
+    this.sfx.play('button', 0.7);
+    this.clearRoomHint();
+    this.buildRoomLayer();
+  }
+
+  private onRoomHintTap(): void {
+    if (this.screen !== 'room' || !this.roomItemsLayer) return;
+    const item = Array.from(this.roomItems.values()).find((entry) => !entry.collected && entry.node);
+    if (!item || !item.node) return;
+    this.clearRoomHint();
+    const ring = makeNode('RoomHintRing', this.roomLayer, 80, 80, item.initial.x, item.initial.y);
+    const rg = ring.addComponent(Graphics);
+    rg.lineWidth = 5;
+    rg.strokeColor = hexColor(PALETTE.gold, 255);
+    rg.circle(0, 0, 32);
+    rg.stroke();
+    rg.lineWidth = 2.5;
+    rg.strokeColor = hexColor(PALETTE.cream, 230);
+    rg.circle(0, 0, 27);
+    rg.stroke();
+    tween(ring)
+      .repeatForever(
+        tween(ring)
+          .to(0.45, { scale: new Vec3(1.14, 1.14, 1) }, { easing: 'sineInOut' })
+          .to(0.45, { scale: new Vec3(1, 1, 1) }, { easing: 'sineInOut' }),
+      )
+      .start();
+    this.roomHintNode = ring;
+    this.hintsUsed++;
+    const name = SPRITE_NAME[item.spriteKey] ?? '物品';
+    this.showToast(`把「${name}」拖到地毯上`);
+    this.sfx.play('button', 0.65);
+    if (this.level) {
+      this.analytics?.track('hint_request', {
+        level_id: this.level.id,
+        attempt: this.attempt,
+        hint_type: 'free',
+      });
+    }
+  }
+
+  /**
+   * Enter the suitcase packing phase. When `fromRoom` is true the collection pre-phase in the
+   * room just completed, so attempt / timer / hint counters are kept and no second level_start
+   * event is sent.
+   */
+  private enterLevel(index: number, fromRoom = false): void {
+    const level = STORAGE_LEVELS[index];
+    if (!level) return;
+    this.refreshCanvasSize();
+    if (!fromRoom) {
+      this.levelIndex = index;
+      this.level = level;
+      this.config = storageLevelToConfig(level);
+      this.attempt = (this.attempts[level.id] ?? 0) + 1;
+      this.attempts[level.id] = this.attempt;
+      this.hintsUsed = 0;
+      this.levelStartedAt = Date.now();
+      this.analytics?.track('level_start', { level_id: level.id, attempt: this.attempt });
+    }
+    this.game = new StorageGame(this.config!);
+    this.trayRotations = {};
+    this.screen = 'playing';
+    this.drag = null;
+    this.roomDrag = null;
+    this.pointerActive = false;
+    this.pressedButton = null;
+    this.loadingLayer.active = false;
+    this.roomLayer.active = false;
     this.homeLayer.active = false;
     this.resultLayer.active = false;
     this.gameLayer.active = true;
@@ -1574,7 +2574,6 @@ export class StorageStage extends Component {
     clearLayer(this.toastLayer);
     this.toastNode = null;
     this.buildGameLayer();
-    this.analytics?.track('level_start', { level_id: level.id, attempt: this.attempt });
   }
 
   private buildGameLayer(): void {
@@ -1887,7 +2886,7 @@ export class StorageStage extends Component {
         g.lineTo(5, -11);
         g.stroke();
       },
-      onTap: () => this.leaveToHome(),
+      onTap: () => this.returnToRoom(),
     });
     back.label.node.active = false;
     this.gameButtons.push(back);
@@ -3717,7 +4716,7 @@ export class StorageStage extends Component {
       radius: 28,
       onTap: () => {
         if (nextExists) {
-          this.enterLevel(this.levelIndex + 1);
+          this.openLevelRoom(this.levelIndex + 1);
         } else {
           this.leaveToHome();
         }
@@ -3734,7 +4733,7 @@ export class StorageStage extends Component {
       fontSize: 28,
       variant: 'secondary',
       radius: 24,
-      onTap: () => this.enterLevel(this.levelIndex),
+      onTap: () => this.openLevelRoom(this.levelIndex),
     });
     const back = new GameButton({
       parent: this.resultLayer,
@@ -3798,7 +4797,7 @@ export class StorageStage extends Component {
       fontSize: 34,
       variant: 'primary',
       radius: 28,
-      onTap: () => this.enterLevel(this.levelIndex),
+      onTap: () => this.openLevelRoom(this.levelIndex),
     });
     const back = new GameButton({
       parent: this.resultLayer,
@@ -3832,6 +4831,21 @@ export class StorageStage extends Component {
     }
   }
 
+  /** Dev hook: open a level's room hub / collection pre-phase (browser verification scripts only). */
+  debugOpenRoom(levelNumber: number): void {
+    if (Number.isInteger(levelNumber) && levelNumber >= 1 && levelNumber <= STORAGE_LEVELS.length) {
+      this.openLevelRoom(levelNumber - 1);
+    }
+  }
+
+  /** Dev hook: skip the room collection phase for packing-page regression scripts. */
+  debugCollectAllRoomItems(): void {
+    if (this.screen !== 'room') return;
+    for (const item of Array.from(this.roomItems.values())) {
+      if (!item.collected) this.collectRoomItem(item);
+    }
+  }
+
   /** Read-only snapshot for local verification scripts (browser preview only). */
   debugState(): Record<string, unknown> {
     const state = this.game?.getState();
@@ -3839,6 +4853,26 @@ export class StorageStage extends Component {
       screen: this.screen,
       levelIndex: this.levelIndex,
       levelId: this.level?.id ?? null,
+      roomPhase:
+        this.screen === 'room'
+          ? this.roomCollected.length >= this.roomItems.size
+            ? 'ready'
+            : 'collecting'
+          : null,
+      roomCollected: [...this.roomCollected],
+      roomRequired: this.roomRequired.map((group) => ({ ...group })),
+      roomItems: Array.from(this.roomItems.values()).map((item) => ({
+        itemId: item.itemId,
+        spriteKey: item.spriteKey,
+        x: item.node ? Math.round(item.node.position.x) : item.initial.x,
+        y: item.node ? Math.round(item.node.position.y) : item.initial.y,
+        initialX: item.initial.x,
+        initialY: item.initial.y,
+        collected: item.collected,
+      })),
+      roomRug: { x: ROOM_RUG.x, y: ROOM_RUG.y, rx: ROOM_RUG.rx, ry: ROOM_RUG.ry },
+      roomNextVisible: Boolean(this.roomNextBanner && this.roomNextBanner.isValid),
+      roomHintVisible: Boolean(this.roomHintNode && this.roomHintNode.isValid),
       status: state?.status ?? null,
       moves: state?.moves ?? 0,
       undoCount: state?.undoCount ?? 0,
