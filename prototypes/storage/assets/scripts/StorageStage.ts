@@ -216,6 +216,7 @@ interface RoomItemState {
   itemId: string;
   spriteKey: string;
   initial: { x: number; y: number };
+  size: number;
   node: Node | null;
   collected: boolean;
 }
@@ -1968,14 +1969,14 @@ export class StorageStage extends Component {
     // 2) Randomly distribute room items across furniture slots (seeded per level so it varies).
     const rng = roomRandom(0x524f4f4d ^ Math.imul(this.levelIndex + 1, 2654435761));
     const slots = roomHostSlots(style.variant);
-    const byHost = new Map<string, Array<{ x: number; y: number }>>();
+    const byHost = new Map<string, Array<{ x: number; y: number; size: number }>>();
     for (const slot of slots) {
       const list = byHost.get(slot.host) ?? [];
-      list.push({ x: slot.x, y: slot.y });
+      list.push({ x: slot.x, y: slot.y, size: slot.size });
       byHost.set(slot.host, list);
     }
     for (const [key, list] of Array.from(byHost.entries())) byHost.set(key, shuffledRoom(list, rng));
-    const chosenSlots: Array<{ x: number; y: number }> = [];
+    const chosenSlots: Array<{ x: number; y: number; size: number }> = [];
     const usedHosts = new Map<string, number>();
     const hostKeys = shuffledRoom(Array.from(byHost.keys()), rng);
     if (levelItems.length >= hostKeys.length) {
@@ -1986,7 +1987,7 @@ export class StorageStage extends Component {
         chosenSlots.push(slot);
       }
     }
-    const leftovers: Array<{ x: number; y: number }> = [];
+    const leftovers: Array<{ x: number; y: number; size: number }> = [];
     for (const key of hostKeys) {
       const list = byHost.get(key)!;
       const start = usedHosts.get(key) ?? 0;
@@ -1997,11 +1998,12 @@ export class StorageStage extends Component {
       chosenSlots.push(slot);
     }
     levelItems.forEach((item, index) => {
-      const slot = chosenSlots[index] ?? { x: -200 + (index % 5) * 80, y: 60 };
+      const slot = chosenSlots[index] ?? { x: -200 + (index % 5) * 80, y: 60, size: 52 };
       this.roomItems.set(item.id, {
         itemId: item.id,
         spriteKey: item.sprite ?? '',
         initial: { x: slot.x, y: slot.y },
+        size: slot.size,
         node: null,
         collected: false,
       });
@@ -2034,13 +2036,17 @@ export class StorageStage extends Component {
     // 4) Draggable room items on furniture.
     this.roomItemsLayer = makeNode('RoomItemsLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
     for (const item of Array.from(this.roomItems.values())) {
-      const node = makeNode(`RoomItem_${item.itemId}`, this.roomItemsLayer, 66, 66, item.initial.x, item.initial.y);
+      const size = item.size;
+      const box = Math.max(60, size + 14);
+      const node = makeNode(`RoomItem_${item.itemId}`, this.roomItemsLayer, box, box, item.initial.x, item.initial.y);
       const ig = node.addComponent(Graphics);
-      drawSoftEllipse(ig, 0, -22, 22, 8, '#2B211A', 38);
-      drawSoftEllipse(ig, 0, -17, 22, 8, '#FFFCF5', 135);
+      // Contact shadow sits at the base of the smaller/larger prop so it reads as resting on
+      // the shelf board / table surface right under the item, not on the cabinet front.
+      drawSoftEllipse(ig, 0, -size * 0.42, size * 0.42, size * 0.15, '#2B211A', 38);
+      drawSoftEllipse(ig, 0, -size * 0.33, size * 0.42, size * 0.15, '#FFFCF5', 135);
       const entry = this.itemById(item.itemId);
       const color = ITEM_COLORS[(entry?.index ?? 0) % ITEM_COLORS.length]!;
-      this.createPropSprite(node, 0, 0, 52, color, item.spriteKey, 0);
+      this.createPropSprite(node, 0, 0, size, color, item.spriteKey, 0);
       item.node = node;
     }
 

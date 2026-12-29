@@ -14,6 +14,8 @@ export interface RoomHostSlot {
   host: RoomHostKey;
   x: number;
   y: number;
+  /** Prop sprite size in px; wardrobe cubbies use smaller items so they fit inside the shelves. */
+  size: number;
 }
 
 export interface RoomVisualStyle {
@@ -80,14 +82,15 @@ export function roomStyleFor(levelIndex: number): RoomVisualStyle {
 /** Item slots on furniture surfaces, projected from the isometric room grid. */
 export function roomHostSlots(_variant: number): RoomHostSlot[] {
   const out: RoomHostSlot[] = [];
-  const add = (host: RoomHostKey, x: number, y: number, z: number): void => {
+  const add = (host: RoomHostKey, x: number, y: number, z: number, size = 52): void => {
     const p = ip(x, y, z);
-    out.push({ host, x: Math.round(p.x), y: Math.round(p.y + 4) });
+    out.push({ host, x: Math.round(p.x), y: Math.round(p.y + 4), size });
   };
-  // Corner open wardrobe: 2 columns x 4 shelf rows (8) inside the cubbies.
-  for (const z of [0.16, 0.37, 0.58, 0.79]) {
-    add('wardrobe', 0.215, 0.11, z);
-    add('wardrobe', 0.215, 0.27, z);
+  // Hollow corner open wardrobe: 2 columns x 4 shelf rows (8) resting ON the shelf-top boards
+  // (shelf tops at 0.065/0.265/0.465/0.665; item size 40 so each fits inside its cubby).
+  for (const shelfTop of [0.065, 0.265, 0.465, 0.665]) {
+    add('wardrobe', 0.125, 0.123, shelfTop + 0.066, 40);
+    add('wardrobe', 0.125, 0.257, shelfTop + 0.066, 40);
   }
   // Desk top (3), now flush to the wardrobe on the right along the left wall.
   add('desk', 0.105, 0.41, 0.33);
@@ -486,7 +489,8 @@ function drawRoundRectFallback(
 }
 
 function drawWardrobe(g: Graphics, woodTint: number): void {
-  // Open corner wardrobe (no doors) with 4 layers of shelf cubbies, 2 columns per layer.
+  // Hollow open-front corner wardrobe (no doors): recessed back panel, real side walls,
+  // 4 horizontal shelf boards with visible top surfaces, and a surrounding front frame.
   const wood = woodTint === 0 ? '#D9BA8C' : '#DEC29A';
   // Depth matches the desk exactly (x 0.02..0.20) and sits in the back-left corner.
   const x0 = 0.02;
@@ -495,6 +499,16 @@ function drawWardrobe(g: Graphics, woodTint: number): void {
   const y1 = 0.34;
   const zTop = 0.95;
   const baseZ = 0.05;
+  const frameT = 0.02;
+  const xBackInner = x0 + 0.03; // 0.05: recessed interior back panel
+  const xFrontInner = x1 - frameT; // 0.18: shelf front edge, recessed behind the frame
+  const y0i = y0 + frameT; // 0.06
+  const y1i = y1 - frameT; // 0.32
+  const yMid = (y0 + y1) / 2;
+  const innerTop = zTop - 0.05; // 0.90
+  const boardT = 0.028;
+  const shelfTops = [0.065, 0.265, 0.465, 0.665];
+
   // Grounding contact shadow on the floor so the wardrobe never reads as floating.
   poly(g, isoQuad(x0 - 0.015, y0 - 0.01, 0.002, x1 + 0.02, y1 + 0.02, 0.002), '#2B211A', 34);
   // Base plinth / feet.
@@ -504,79 +518,107 @@ function drawWardrobe(g: Graphics, woodTint: number): void {
     right: '#8E6747',
     outline: '#6B4C36',
   });
-  // Carcass: outer box first.
-  isoBox(g, x0, y0, baseZ, x1, y1, zTop, {
-    top: wood,
-    left: '#C9A97A',
-    right: '#B98756',
-    outline: '#8E7455',
+  // Outer left side panel (the solid side of the cabinet, y = y1).
+  poly(
+    g,
+    [ip(x0, y1, baseZ), ip(x1, y1, baseZ), ip(x1, y1, zTop), ip(x0, y1, zTop)],
+    woodTint === 0 ? '#C9A97A' : '#CFAC82',
+    255,
+    '#8E7455',
+    1.4,
+  );
+  // Subtle side panel frame inset.
+  poly(
+    g,
+    [ip(x0 + 0.025, y1 + 0.001, baseZ + 0.045), ip(x1 - 0.02, y1 + 0.001, baseZ + 0.045), ip(x1 - 0.02, y1 + 0.001, zTop - 0.04), ip(x0 + 0.025, y1 + 0.001, zTop - 0.04)],
+    '#000000',
+    0,
+    '#B58F63',
+    1.2,
+  );
+
+  // Recessed interior back panel (dark warm wood, clearly behind the items).
+  poly(
+    g,
+    [ip(xBackInner, y0i, baseZ), ip(xBackInner, y0i, innerTop), ip(xBackInner, y1i, innerTop), ip(xBackInner, y1i, baseZ)],
+    '#70513A',
+    255,
+    '#5A3F2C',
+    1.4,
+  );
+  // Subtle horizontal plank seams on the back panel.
+  for (let z = 0.145; z < innerTop - 0.03; z += 0.13) {
+    line(g, ip(xBackInner + 0.001, y0i + 0.008, z), ip(xBackInner + 0.001, y1i - 0.008, z), '#5E4330', 1, 110);
+  }
+  // Inner side wall surface (y = y0i, catches light and shows the cavity depth).
+  poly(
+    g,
+    [ip(xBackInner, y0i, baseZ), ip(xFrontInner, y0i, baseZ), ip(xFrontInner, y0i, innerTop), ip(xBackInner, y0i, innerTop)],
+    '#9C7654',
+    255,
+    '#6E5038',
+    1,
+  );
+  // Inner cavity floor and ceiling shadow strips.
+  poly(g, isoQuad(xBackInner, y0i, baseZ, xFrontInner, y1i, baseZ), '#8E6A49', 255, '#6B4C36', 0.8);
+  poly(g, isoQuad(xBackInner, y0i, innerTop, xFrontInner, y1i, innerTop), '#5F4431', 255, '#533B2B', 0.8);
+
+  // Vertical centre divider board splitting each shelf row into two cubbies.
+  isoBox(g, xBackInner + 0.002, yMid - 0.006, baseZ, xFrontInner, yMid + 0.006, innerTop, {
+    top: '#D9BA8C',
+    left: '#A9784E',
+    right: '#8E6747',
+    outline: '#6B4C36',
   });
-  // Top cornice.
+
+  // Four horizontal shelf boards with real thickness and lit top surfaces for the items.
+  for (const zTopBoard of shelfTops) {
+    const zBot = zTopBoard - boardT;
+    // Visible left-side thickness edge (y = y1i).
+    poly(
+      g,
+      [ip(xBackInner + 0.002, y1i, zBot), ip(xFrontInner, y1i, zBot), ip(xFrontInner, y1i, zTopBoard), ip(xBackInner + 0.002, y1i, zTopBoard)],
+      '#B98756',
+      255,
+      '#8E7455',
+      0.9,
+    );
+    // Front thickness edge (x = xFrontInner).
+    poly(
+      g,
+      [ip(xFrontInner, y0i, zBot), ip(xFrontInner, y1i, zBot), ip(xFrontInner, y1i, zTopBoard), ip(xFrontInner, y0i, zTopBoard)],
+      '#A9784E',
+      255,
+      '#7A5638',
+      1,
+    );
+    // Lit horizontal top surface where the item rests.
+    poly(g, isoQuad(xBackInner + 0.002, y0i, zTopBoard, xFrontInner, y1i, zTopBoard), '#EAD0A4', 255, '#B58F63', 0.8);
+    // Front lip highlight.
+    line(g, ip(xFrontInner, y0i, zTopBoard), ip(xFrontInner, y1i, zTopBoard), '#FFF1D2', 1.8, 200);
+    // Back wall contact shadow under the board.
+    line(g, ip(xBackInner + 0.003, y0i + 0.004, zBot - 0.004), ip(xBackInner + 0.003, y1i - 0.004, zBot - 0.004), '#4A3424', 2.2, 70);
+  }
+
+  // Outer top panel and overhanging cornice.
+  poly(g, isoQuad(x0, y0, zTop, x1, y1, zTop), wood, 255, '#8E7455', 1.2);
   isoBox(g, x0 - 0.008, y0 - 0.008, zTop, x1 + 0.008, y1 + 0.008, zTop + 0.03, {
     top: '#E4C89D',
     left: '#D2B183',
     right: '#C49A6C',
     outline: '#8E7455',
   });
-  // Open front face on the room-facing side (x = x1): dark interior back panel.
-  const fx = x1 + 0.001;
-  poly(
-    g,
-    [ip(fx, y0 + 0.02, baseZ + 0.02), ip(fx, y1 - 0.02, baseZ + 0.02), ip(fx, y1 - 0.02, zTop - 0.03), ip(fx, y0 + 0.02, zTop - 0.03)],
-    '#8F6A4A',
-    255,
-    '#7A5638',
-    1.5,
-  );
-  // 4 shelf cubby rows (bottom board + 3 dividers + top) & centre divider.
-  const boardZ = [0.05, 0.265, 0.475, 0.685];
-  for (const z of boardZ) {
-    poly(
-      g,
-      [ip(fx + 0.002, y0 + 0.01, z), ip(fx + 0.002, y1 - 0.01, z), ip(fx + 0.002, y1 - 0.01, z + 0.06), ip(fx + 0.002, y0 + 0.01, z + 0.06)],
-      '#8E7455',
-      255,
-      '#6B4C36',
-      1.2,
-    );
-    poly(
-      g,
-      [ip(fx + 0.003, y0 + 0.015, z + 0.06), ip(fx + 0.003, y1 - 0.015, z + 0.06), ip(fx + 0.003, y1 - 0.015, z + 0.08), ip(fx + 0.003, y0 + 0.015, z + 0.08)],
-      '#E4C89D',
-      210,
-    );
-  }
-  // Top fascia board under the cornice.
-  poly(
-    g,
-    [ip(fx + 0.002, y0 + 0.005, zTop - 0.05), ip(fx + 0.002, y1 - 0.005, zTop - 0.05), ip(fx + 0.002, y1 - 0.005, zTop), ip(fx + 0.002, y0 + 0.005, zTop)],
-    '#C9A97A',
-    255,
-    '#6B4C36',
-    1.2,
-  );
-  // Vertical centre divider splitting each row into two cubbies.
-  const yMid = (y0 + y1) / 2;
-  poly(
-    g,
-    [ip(fx + 0.002, yMid - 0.008, baseZ + 0.02), ip(fx + 0.002, yMid + 0.008, baseZ + 0.02), ip(fx + 0.002, yMid + 0.008, zTop - 0.05), ip(fx + 0.002, yMid - 0.008, zTop - 0.05)],
-    '#8E7455',
-    255,
-  );
-  // Short side frame trims.
-  for (const yEdge of [y0, y1]) {
-    poly(
-      g,
-      [ip(fx + 0.002, yEdge - 0.012, baseZ), ip(fx + 0.002, yEdge + 0.012, baseZ), ip(fx + 0.002, yEdge + 0.012, zTop), ip(fx + 0.002, yEdge - 0.012, zTop)],
-      '#C9A97A',
-      255,
-      '#8E7455',
-      1.2,
-    );
-  }
-  // Small brass knobs on the outer side post (open wardrobe accent).
-  for (const z of [0.3, 0.62]) {
-    const k = ip(fx + 0.006, y1 + 0.005, z);
+
+  // Front frame around the open cavity: two posts + top/bottom rails (real box thickness).
+  const frameColors = { top: '#E4C89D', left: '#D2B183', right: '#B98756', outline: '#8E7455' } as const;
+  isoBox(g, xFrontInner, y0, baseZ, x1, y0 + frameT, zTop, frameColors);
+  isoBox(g, xFrontInner, y1 - frameT, baseZ, x1, y1, zTop, frameColors);
+  isoBox(g, xFrontInner, y0 + frameT, innerTop, x1, y1 - frameT, zTop, frameColors);
+  isoBox(g, xFrontInner, y0 + frameT, baseZ, x1, y1 - frameT, shelfTops[0]!, frameColors);
+
+  // Small brass accent knobs on the outer front post.
+  for (const z of [0.36, 0.7]) {
+    const k = ip(x1 + 0.006, y1 + 0.005, z);
     g.fillColor = hexColor('#FFC940', 255);
     g.circle(k.x, k.y, 3);
     g.fill();
