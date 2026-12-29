@@ -164,3 +164,13 @@
 - 预览图：[room-blender-preview.png](./room-blender-preview.png) / [.html](./room-blender-preview.html)
 - 渲染脚本：`art-source/blender/storage/build_room.py`；资产：`art-source/renders/storage/room/storage_room_base@2x.png`、`storage_room_front@2x.png`、`storage_room_slots.json`
 - 说明：本阶段仅静态预览，尚未替换 Cocos `room-art.ts`；确认后接入并重标槽位。
+
+### 奶油粉温馨风格三版（2026-12-29 追加，待选择）
+
+| 风格 | 关键色 | 预览 |
+| --- | --- | --- |
+| p1 · 奶油草莓 | 奶油粉墙 + 浅玫粉木 + 草莓粉床品/窗帘 + 奶油粉地毯，最甜最奶 | [room-blender-p1.png](./room-blender-p1.png) |
+| p2 · 蜜桃奶油 | 杏桃奶霜墙 + 蜂蜜蜜桃木 + 蜜桃橘粉床品/窗帘 + 奶油地毯，暖橘温馨 | [room-blender-p2.png](./room-blender-p2.png) |
+| p3 · 樱花奶油 | 粉白墙 + 浅桦木色家具 + 樱花粉窗帘 + 淡紫粉床品 + 粉白地毯，清甜柔和 | [room-blender-p3.png](./room-blender-p3.png) |
+
+- 三版几何/槽位与默认版一致，仅替换配色与光照；渲染资产见 `art-source/renders/storage/room/storage_room_p{1,2,3}_*@2x.png`。

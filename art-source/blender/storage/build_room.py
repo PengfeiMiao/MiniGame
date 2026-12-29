@@ -167,66 +167,231 @@ def add_curtain_panel(name, x0, x1, y_base, z0, z1, waves, amp, mat, coll, root,
     return obj
 
 
-def setup_materials():
+STYLE_PALETTES = {
+    "default": {
+        "wall": (0.97, 0.91, 0.81),
+        "wall_accent": (0.91, 0.83, 0.70),
+        "wainscot": (0.94, 0.86, 0.74),
+        "cream": (0.97, 0.94, 0.86),
+        "cream_soft": (0.94, 0.88, 0.78),
+        "white": (0.98, 0.96, 0.92),
+        "sky": (0.57, 0.82, 0.92),
+        "sky_emit": (0.42, 0.75, 0.90),
+        "sun": (1.0, 0.78, 0.25),
+        "sun_emit": (1.0, 0.72, 0.18),
+        "cloud": (0.98, 0.96, 0.91),
+        "cloud_emit": (0.90, 0.88, 0.82),
+        "hill": (0.45, 0.68, 0.47),
+        "hill2": (0.56, 0.76, 0.52),
+        "floor_a": (0.84, 0.61, 0.36),
+        "floor_b": (0.79, 0.55, 0.30),
+        "floor_c": (0.88, 0.67, 0.42),
+        "wood": (0.79, 0.55, 0.30),
+        "wood_dark": (0.60, 0.39, 0.20),
+        "wood_light": (0.88, 0.68, 0.43),
+        "wood_inner": (0.55, 0.36, 0.19),
+        "rug": (0.92, 0.77, 0.52),
+        "rug_border": (0.76, 0.43, 0.21),
+        "rug_accent": (0.88, 0.47, 0.25),
+        "rug_cream": (0.97, 0.89, 0.70),
+        "mattress": (0.95, 0.92, 0.84),
+        "blanket": (0.34, 0.64, 0.52),
+        "blanket_trim": (0.78, 0.90, 0.78),
+        "cushion": (0.95, 0.82, 0.62),
+        "curtain": (0.91, 0.53, 0.33),
+        "curtain_light": (0.96, 0.68, 0.46),
+        "doormat": (0.78, 0.58, 0.35),
+        "doormat_stripe": (0.88, 0.74, 0.48),
+        "door": (0.66, 0.40, 0.20),
+        "plant_pot": (0.80, 0.48, 0.28),
+        "leaf": (0.24, 0.55, 0.33),
+        "book_a": (0.72, 0.30, 0.24),
+        "book_b": (0.24, 0.48, 0.58),
+    },
+    # P1 · 奶油草莓：奶油粉墙 + 玫瑰粉床品/窗帘，明亮甜美
+    "p1": {
+        "wall": (0.995, 0.925, 0.915),
+        "wall_accent": (0.945, 0.835, 0.835),
+        "wainscot": (0.975, 0.885, 0.880),
+        "cream": (0.995, 0.955, 0.925),
+        "cream_soft": (0.965, 0.895, 0.885),
+        "white": (0.995, 0.975, 0.960),
+        "floor_a": (0.925, 0.760, 0.590),
+        "floor_b": (0.885, 0.705, 0.540),
+        "floor_c": (0.955, 0.810, 0.650),
+        "wood": (0.895, 0.715, 0.555),
+        "wood_dark": (0.745, 0.550, 0.420),
+        "wood_light": (0.955, 0.810, 0.675),
+        "wood_inner": (0.735, 0.555, 0.450),
+        "door": (0.835, 0.655, 0.535),
+        "rug": (0.980, 0.850, 0.835),
+        "rug_border": (0.885, 0.570, 0.615),
+        "rug_accent": (0.945, 0.670, 0.700),
+        "rug_cream": (0.995, 0.945, 0.905),
+        "mattress": (0.995, 0.955, 0.935),
+        "blanket": (0.935, 0.605, 0.675),
+        "blanket_trim": (0.995, 0.900, 0.910),
+        "cushion": (0.970, 0.805, 0.795),
+        "curtain": (0.950, 0.630, 0.690),
+        "curtain_light": (0.990, 0.800, 0.830),
+        "doormat": (0.900, 0.690, 0.640),
+        "doormat_stripe": (0.970, 0.845, 0.805),
+        "plant_pot": (0.920, 0.640, 0.610),
+        "leaf": (0.400, 0.640, 0.450),
+        "book_a": (0.860, 0.450, 0.490),
+        "book_b": (0.550, 0.740, 0.800),
+        "sky": (0.680, 0.860, 0.950),
+        "sky_emit": (0.550, 0.790, 0.930),
+        "hill": (0.550, 0.730, 0.560),
+        "hill2": (0.680, 0.820, 0.640),
+    },
+    # P2 · 蜜桃奶油：杏桃奶霜墙 + 蜜桃橘粉床品/窗帘，暖阳下午茶感
+    "p2": {
+        "wall": (0.995, 0.930, 0.850),
+        "wall_accent": (0.955, 0.825, 0.735),
+        "wainscot": (0.980, 0.885, 0.790),
+        "cream": (0.995, 0.950, 0.890),
+        "cream_soft": (0.970, 0.895, 0.810),
+        "white": (0.995, 0.970, 0.930),
+        "floor_a": (0.930, 0.770, 0.570),
+        "floor_b": (0.885, 0.710, 0.500),
+        "floor_c": (0.960, 0.820, 0.640),
+        "wood": (0.890, 0.710, 0.495),
+        "wood_dark": (0.735, 0.540, 0.355),
+        "wood_light": (0.955, 0.810, 0.620),
+        "wood_inner": (0.725, 0.545, 0.390),
+        "door": (0.825, 0.630, 0.455),
+        "rug": (0.990, 0.865, 0.750),
+        "rug_border": (0.905, 0.585, 0.440),
+        "rug_accent": (0.955, 0.690, 0.540),
+        "rug_cream": (0.995, 0.950, 0.870),
+        "mattress": (0.995, 0.965, 0.910),
+        "blanket": (0.955, 0.680, 0.515),
+        "blanket_trim": (0.995, 0.895, 0.790),
+        "cushion": (0.985, 0.830, 0.625),
+        "curtain": (0.960, 0.665, 0.535),
+        "curtain_light": (0.990, 0.820, 0.700),
+        "doormat": (0.900, 0.700, 0.520),
+        "doormat_stripe": (0.970, 0.850, 0.710),
+        "plant_pot": (0.900, 0.640, 0.435),
+        "leaf": (0.420, 0.650, 0.430),
+        "book_a": (0.860, 0.495, 0.360),
+        "book_b": (0.470, 0.670, 0.760),
+        "sky": (0.700, 0.865, 0.925),
+        "sky_emit": (0.570, 0.790, 0.900),
+        "hill": (0.570, 0.720, 0.490),
+        "hill2": (0.690, 0.800, 0.590),
+    },
+    # P3 · 樱花奶油：粉白墙 + 樱花粉/淡紫床品，淡雅温柔
+    "p3": {
+        "wall": (0.990, 0.925, 0.940),
+        "wall_accent": (0.945, 0.825, 0.865),
+        "wainscot": (0.970, 0.875, 0.900),
+        "cream": (0.995, 0.955, 0.955),
+        "cream_soft": (0.965, 0.895, 0.910),
+        "white": (0.995, 0.975, 0.975),
+        "floor_a": (0.915, 0.805, 0.710),
+        "floor_b": (0.865, 0.745, 0.655),
+        "floor_c": (0.945, 0.845, 0.760),
+        "wood": (0.875, 0.745, 0.650),
+        "wood_dark": (0.725, 0.585, 0.520),
+        "wood_light": (0.945, 0.845, 0.785),
+        "wood_inner": (0.705, 0.575, 0.525),
+        "door": (0.825, 0.685, 0.650),
+        "rug": (0.985, 0.865, 0.900),
+        "rug_border": (0.865, 0.605, 0.730),
+        "rug_accent": (0.935, 0.725, 0.810),
+        "rug_cream": (0.995, 0.955, 0.950),
+        "mattress": (0.995, 0.960, 0.960),
+        "blanket": (0.820, 0.665, 0.845),
+        "blanket_trim": (0.975, 0.905, 0.955),
+        "cushion": (0.975, 0.825, 0.870),
+        "curtain": (0.945, 0.710, 0.815),
+        "curtain_light": (0.990, 0.845, 0.895),
+        "doormat": (0.885, 0.725, 0.765),
+        "doormat_stripe": (0.965, 0.865, 0.890),
+        "plant_pot": (0.885, 0.685, 0.705),
+        "leaf": (0.450, 0.655, 0.520),
+        "book_a": (0.805, 0.505, 0.625),
+        "book_b": (0.555, 0.665, 0.855),
+        "sky": (0.720, 0.865, 0.960),
+        "sky_emit": (0.600, 0.800, 0.940),
+        "sun": (1.0, 0.840, 0.420),
+        "sun_emit": (1.0, 0.800, 0.360),
+        "hill": (0.600, 0.750, 0.620),
+        "hill2": (0.720, 0.835, 0.680),
+    },
+}
+
+STYLE_RENDER = {
+    "default": {"world_color": (0.36, 0.31, 0.26), "world_strength": 0.78, "exposure": 0.0},
+    "p1": {"world_color": (0.46, 0.36, 0.35), "world_strength": 0.90, "exposure": 0.14},
+    "p2": {"world_color": (0.48, 0.37, 0.30), "world_strength": 0.92, "exposure": 0.12},
+    "p3": {"world_color": (0.46, 0.37, 0.40), "world_strength": 0.90, "exposure": 0.14},
+}
+
+
+def setup_materials(style="default"):
+    c = dict(STYLE_PALETTES["default"])
+    c.update(STYLE_PALETTES.get(style, {}))
     m = {}
-    # Walls / plaster
-    m["wall"] = new_material("Room_Wall", argb((0.97, 0.91, 0.81)), roughness=0.86)
-    m["wall_accent"] = new_material("Room_WallAccent", argb((0.91, 0.83, 0.70)), roughness=0.82)
-    m["wainscot"] = new_material("Room_Wainscot", argb((0.94, 0.86, 0.74)), roughness=0.70, coat=0.08)
-    m["cream"] = new_material("Room_Cream", argb((0.97, 0.94, 0.86)), roughness=0.62, coat=0.10)
-    m["cream_soft"] = new_material("Room_CreamSoft", argb((0.94, 0.88, 0.78)), roughness=0.85, sheen=0.15)
-    m["white"] = new_material("Room_White", argb((0.98, 0.96, 0.92)), roughness=0.75, sheen=0.2)
+    m["wall"] = new_material("Room_Wall", argb(c["wall"]), roughness=0.86)
+    m["wall_accent"] = new_material("Room_WallAccent", argb(c["wall_accent"]), roughness=0.82)
+    m["wainscot"] = new_material("Room_Wainscot", argb(c["wainscot"]), roughness=0.70, coat=0.08)
+    m["cream"] = new_material("Room_Cream", argb(c["cream"]), roughness=0.62, coat=0.10)
+    m["cream_soft"] = new_material("Room_CreamSoft", argb(c["cream_soft"]), roughness=0.85, sheen=0.15)
+    m["white"] = new_material("Room_White", argb(c["white"]), roughness=0.75, sheen=0.2)
     m["sky"] = new_material(
         "Room_Sky",
-        argb((0.57, 0.82, 0.92)),
+        argb(c["sky"]),
         roughness=0.4,
-        emission=argb((0.42, 0.75, 0.90)),
+        emission=argb(c["sky_emit"]),
         emission_strength=0.35,
     )
     m["sun"] = new_material(
         "Room_Sun",
-        argb((1.0, 0.78, 0.25)),
+        argb(c["sun"]),
         roughness=0.4,
-        emission=argb((1.0, 0.72, 0.18)),
+        emission=argb(c["sun_emit"]),
         emission_strength=1.1,
     )
-    m["cloud"] = new_material("Room_Cloud", argb((0.98, 0.96, 0.91)), roughness=0.7, emission=argb((0.9, 0.88, 0.82)), emission_strength=0.15)
-    m["hill"] = new_material("Room_Hill", argb((0.45, 0.68, 0.47)), roughness=0.8)
-    m["hill2"] = new_material("Room_Hill2", argb((0.56, 0.76, 0.52)), roughness=0.8)
+    m["cloud"] = new_material("Room_Cloud", argb(c["cloud"]), roughness=0.7, emission=argb(c["cloud_emit"]), emission_strength=0.15)
+    m["hill"] = new_material("Room_Hill", argb(c["hill"]), roughness=0.8)
+    m["hill2"] = new_material("Room_Hill2", argb(c["hill2"]), roughness=0.8)
 
-    # Wood family (airy honey-oak palette so the room sits in the same warm range as the icons)
-    m["floor_a"] = wood_material("Room_FloorA", (0.84, 0.61, 0.36))
-    m["floor_b"] = wood_material("Room_FloorB", (0.79, 0.55, 0.30))
-    m["floor_c"] = wood_material("Room_FloorC", (0.88, 0.67, 0.42))
-    m["wood"] = wood_material("Room_Wood", (0.79, 0.55, 0.30))
-    m["wood_dark"] = wood_material("Room_WoodDark", (0.60, 0.39, 0.20))
-    m["wood_light"] = wood_material("Room_WoodLight", (0.88, 0.68, 0.43))
-    m["wood_inner"] = wood_material("Room_WoodInner", (0.55, 0.36, 0.19))
-    m["rug"] = new_material("Room_Rug", argb((0.92, 0.77, 0.52)), roughness=0.95, sheen=0.45)
-    m["rug_border"] = new_material("Room_RugBorder", argb((0.76, 0.43, 0.21)), roughness=0.9, sheen=0.35)
-    m["rug_accent"] = new_material("Room_RugAccent", argb((0.88, 0.47, 0.25)), roughness=0.92, sheen=0.35)
-    m["rug_cream"] = new_material("Room_RugCream", argb((0.97, 0.89, 0.70)), roughness=0.92, sheen=0.4)
+    # Wood family
+    m["floor_a"] = wood_material("Room_FloorA", c["floor_a"])
+    m["floor_b"] = wood_material("Room_FloorB", c["floor_b"])
+    m["floor_c"] = wood_material("Room_FloorC", c["floor_c"])
+    m["wood"] = wood_material("Room_Wood", c["wood"])
+    m["wood_dark"] = wood_material("Room_WoodDark", c["wood_dark"])
+    m["wood_light"] = wood_material("Room_WoodLight", c["wood_light"])
+    m["wood_inner"] = wood_material("Room_WoodInner", c["wood_inner"])
+    m["rug"] = new_material("Room_Rug", argb(c["rug"]), roughness=0.95, sheen=0.45)
+    m["rug_border"] = new_material("Room_RugBorder", argb(c["rug_border"]), roughness=0.9, sheen=0.35)
+    m["rug_accent"] = new_material("Room_RugAccent", argb(c["rug_accent"]), roughness=0.92, sheen=0.35)
+    m["rug_cream"] = new_material("Room_RugCream", argb(c["rug_cream"]), roughness=0.92, sheen=0.4)
 
     # Fabric / soft goods
-    m["mattress"] = new_material("Room_Mattress", argb((0.95, 0.92, 0.84)), roughness=0.9, sheen=0.35)
-    m["blanket"] = new_material("Room_Blanket", argb((0.34, 0.64, 0.52)), roughness=0.92, sheen=0.45)
-    m["blanket_trim"] = new_material("Room_BlanketTrim", argb((0.78, 0.90, 0.78)), roughness=0.88, sheen=0.35)
-    m["cushion"] = new_material("Room_Cushion", argb((0.95, 0.82, 0.62)), roughness=0.92, sheen=0.4)
-    m["curtain"] = new_material("Room_Curtain", argb((0.91, 0.53, 0.33)), roughness=0.9, sheen=0.45)
-    m["curtain_light"] = new_material("Room_CurtainLight", argb((0.96, 0.68, 0.46)), roughness=0.9, sheen=0.45)
-    m["doormat"] = new_material("Room_Doormat", argb((0.78, 0.58, 0.35)), roughness=0.94, sheen=0.35)
-    m["doormat_stripe"] = new_material("Room_DoormatStripe", argb((0.88, 0.74, 0.48)), roughness=0.92, sheen=0.35)
-    m["door"] = new_material("Room_Door", argb((0.66, 0.40, 0.20)), roughness=0.52, coat=0.18)
+    m["mattress"] = new_material("Room_Mattress", argb(c["mattress"]), roughness=0.9, sheen=0.35)
+    m["blanket"] = new_material("Room_Blanket", argb(c["blanket"]), roughness=0.92, sheen=0.45)
+    m["blanket_trim"] = new_material("Room_BlanketTrim", argb(c["blanket_trim"]), roughness=0.88, sheen=0.35)
+    m["cushion"] = new_material("Room_Cushion", argb(c["cushion"]), roughness=0.92, sheen=0.4)
+    m["curtain"] = new_material("Room_Curtain", argb(c["curtain"]), roughness=0.9, sheen=0.45)
+    m["curtain_light"] = new_material("Room_CurtainLight", argb(c["curtain_light"]), roughness=0.9, sheen=0.45)
+    m["doormat"] = new_material("Room_Doormat", argb(c["doormat"]), roughness=0.94, sheen=0.35)
+    m["doormat_stripe"] = new_material("Room_DoormatStripe", argb(c["doormat_stripe"]), roughness=0.92, sheen=0.35)
+    m["door"] = new_material("Room_Door", argb(c["door"]), roughness=0.52, coat=0.18)
 
     # Accent / metal / orange suitcase
     m["brass"] = new_material("Room_Brass", argb((0.95, 0.66, 0.19)), roughness=0.25, metallic=0.85, coat=0.2)
     m["orange"] = new_material("Room_Orange", argb((1.0, 0.33, 0.08)), roughness=0.36, coat=0.45)
     m["orange_dark"] = new_material("Room_OrangeDark", argb((0.78, 0.22, 0.04)), roughness=0.42, coat=0.32)
     m["leather"] = new_material("Room_Leather", argb((0.34, 0.20, 0.09)), roughness=0.55, coat=0.15)
-    m["plant_pot"] = new_material("Room_PlantPot", argb((0.80, 0.48, 0.28)), roughness=0.55, coat=0.15)
-    m["leaf"] = new_material("Room_Leaf", argb((0.24, 0.55, 0.33)), roughness=0.72, coat=0.15)
-    m["book_a"] = new_material("Room_BookA", argb((0.72, 0.30, 0.24)), roughness=0.6, coat=0.15)
-    m["book_b"] = new_material("Room_BookB", argb((0.24, 0.48, 0.58)), roughness=0.6, coat=0.15)
+    m["plant_pot"] = new_material("Room_PlantPot", argb(c["plant_pot"]), roughness=0.55, coat=0.15)
+    m["leaf"] = new_material("Room_Leaf", argb(c["leaf"]), roughness=0.72, coat=0.15)
+    m["book_a"] = new_material("Room_BookA", argb(c["book_a"]), roughness=0.6, coat=0.15)
+    m["book_b"] = new_material("Room_BookB", argb(c["book_b"]), roughness=0.6, coat=0.15)
     return m
 
 
@@ -587,7 +752,7 @@ def project(cam, scene, x, y, z):
     return [round(co.x * 720.0, 2), round((1.0 - co.y) * 1280.0, 2)]
 
 
-def build_room(design_scale=425.0, origin_design=(360.0, 512.0)):
+def build_room(design_scale=425.0, origin_design=(360.0, 512.0), style="default"):
     open_studio()
     scene = bpy.context.scene
     # Projection JSON is computed in the 720x1280 design aspect; keep this aspect for all
@@ -605,7 +770,7 @@ def build_room(design_scale=425.0, origin_design=(360.0, 512.0)):
             bpy.data.collections.remove(coll)
 
     cam = setup_camera(scene, design_scale, origin_design)
-    m = setup_materials()
+    m = setup_materials(style)
     base_coll, base_root = make_layer("RoomBase")
     front_coll, front_root = make_layer("RoomFront")
 
@@ -662,7 +827,8 @@ def build_room(design_scale=425.0, origin_design=(360.0, 512.0)):
         "shelfTops": SHELF_TOPS,
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / "storage_room_slots.json").write_text(json.dumps(data, indent=2), encoding="utf8")
+    slots_name = "storage_room_slots.json" if style == "default" else f"storage_room_{style}_slots.json"
+    (OUT_DIR / slots_name).write_text(json.dumps(data, indent=2), encoding="utf8")
     print("[room] slots:", json.dumps(data["camera"]), "first slot:", out_slots[0]["screen"])
     return base_coll, front_coll, cam, scene
 
@@ -674,10 +840,11 @@ def main():
     parser.add_argument("--samples", type=int, default=48)
     parser.add_argument("--scale", type=int, default=2)
     parser.add_argument("--draft", action="store_true")
+    parser.add_argument("--style", choices=["default", "p1", "p2", "p3"], default="default")
     parser.add_argument("--no-render", action="store_true")
     args = parser.parse_args(argv)
 
-    base_coll, front_coll, cam, scene = build_room()
+    base_coll, front_coll, cam, scene = build_room(style=args.style)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 16 if args.draft else args.samples
     scene.cycles.use_denoising = True
@@ -691,13 +858,16 @@ def main():
     scene.render.image_settings.color_depth = "8"
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
+    render_cfg = STYLE_RENDER.get(args.style, STYLE_RENDER["default"])
+    scene.view_settings.exposure = render_cfg["exposure"]
     # Slightly brighter, airy world so the room reads warm like the item sprite renders.
     if scene.world is not None:
         scene.world.use_nodes = True
         bg = scene.world.node_tree.nodes.get("Background")
         if bg is not None:
-            bg.inputs["Color"].default_value = (0.36, 0.31, 0.26, 1.0)
-            bg.inputs["Strength"].default_value = 0.78
+            wc = render_cfg["world_color"]
+            bg.inputs["Color"].default_value = (wc[0], wc[1], wc[2], 1.0)
+            bg.inputs["Strength"].default_value = render_cfg["world_strength"]
     if args.no_render:
         return
 
@@ -706,13 +876,14 @@ def main():
     suffix = "@2x" if args.scale == 2 else "@1x"
     if args.draft:
         suffix = "_draft"
-    scene.render.filepath = str(OUT_DIR / f"storage_room_base{suffix}.png")
+    file_prefix = "storage_room" if args.style == "default" else f"storage_room_{args.style}"
+    scene.render.filepath = str(OUT_DIR / f"{file_prefix}_base{suffix}.png")
     bpy.ops.render.render(write_still=True)
     print("[room] rendered base", scene.render.filepath)
 
     base_coll.hide_render = True
     front_coll.hide_render = False
-    scene.render.filepath = str(OUT_DIR / f"storage_room_front{suffix}.png")
+    scene.render.filepath = str(OUT_DIR / f"{file_prefix}_front{suffix}.png")
     bpy.ops.render.render(write_still=True)
     print("[room] rendered front", scene.render.filepath)
 
