@@ -156,3 +156,11 @@
 - 预览源文件：`actionbar-style-{e,f,g}.html`，同样叠加在 `actionbar-base.png` 上并附可用/禁用小样。
 
 > **已选定（2026-12-28）：方案 E · 暖阳圆徽按钮** 已落地到 Cocos（`StorageStage.drawActionBadge()` / `buildActionBar()`；三枚 198×88 胶囊 + 浅蓝/浅金/奶油圆形图标徽章 + 橙色提示键）；实机验收截图见 `docs/testing/screenshots/storage-redesign-actionbar-active.png`、`storage-redesign-actionbar-tutorial-disabled.png`。
+
+## Blender 预渲染 3D 等距房间预览（2026-12-29，待确认接入 Cocos）
+
+针对「房间家具矢量风格与写实物品不一致、精致度不够」的解决方案预览：Blender 60° PBR 预渲染整间房间（1440×2560 透明底背景 + 前景遮挡层）+ 14 个家具槽位 JSON，静态叠加真实物品图标与顶部/底部 UI。
+
+- 预览图：[room-blender-preview.png](./room-blender-preview.png) / [.html](./room-blender-preview.html)
+- 渲染脚本：`art-source/blender/storage/build_room.py`；资产：`art-source/renders/storage/room/storage_room_base@2x.png`、`storage_room_front@2x.png`、`storage_room_slots.json`
+- 说明：本阶段仅静态预览，尚未替换 Cocos `room-art.ts`；确认后接入并重标槽位。
