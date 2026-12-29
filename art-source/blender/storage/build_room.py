@@ -340,6 +340,13 @@ def setup_materials(style="default"):
     m["wainscot"] = new_material("Room_Wainscot", argb(c["wainscot"]), roughness=0.70, coat=0.08)
     m["cream"] = new_material("Room_Cream", argb(c["cream"]), roughness=0.62, coat=0.10)
     m["cream_soft"] = new_material("Room_CreamSoft", argb(c["cream_soft"]), roughness=0.85, sheen=0.15)
+    m["wardrobe_glow"] = new_material(
+        "Room_WardrobeGlow",
+        argb(c["cream"]),
+        roughness=0.5,
+        emission=argb(c["cream"]),
+        emission_strength=0.85,
+    )
     m["white"] = new_material("Room_White", argb(c["white"]), roughness=0.75, sheen=0.2)
     m["sky"] = new_material(
         "Room_Sky",
@@ -567,8 +574,13 @@ def build_wardrobe(m, coll, root, front_coll, front_root):
     # Top board + crown.
     lbox("WardrobeTop", x0, x1, y0, y1, z_top - 0.05, z_top, m["wood"], coll, root, bevel=0.014)
     lbox("WardrobeCrown", x0 - 0.010, x1 + 0.012, y0 - 0.012, y1 + 0.012, z_top, z_top + 0.022, m["wood_light"], coll, root, bevel=0.010)
+    # Outer top trim band on the visible side face: bridges the bevel seam between side panel
+    # and top board, which otherwise reads as a dark slit from the lower 44° camera.
+    lbox("WardrobeSideTopTrim", x0 - 0.006, x1 + 0.006, y1 - 0.003, y1 + 0.008, 0.922, 0.956, m["wood_light"], coll, root, bevel=0.005)
     # Inner ceiling shadow board.
-    lbox("WardrobeInnerTop", x0 + 0.03, x1 - 0.02, y0 + 0.022, y1 - 0.022, z_top - 0.08, z_top - 0.05, m["wood_inner"], coll, root, bevel=0.006)
+    lbox("WardrobeInnerTop", x0 + 0.03, x1 - 0.02, y0 + 0.022, y1 - 0.022, z_top - 0.08, z_top - 0.05, m["wood_light"], coll, root, bevel=0.006)
+    # Subtle warm LED strip tucked under the front top rail: lifts the top compartment.
+    lbox("WardrobeLightStrip", x1 - 0.034, x1 - 0.026, y0 + 0.032, y1 - 0.032, 0.868, 0.875, m["wardrobe_glow"], coll, root, bevel=0.002)
     # Vertical divider.
     lbox("WardrobeDivider", x0 + 0.03, x1 - 0.022, 0.184, 0.196, 0.05, z_top - 0.05, m["wood"], coll, root, bevel=0.010)
     # Four real-thickness shelves (top faces at SHELF_TOPS).
@@ -725,24 +737,32 @@ def host_slots():
     return slots
 
 
-def setup_camera(scene, design_scale=425.0, origin_design=(360.0, 512.0)):
+def setup_camera(scene, design_scale=425.0, origin_design=None, elevation_deg=60.0):
     cam = scene.camera
     if cam is None or cam.data.type != "ORTHO":
         raise RuntimeError("studio camera must be ORTHO")
-    # Capture the locked studio orientation before changing position/scale.
+    # Camera basis for azimuth 45° and the requested elevation (degrees above horizontal).
+    # 60° reproduces the locked studio camera used for item sprites; lower elevations give a
+    # more eye-level, cozy room view with taller walls and shorter floor depth.
+    az = math.radians(45.0)
+    el = math.radians(elevation_deg)
+    toward = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
     cam.data.sensor_fit = "HORIZONTAL"
     cam.data.ortho_scale = 720.0 / design_scale
-    rot = cam.rotation_euler.copy()
-    base_loc = cam.location.copy()
-    basis = rot.to_matrix()
+    cam.location = toward * 24.0
+    cam.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.view_layer.update()
+    basis = cam.rotation_euler.to_matrix()
     right = basis @ Vector((1.0, 0.0, 0.0))
     up = basis @ Vector((0.0, 1.0, 0.0))
+    # Keep the room top wall edge pinned at design y≈299.5 when lowering the camera.
+    if origin_design is None:
+        origin_design = (360.0, 299.5 + design_scale * math.cos(el))
     # The studio camera frames world origin at screen centre. Shift so logical (0,0,0)
     # lands at the requested design pixel.
     shift_right = (origin_design[0] - 360.0) / design_scale
     shift_up = (640.0 - origin_design[1]) / design_scale
-    cam.location = base_loc - right * shift_right - up * shift_up
-    cam.rotation_euler = rot
+    cam.location = cam.location - right * shift_right - up * shift_up
     bpy.context.view_layer.update()
     return cam
 
@@ -752,7 +772,7 @@ def project(cam, scene, x, y, z):
     return [round(co.x * 720.0, 2), round((1.0 - co.y) * 1280.0, 2)]
 
 
-def build_room(design_scale=425.0, origin_design=(360.0, 512.0), style="default"):
+def build_room(design_scale=425.0, origin_design=None, style="default", elevation_deg=60.0, tag=""):
     open_studio()
     scene = bpy.context.scene
     # Projection JSON is computed in the 720x1280 design aspect; keep this aspect for all
@@ -769,7 +789,9 @@ def build_room(design_scale=425.0, origin_design=(360.0, 512.0), style="default"
         if coll.users == 0 or coll.name.startswith("REF_"):
             bpy.data.collections.remove(coll)
 
-    cam = setup_camera(scene, design_scale, origin_design)
+    if origin_design is None:
+        origin_design = (360.0, 299.5 + design_scale * math.cos(math.radians(elevation_deg)))
+    cam = setup_camera(scene, design_scale, origin_design, elevation_deg)
     m = setup_materials(style)
     base_coll, base_root = make_layer("RoomBase")
     front_coll, front_root = make_layer("RoomFront")
@@ -827,7 +849,11 @@ def build_room(design_scale=425.0, origin_design=(360.0, 512.0), style="default"
         "shelfTops": SHELF_TOPS,
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    slots_name = "storage_room_slots.json" if style == "default" else f"storage_room_{style}_slots.json"
+    style_prefix = "storage_room" if style == "default" else f"storage_room_{style}"
+    tag_suffix = f"_{tag}" if tag else ""
+    slots_name = f"{style_prefix}{tag_suffix}_slots.json"
+    # Include elevation in the calibration JSON for traceability.
+    data["camera"]["elevationDeg"] = elevation_deg
     (OUT_DIR / slots_name).write_text(json.dumps(data, indent=2), encoding="utf8")
     print("[room] slots:", json.dumps(data["camera"]), "first slot:", out_slots[0]["screen"])
     return base_coll, front_coll, cam, scene
@@ -841,10 +867,16 @@ def main():
     parser.add_argument("--scale", type=int, default=2)
     parser.add_argument("--draft", action="store_true")
     parser.add_argument("--style", choices=["default", "p1", "p2", "p3"], default="default")
+    parser.add_argument("--elevation", type=float, default=60.0, help="camera elevation above horizontal (deg)")
+    parser.add_argument("--tag", default="", help="optional filename tag for experiment renders")
     parser.add_argument("--no-render", action="store_true")
     args = parser.parse_args(argv)
 
-    base_coll, front_coll, cam, scene = build_room(style=args.style)
+    base_coll, front_coll, cam, scene = build_room(
+        style=args.style,
+        elevation_deg=args.elevation,
+        tag=args.tag,
+    )
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 16 if args.draft else args.samples
     scene.cycles.use_denoising = True
@@ -877,6 +909,8 @@ def main():
     if args.draft:
         suffix = "_draft"
     file_prefix = "storage_room" if args.style == "default" else f"storage_room_{args.style}"
+    if args.tag:
+        file_prefix += f"_{args.tag}"
     scene.render.filepath = str(OUT_DIR / f"{file_prefix}_base{suffix}.png")
     bpy.ops.render.render(write_still=True)
     print("[room] rendered base", scene.render.filepath)
