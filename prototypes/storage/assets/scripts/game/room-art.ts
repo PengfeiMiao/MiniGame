@@ -1,12 +1,11 @@
 import { Graphics } from 'cc';
 
-import { drawRoundRect, hexColor, PALETTE } from './theme';
+import { hexColor, PALETTE } from './theme';
 
 /**
- * Cozy single-room backdrop for the collection pre-phase.
- * Everything is drawn with Cocos Graphics primitives (rounded rects, ellipses, lines)
- * so it works on WeChat/Douyin without extra textures and can be rebuilt per level.
- * Coordinates use the same centered 720x1280 design space as StorageStage.
+ * Isometric cut-away room backdrop for the collection pre-phase (single room).
+ * Everything is drawn with Cocos Graphics polygons (floors/walls/furniture boxes) so there
+ * are no extra textures and every platform renders it identically.
  */
 
 export type RoomHostKey = 'wardrobe' | 'desk' | 'chair' | 'shelf' | 'bed';
@@ -26,7 +25,29 @@ export interface RoomVisualStyle {
   woodTint: number;
 }
 
-export const ROOM_RUG = { x: 30, y: -205, rx: 205, ry: 92 } as const;
+interface P {
+  x: number;
+  y: number;
+}
+
+// Isometric room box calibration (720x1280 centered design space).
+const O = { x: 0, y: 35 };
+const HW = 330;
+const HH = 155;
+const WALL_H = 195;
+
+function ip(x: number, y: number, z = 0): P {
+  return { x: O.x + (x - y) * HW, y: O.y - (x + y) * HH + z * WALL_H };
+}
+
+const RUG_GRID = { cx: 0.52, cy: 0.65, rx: 0.38, ry: 0.3 } as const;
+
+export const ROOM_RUG = (() => {
+  const c = ip(RUG_GRID.cx, RUG_GRID.cy);
+  return { x: c.x, y: c.y, rx: 162, ry: 78 };
+})();
+
+export const ROOM_SUITCASE_POS = { x: -246, y: -128 } as const;
 
 function makeRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -51,63 +72,52 @@ export function roomStyleFor(levelIndex: number): RoomVisualStyle {
   };
 }
 
-/** Furniture body centers & per-furniture item slots (slot = item icon centre). */
-const HOSTS_BY_VARIANT: Record<RoomHostKey, { variant: number; slots: Array<{ x: number; y: number }> }[]> = {
-  wardrobe: [
-    { variant: 0, slots: [{ x: -218, y: 156 }, { x: -162, y: 156 }] },
-    { variant: 1, slots: [{ x: 118, y: 156 }, { x: 172, y: 156 }] },
-  ],
-  shelf: [
-    {
-      variant: 0,
-      slots: [
-        { x: 119, y: 107 },
-        { x: 171, y: 107 },
-        { x: 119, y: 53 },
-        { x: 171, y: 53 },
-        { x: 119, y: -1 },
-        { x: 171, y: -1 },
-      ],
-    },
-    {
-      variant: 1,
-      slots: [
-        { x: -216, y: 107 },
-        { x: -164, y: 107 },
-        { x: -216, y: 53 },
-        { x: -164, y: 53 },
-        { x: -216, y: -1 },
-        { x: -164, y: -1 },
-      ],
-    },
-  ],
-  desk: [
-    { variant: 0, slots: [{ x: -58, y: 27 }, { x: -15, y: 27 }, { x: 28, y: 27 }] },
-    { variant: 1, slots: [{ x: -58, y: 27 }, { x: -15, y: 27 }, { x: 28, y: 27 }] },
-  ],
-  chair: [
-    { variant: 0, slots: [{ x: 68, y: -10 }] },
-    { variant: 1, slots: [{ x: 68, y: -10 }] },
-  ],
-  bed: [
-    { variant: 0, slots: [{ x: 244, y: 13 }, { x: 290, y: 13 }] },
-    { variant: 1, slots: [{ x: 244, y: 13 }, { x: 290, y: 13 }] },
-  ],
-};
-
-export function roomHostSlots(variant: number): RoomHostSlot[] {
-  const order: RoomHostKey[] = ['wardrobe', 'desk', 'chair', 'shelf', 'bed'];
+/** Item slots on furniture surfaces, projected from the isometric room grid. */
+export function roomHostSlots(_variant: number): RoomHostSlot[] {
   const out: RoomHostSlot[] = [];
-  for (const host of order) {
-    const variantData = HOSTS_BY_VARIANT[host].find((entry) => entry.variant === variant) ?? HOSTS_BY_VARIANT[host][0]!;
-    for (const slot of variantData.slots) out.push({ host, x: slot.x, y: slot.y });
+  const add = (host: RoomHostKey, x: number, y: number, z: number): void => {
+    const p = ip(x, y, z);
+    out.push({ host, x: Math.round(p.x), y: Math.round(p.y + 4) });
+  };
+  // Wardrobe top (2).
+  add('wardrobe', 0.1, 0.14, 0.64);
+  add('wardrobe', 0.1, 0.3, 0.64);
+  // Desk top (3).
+  add('desk', 0.105, 0.47, 0.33);
+  add('desk', 0.105, 0.59, 0.33);
+  add('desk', 0.105, 0.71, 0.33);
+  // Chair seat (1).
+  add('chair', 0.36, 0.64, 0.26);
+  // Shelf cubbies: 2 columns x 3 rows (6).
+  for (const z of [0.45, 0.31, 0.17]) {
+    add('shelf', 0.22, 0.185, z);
+    add('shelf', 0.34, 0.185, z);
   }
+  // Bed top (2).
+  add('bed', 0.6, 0.21, 0.22);
+  add('bed', 0.76, 0.21, 0.22);
   return out;
 }
 
+export function roomRugOutlinePoints(scale = 1): P[] {
+  const pts: P[] = [];
+  const steps = 40;
+  for (let i = 0; i < steps; i++) {
+    const a = (Math.PI * 2 * i) / steps;
+    const gx = RUG_GRID.cx + Math.cos(a) * RUG_GRID.rx * scale;
+    const gy = RUG_GRID.cy + Math.sin(a) * RUG_GRID.ry * scale;
+    pts.push(ip(gx, gy, 0.004));
+  }
+  return pts;
+}
+
 export function isOverRoomRug(x: number, y: number): boolean {
-  const dx = (x - ROOM_RUG.x) / (ROOM_RUG.rx - 8);
-  const dy = (y - ROOM_RUG.y) / (ROOM_RUG.ry - 8);
+  const sum = (O.y - y) / HH;
+  const diff = x / HW;
+  const gx = (sum + diff) / 2;
+  const gy = (sum - diff) / 2;
+  const dx = (gx - RUG_GRID.cx) / (RUG_GRID.rx * 0.96);
+  const dy = (gy - RUG_GRID.cy) / (RUG_GRID.ry * 0.96);
   return dx * dx + dy * dy <= 1;
 }
 
@@ -116,361 +126,447 @@ export function roomRugSlot(index: number, total: number): { x: number; y: numbe
   const rows = Math.max(1, Math.ceil(total / cols));
   const col = index % cols;
   const row = Math.floor(index / cols);
-  return {
-    x: ROOM_RUG.x + (col - (cols - 1) / 2) * 62,
-    y: ROOM_RUG.y + ((rows - 1) / 2 - row) * 44,
-  };
+  const u = cols === 1 ? 0 : (col - (cols - 1) / 2) / (cols === 2 ? 1 : cols === 3 ? 1.2 : cols === 4 ? 1.5 : 1.72);
+  const v = rows === 1 ? 0 : (row - (rows - 1) / 2) / (rows === 2 ? 1.25 : 1.48);
+  const p = ip(
+    RUG_GRID.cx + u * RUG_GRID.rx * 0.72,
+    RUG_GRID.cy + v * RUG_GRID.ry * 0.72,
+    0.012,
+  );
+  return { x: p.x, y: p.y };
 }
 
-export const ROOM_SUITCASE_POS = { x: -292, y: -170 } as const;
+// ------------------------------------------------------------------ drawing helpers
 
-function drawStar(g: Graphics, x: number, y: number, r: number, color: string, alpha = 255): void {
-  g.fillColor = hexColor(color, alpha);
-  for (let i = 0; i < 4; i++) {
-    const a = (Math.PI / 2) * i;
-    const dx = Math.cos(a) * r;
-    const dy = Math.sin(a) * r;
-    g.moveTo(x, y);
-    g.lineTo(x + dx * 0.35 - dy * 0.35, y + dy * 0.35 + dx * 0.35);
-    g.lineTo(x + dx, y + dy);
-    g.lineTo(x + dx * 0.35 + dy * 0.35, y + dy * 0.35 - dx * 0.35);
-    g.close();
-  }
+function poly(g: Graphics, pts: readonly P[], fill: string, alpha = 255, stroke?: string, lineWidth = 0): void {
+  if (pts.length === 0) return;
+  g.fillColor = hexColor(fill, alpha);
+  g.moveTo(pts[0]!.x, pts[0]!.y);
+  for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]!.x, pts[i]!.y);
+  g.close();
   g.fill();
+  if (stroke && lineWidth > 0) {
+    g.lineWidth = lineWidth;
+    g.strokeColor = hexColor(stroke, 255);
+    g.moveTo(pts[0]!.x, pts[0]!.y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i]!.x, pts[i]!.y);
+    g.close();
+    g.stroke();
+  }
 }
 
-export function drawRoomRug(g: Graphics, style: RoomVisualStyle): void {
-  const { x, y, rx, ry } = ROOM_RUG;
+function line(g: Graphics, a: P, b: P, color: string, width: number, alpha = 255): void {
+  g.lineWidth = width;
+  g.strokeColor = hexColor(color, alpha);
+  g.moveTo(a.x, a.y);
+  g.lineTo(b.x, b.y);
+  g.stroke();
+}
+
+function isoQuad(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): P[] {
+  return [ip(x0, y0, z0), ip(x1, y0, z0), ip(x1, y1, z0), ip(x0, y1, z0)].map((p) => p);
+}
+
+/** Isometric box: draws left-front face (y=y1), right-front face (x=x1), then top face. */
+function isoBox(
+  g: Graphics,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  colors: { top: string; left: string; right: string; outline?: string },
+): void {
+  const a = ip(x0, y1, z0);
+  const b = ip(x1, y1, z0);
+  const c = ip(x1, y1, z1);
+  const d = ip(x0, y1, z1);
+  poly(g, [a, b, c, d], colors.left, 255, colors.outline, 1.5);
+  const e = ip(x1, y0, z0);
+  const f = ip(x1, y1, z0);
+  const h = ip(x1, y1, z1);
+  const i = ip(x1, y0, z1);
+  poly(g, [e, f, h, i], colors.right, 255, colors.outline, 1.5);
+  poly(g, isoQuad(x0, y0, z1, x1, y1, z1), colors.top, 255, colors.outline, 1.5);
+}
+
+/** Draw a vertical rectangle on the left wall (x=0 plane). */
+function wallPolyLeft(y0: number, z0: number, y1: number, z1: number): P[] {
+  return [ip(0, y0, z0), ip(0, y1, z0), ip(0, y1, z1), ip(0, y0, z1)];
+}
+
+/** Draw a vertical rectangle on the right wall (y=0 plane). */
+function wallPolyRight(x0: number, z0: number, x1: number, z1: number): P[] {
+  return [ip(x0, 0, z0), ip(x1, 0, z0), ip(x1, 0, z1), ip(x0, 0, z1)];
+}
+
+function drawBackdrop(g: Graphics, style: RoomVisualStyle): void {
+  // Soft cream room-page backdrop (outside the isometric room cutaway).
+  g.fillColor = hexColor('#F7ECD9', 255);
+  g.rect(-360, -640, 720, 1280);
+  g.fill();
+  g.fillColor = hexColor('#F1E0C5', 190);
+  const spots: Array<[number, number, number]> = [
+    [-318, 300, 5],
+    [-260, 206, 4],
+    [282, 258, 5],
+    [318, 150, 4],
+    [-300, 30, 4],
+    [308, -20, 5],
+    [-260, -210, 4],
+    [246, -230, 5],
+    [330, -320, 4],
+    [-300, -350, 5],
+  ];
+  for (const [x, y, r] of spots) {
+    g.circle(x, y, r);
+    g.fill();
+  }
+  // Soft wallpaper motif faintly behind the cutaway.
+  if (style.wallpaper === 1) {
+    g.fillColor = hexColor('#EEDCC1', 150);
+    for (let i = 0; i < 8; i++) {
+      const x = -310 + (i % 4) * 200 + (i > 3 ? 90 : 0);
+      const y = 330 - Math.floor(i / 4) * 250 - (i % 2) * 90;
+      g.circle(x, y, 7);
+      g.fill();
+    }
+  }
+}
+
+function drawFloorAndWalls(g: Graphics, style: RoomVisualStyle): void {
+  // Outer wall shell thickness / top rim drawn first.
+  const backTop = ip(0, 0, 1.03);
+  const leftTop = ip(0, 1, 1.03);
+  const rightTop = ip(1, 0, 1.03);
+  // Left wall face.
+  poly(g, [ip(0, 0, 0), ip(0, 1, 0), leftTop, backTop], '#F3E3C9');
+  // Right wall face.
+  poly(g, [ip(0, 0, 0), ip(1, 0, 0), rightTop, backTop], '#FBEFDB');
+  // Wallpaper patterns (subtle lines following wall planes).
+  const patternColor = style.wallpaper === 2 ? '#E3CFAF' : '#EBD8BC';
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    line(g, ip(0, t, 0.2), ip(0, t, 0.97), patternColor, 1.5, 190);
+    line(g, ip(t, 0, 0.2), ip(t, 0, 0.97), patternColor, 1.5, 190);
+  }
+  if (style.wallpaper === 0) {
+    for (let i = 1; i < 5; i++) {
+      const z = 0.2 + i * 0.15;
+      line(g, ip(0, 0, z), ip(0, 1, z), patternColor, 1.2, 150);
+      line(g, ip(0, 0, z), ip(1, 0, z), patternColor, 1.2, 150);
+    }
+  }
+  // Lower wainscot strip on both walls.
+  poly(g, [ip(0, 0, 0), ip(0, 1, 0), ip(0, 1, 0.16), ip(0, 0, 0.16)], '#E9D4B1', 255, '#CBA97B', 1.5);
+  poly(g, [ip(0, 0, 0), ip(1, 0, 0), ip(1, 0, 0.16), ip(0, 0, 0.16)], '#F0DEBF', 255, '#CBA97B', 1.5);
+  for (let i = 1; i < 6; i++) {
+    const t = i / 6;
+    line(g, ip(0, t, 0.02), ip(0, t, 0.14), '#D9BF98', 1.2, 190);
+    line(g, ip(t, 0, 0.02), ip(t, 0, 0.14), '#DDC4A0', 1.2, 190);
+  }
+  // Wall top caps (wood trim) + corner post.
+  line(g, backTop, leftTop, '#A9784E', 10);
+  line(g, backTop, rightTop, '#B98756', 10);
+  line(g, backTop, leftTop, '#E4C89D', 2.5, 160);
+  line(g, backTop, rightTop, '#E4C89D', 2.5, 160);
+  line(g, backTop, ip(0, 0, 0), '#A9784E', 8);
+  line(g, leftTop, ip(0, 1, 0), '#B98756', 7);
+  line(g, rightTop, ip(1, 0, 0), '#C9A97A', 7);
+
+  // Floor slab thickness on the two open front edges.
+  const down = 16;
+  const l0 = ip(0, 1, 0);
+  const f0 = ip(1, 1, 0);
+  const r0 = ip(1, 0, 0);
+  poly(g, [l0, f0, { x: f0.x, y: f0.y - down }, { x: l0.x, y: l0.y - down }], '#C49A6C');
+  poly(g, [r0, f0, { x: f0.x, y: f0.y - down }, { x: r0.x, y: r0.y - down }], '#B3875B');
+  // Floor surface.
+  poly(g, [ip(0, 0, 0), ip(1, 0, 0), ip(1, 1, 0), ip(0, 1, 0)], '#E7C99E', 255, '#C9A97A', 2);
+  // Plank grid lines.
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    line(g, ip(t, 0, 0.001), ip(t, 1, 0.001), '#D6B58A', 1.5, 190);
+    line(g, ip(0, t, 0.001), ip(1, t, 0.001), '#D6B58A', 1.5, 190);
+  }
+}
+
+function drawDoorOnLeftWall(g: Graphics): void {
+  // Door on the left wall near the front-left corner; suitcase waits on the mat in front.
+  poly(g, wallPolyLeft(0.7, 0, 0.96, 0.78), '#8E7455', 255, '#6B4C36', 2);
+  poly(g, wallPolyLeft(0.73, 0.01, 0.93, 0.74), '#C99C6B', 255, '#6B4C36', 2);
+  poly(g, wallPolyLeft(0.755, 0.36, 0.905, 0.68), '#B98756', 255, '#8E7455', 1.5);
+  poly(g, wallPolyLeft(0.755, 0.06, 0.905, 0.3), '#B98756', 255, '#8E7455', 1.5);
+  const knob = ip(0, 0.755, 0.34);
+  g.fillColor = hexColor('#FFC940', 255);
+  g.circle(knob.x + 2, knob.y, 4.5);
+  g.fill();
+  g.lineWidth = 1.5;
+  g.strokeColor = hexColor('#6B4C36', 255);
+  g.circle(knob.x + 2, knob.y, 4.5);
+  g.stroke();
+  // Doormat in front of the door.
+  poly(g, isoQuad(0.06, 0.75, 0.006, 0.35, 0.97, 0.006), '#E9B874', 255, '#C9863D', 2);
+  poly(g, isoQuad(0.11, 0.79, 0.008, 0.3, 0.93, 0.008), '#F8DFB4', 190);
+}
+
+function drawWindowOnRightWall(g: Graphics, style: RoomVisualStyle): void {
+  const curtainColors = ['#FFB07A', '#FFD27A', '#9FD8C4'] as const;
+  const curtain = curtainColors[style.curtain % curtainColors.length]!;
+  // Frame + sky glass.
+  poly(g, wallPolyRight(0.48, 0.33, 0.86, 0.9), '#8E7455', 255, '#6B4C36', 2);
+  poly(g, wallPolyRight(0.51, 0.37, 0.83, 0.86), '#BEE5F2', 255);
+  // Sun + cloud + hills inside the glass plane.
+  const sun = ip(0.72, 0, 0.72);
+  g.fillColor = hexColor('#FFE08A', 250);
+  g.circle(sun.x, sun.y, 14);
+  g.fill();
+  const cloud = ip(0.6, 0, 0.76);
+  g.fillColor = hexColor('#FFFFFF', 205);
+  g.ellipse(cloud.x, cloud.y, 15, 6.5);
+  g.ellipse(cloud.x + 10, cloud.y + 4, 11, 5.5);
+  g.fill();
+  poly(g, wallPolyRight(0.51, 0.37, 0.66, 0.5), '#9FD4B7', 215);
+  poly(g, wallPolyRight(0.66, 0.37, 0.83, 0.45), '#8DC6A7', 215);
+  // Mullions.
+  line(g, ip(0.67, 0, 0.37), ip(0.67, 0, 0.86), '#FFFCF5', 4, 240);
+  line(g, ip(0.51, 0, 0.62), ip(0.83, 0, 0.62), '#FFFCF5', 4, 240);
+  // Curtains on both sides of the window frame.
+  poly(g, wallPolyRight(0.44, 0.29, 0.54, 0.92), curtain, 255, '#C97B45', 1.5);
+  poly(g, wallPolyRight(0.8, 0.29, 0.9, 0.92), curtain, 255, '#C97B45', 1.5);
+  line(g, ip(0.42, 0, 0.93), ip(0.92, 0, 0.93), '#8E7455', 4);
+  const rodL = ip(0.41, 0, 0.93);
+  const rodR = ip(0.93, 0, 0.93);
+  g.fillColor = hexColor('#FFC940', 255);
+  g.circle(rodL.x, rodL.y, 5);
+  g.circle(rodR.x, rodR.y, 5);
+  g.fill();
+  // Sill.
+  poly(g, wallPolyRight(0.46, 0.29, 0.88, 0.33), '#C9A97A', 255, '#8E7455', 1.5);
+}
+
+function drawRug(g: Graphics, style: RoomVisualStyle): void {
   const palettes = [
     { outer: '#E7A15A', inner: '#F6CE8F', rim: '#FFE3AC', accent: '#FFF7E2' },
     { outer: '#E29386', inner: '#F7D0BF', rim: '#FFE7D8', accent: '#FFF7EE' },
     { outer: '#5E9C83', inner: '#D9EBD5', rim: '#F5F1D8', accent: '#FFF8E3' },
   ] as const;
   const pal = palettes[style.rug % palettes.length]!;
-  // Soft contact shadow.
-  g.fillColor = hexColor('#2B211A', 30);
-  g.ellipse(x, y - 8, rx + 5, ry + 5);
-  g.fill();
-  // Outer + inner body.
-  g.fillColor = hexColor(pal.outer, 255);
-  g.ellipse(x, y, rx, ry);
-  g.fill();
-  g.lineWidth = 5;
+  // Soft drop shadow on the floor.
+  const shadow: P[] = [];
+  for (let i = 0; i < 40; i++) {
+    const a = (Math.PI * 2 * i) / 40;
+    shadow.push(ip(RUG_GRID.cx + Math.cos(a) * RUG_GRID.rx, RUG_GRID.cy + Math.sin(a) * RUG_GRID.ry, 0.002));
+  }
+  poly(g, shadow.map((p) => ({ x: p.x, y: p.y - 7 })), '#2B211A', 25);
+  poly(g, roomRugOutlinePoints(1), pal.outer, 255, PALETTE.brown, 0);
+  // Brown outline.
+  const outline = roomRugOutlinePoints(1);
+  g.lineWidth = 4;
   g.strokeColor = hexColor(PALETTE.brown, 190);
-  g.ellipse(x, y, rx, ry);
+  g.moveTo(outline[0]!.x, outline[0]!.y);
+  for (let i = 1; i < outline.length; i++) g.lineTo(outline[i]!.x, outline[i]!.y);
+  g.close();
   g.stroke();
-  g.fillColor = hexColor(pal.inner, 255);
-  g.ellipse(x, y, rx - 20, ry - 18);
-  g.fill();
+  poly(g, roomRugOutlinePoints(0.86), pal.inner, 255);
   // Stitched rim dots.
-  for (let i = 0; i < 30; i++) {
-    const a = (Math.PI * 2 * i) / 30;
+  for (let i = 0; i < 28; i++) {
+    const a = (Math.PI * 2 * i) / 28;
+    const p = ip(
+      RUG_GRID.cx + Math.cos(a) * RUG_GRID.rx * 0.93,
+      RUG_GRID.cy + Math.sin(a) * RUG_GRID.ry * 0.93,
+      0.006,
+    );
     g.fillColor = hexColor(pal.rim, 235);
-    g.circle(x + Math.cos(a) * (rx - 11), y + Math.sin(a) * (ry - 10), 2.6);
+    g.circle(p.x, p.y, 2.4);
     g.fill();
   }
-  // Soft centre diamond weave.
-  g.lineWidth = 2.4;
-  g.strokeColor = hexColor(pal.accent, 130);
-  g.ellipse(x, y, rx - 44, ry - 36);
-  g.stroke();
-  for (const dx of [-118, 0, 118]) {
-    const px = x + dx;
-    const py = y;
-    const r = 12;
-    g.moveTo(px, py + r);
-    g.lineTo(px + r * 1.5, py);
-    g.lineTo(px, py - r);
-    g.lineTo(px - r * 1.5, py);
-    g.close();
+  // Inner diamond weave accent.
+  for (const [gx, gy] of [[0.36, 0.65], [0.52, 0.58], [0.68, 0.65], [0.52, 0.73]] as const) {
+    const p = ip(gx, gy, 0.008);
+    g.fillColor = hexColor(pal.accent, 115);
+    g.circle(p.x, p.y, 7);
+    g.fill();
   }
-  g.fillColor = hexColor(pal.accent, 65);
-  g.fill();
 }
 
-function drawDoor(g: Graphics): void {
-  // Doorway on the back-left wall, suitcase sits on the floor in front of it.
-  const x = -305;
-  const bottom = -72;
-  const w = 92;
-  const h = 228;
-  const top = bottom + h;
-  drawRoundRect(g, x - w / 2 - 8, bottom, w + 16, h + 8, 8, '#8E7455', 255);
-  drawRoundRect(g, x - w / 2, bottom, w, h, 5, '#C99C6B', 255, '#6B4C36', 255, 2.5);
-  drawRoundRect(g, x - w / 2 + 12, bottom + h - 94, w - 24, 76, 8, '#B98756', 255, '#8E7455', 255, 2);
-  drawRoundRect(g, x - w / 2 + 12, bottom + 18, w - 24, 98, 8, '#B98756', 255, '#8E7455', 255, 2);
-  g.fillColor = hexColor('#FFC940', 255);
-  g.circle(x + w / 2 - 18, bottom + 110, 6);
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeColor = hexColor('#6B4C36', 255);
-  g.circle(x + w / 2 - 18, bottom + 110, 6);
-  g.stroke();
-  // Doormat on the floor.
-  g.fillColor = hexColor('#E8C79A', 255);
-  g.ellipse(x + 12, -112, 66, 20);
-  g.fill();
-  g.lineWidth = 3;
-  g.strokeColor = hexColor('#C99C6B', 255);
-  g.ellipse(x + 12, -112, 66, 20);
-  g.stroke();
-  g.fillColor = hexColor('#FFF4E1', 170);
-  g.ellipse(x + 12, -112, 42, 11);
-  g.fill();
-  // tiny threshold sign.
-  void top;
-}
-
-function drawWindow(g: Graphics, style: RoomVisualStyle): void {
-  const x = 0;
-  const y = 196;
-  const w = 152;
-  const h = 102;
-  const curtainColors = ['#FFB07A', '#FFD27A', '#9FD8C4'] as const;
-  const curtain = curtainColors[style.curtain % curtainColors.length]!;
-  // Rod.
-  drawRoundRect(g, x - w / 2 - 34, y + h / 2 + 10, w + 68, 8, 4, '#8E7455', 255);
-  g.fillColor = hexColor('#FFC940', 255);
-  g.circle(x - w / 2 - 36, y + h / 2 + 14, 6);
-  g.circle(x + w / 2 + 36, y + h / 2 + 14, 6);
-  g.fill();
-  // Frame + glass.
-  drawRoundRect(g, x - w / 2 - 7, y - h / 2 - 7, w + 14, h + 14, 12, '#8E7455', 255);
-  drawRoundRect(g, x - w / 2, y - h / 2, w, h, 7, '#BEE5F2', 255);
-  // Sky: soft sun + cloud.
-  g.fillColor = hexColor('#FFE08A', 245);
-  g.circle(x + 32, y + 18, 16);
-  g.fill();
-  g.fillColor = hexColor('#FFFFFF', 200);
-  g.ellipse(x - 38, y + 17, 19, 9);
-  g.ellipse(x - 22, y + 22, 14, 8);
-  g.fill();
-  // Hills.
-  g.fillColor = hexColor('#9FD4B7', 200);
-  g.ellipse(x - 38, y - h / 2 + 12, 44, 22);
-  g.ellipse(x + 36, y - h / 2 + 10, 48, 24);
-  g.fill();
-  // Mullions.
-  g.lineWidth = 5;
-  g.strokeColor = hexColor('#FFFCF5', 245);
-  g.moveTo(x, y - h / 2);
-  g.lineTo(x, y + h / 2);
-  g.moveTo(x - w / 2, y + 4);
-  g.lineTo(x + w / 2, y + 4);
-  g.stroke();
-  // Curtains.
-  drawRoundRect(g, x - w / 2 - 24, y - h / 2 - 6, 26, h + 20, 13, curtain, 255, '#C97B45', 160, 2);
-  drawRoundRect(g, x + w / 2 - 2, y - h / 2 - 6, 26, h + 20, 13, curtain, 255, '#C97B45', 160, 2);
-  g.lineWidth = 2;
-  g.strokeColor = hexColor('#FFF7E2', 130);
-  for (const dx of [-16, -10, 10, 16]) {
-    const cx = x + dx * (w / 100);
-    g.moveTo(cx, y + h / 2 + 6);
-    g.lineTo(cx, y - h / 2);
+function drawWardrobe(g: Graphics, woodTint: number): void {
+  const wood = woodTint === 0 ? '#D9BA8C' : '#DEC29A';
+  isoBox(g, 0.02, 0.06, 0, 0.18, 0.38, 0.62, {
+    top: wood,
+    left: '#C9A97A',
+    right: '#B98756',
+    outline: '#8E7455',
+  });
+  // Top cornice.
+  isoBox(g, 0.015, 0.05, 0.62, 0.185, 0.39, 0.65, {
+    top: '#E4C89D',
+    left: '#D2B183',
+    right: '#C49A6C',
+    outline: '#8E7455',
+  });
+  // Doors on the room-facing right face (x=0.181).
+  for (const [y0, y1] of [[0.09, 0.21], [0.23, 0.35]] as const) {
+    poly(
+      g,
+      [ip(0.181, y0, 0.1), ip(0.181, y1, 0.1), ip(0.181, y1, 0.56), ip(0.181, y0, 0.56)],
+      '#D4B183',
+      255,
+      '#8E7455',
+      1.5,
+    );
+    poly(
+      g,
+      [ip(0.182, y0 + 0.015, 0.15), ip(0.182, y1 - 0.015, 0.15), ip(0.182, y1 - 0.015, 0.51), ip(0.182, y0 + 0.015, 0.51)],
+      '#E3C79E',
+      150,
+    );
   }
-  g.stroke();
-  // Sill.
-  drawRoundRect(g, x - w / 2 - 16, y - h / 2 - 18, w + 32, 14, 7, '#C9A97A', 255, '#8E7455', 255, 2);
-}
-
-function drawWardrobe(g: Graphics, x: number, tint: number): void {
-  const bottom = -70;
-  const h = 200;
-  const top = bottom + h;
-  const w = 120;
-  const wood = tint === 0 ? '#C9A97A' : '#D2B183';
-  g.fillColor = hexColor('#2B211A', 26);
-  g.ellipse(x, bottom - 1, w / 2 + 4, 9);
-  g.fill();
-  drawRoundRect(g, x - w / 2 - 6, top - 12, w + 12, 18, 6, '#8E7455', 255);
-  drawRoundRect(g, x - w / 2, bottom, w, h, 10, wood, 255, '#6B4C36', 255, 3);
-  drawRoundRect(g, x - w / 2 + 2, bottom + 8, w - 4, 12, 4, '#8E7455', 255);
-  // Double doors.
-  drawRoundRect(g, x - w / 2 + 9, bottom + 26, w / 2 - 12, h - 42, 7, '#D8BC91', 255, '#8E7455', 255, 2);
-  drawRoundRect(g, x + 3, bottom + 26, w / 2 - 12, h - 42, 7, '#D8BC91', 255, '#8E7455', 255, 2);
-  drawRoundRect(g, x - w / 2 + 17, bottom + 36, w / 2 - 28, h - 62, 5, '#FFF1D9', 48);
-  drawRoundRect(g, x + 11, bottom + 36, w / 2 - 28, h - 62, 5, '#FFF1D9', 48);
-  g.fillColor = hexColor('#FFC940', 255);
-  g.circle(x - 6, bottom + 102, 4.5);
-  g.circle(x + 6, bottom + 102, 4.5);
-  g.fill();
-  g.lineWidth = 1.5;
-  g.strokeColor = hexColor('#6B4C36', 255);
-  g.circle(x - 6, bottom + 102, 4.5);
-  g.circle(x + 6, bottom + 102, 4.5);
-  g.stroke();
-  // Feet.
-  drawRoundRect(g, x - w / 2 + 10, bottom - 7, 16, 10, 3, '#6B4C36', 255);
-  drawRoundRect(g, x + w / 2 - 26, bottom - 7, 16, 10, 3, '#6B4C36', 255);
-}
-
-function drawShelf(g: Graphics, x: number, tint: number): void {
-  const bottom = -70;
-  const h = 200;
-  const top = bottom + h;
-  const w = 120;
-  const body = tint === 0 ? '#D5B486' : '#DCC09A';
-  g.fillColor = hexColor('#2B211A', 26);
-  g.ellipse(x, bottom - 1, w / 2 + 4, 9);
-  g.fill();
-  drawRoundRect(g, x - w / 2, bottom, w, h, 10, body, 255, '#6B4C36', 255, 3);
-  drawRoundRect(g, x - w / 2 + 8, bottom + 8, w - 16, h - 22, 5, '#A9784E', 255);
-  // Three shelf boards at y = 80, 26, -28 (item slots sit on b+4).
-  for (const boardY of [80, 26, -28]) {
-    drawRoundRect(g, x - w / 2 + 5, boardY - 4, w - 10, 9, 4, '#8E7455', 255);
-    drawRoundRect(g, x - w / 2 + 10, boardY + 1, w - 20, 2.5, 1.2, '#E4C89D', 170);
+  for (const y of [0.208, 0.232]) {
+    const k = ip(0.19, y, 0.33);
+    g.fillColor = hexColor('#FFC940', 255);
+    g.circle(k.x, k.y, 3.5);
+    g.fill();
+    g.lineWidth = 1.2;
+    g.strokeColor = hexColor('#6B4C36', 255);
+    g.circle(k.x, k.y, 3.5);
+    g.stroke();
   }
-  // Side posts.
-  drawRoundRect(g, x - w / 2 + 2, bottom + 4, 7, h - 10, 3, '#8E7455', 255);
-  drawRoundRect(g, x + w / 2 - 9, bottom + 4, 7, h - 10, 3, '#8E7455', 255);
-  // Top ornament (small curled plant / box).
-  g.fillColor = hexColor('#FFC940', 255);
-  g.circle(x - w / 2 + 18, top + 10, 8);
-  g.fill();
-  g.fillColor = hexColor('#6FA98F', 255);
-  g.ellipse(x + w / 2 - 22, top + 13, 11, 6);
-  g.ellipse(x + w / 2 - 12, top + 16, 9, 5);
-  g.fill();
 }
 
-function drawDesk(g: Graphics, tint: number): void {
-  const x = -15;
-  const bottom = -70;
-  const top = 0;
-  const w = 150;
-  const wood = tint === 0 ? '#C9A97A' : '#D4B183';
-  g.fillColor = hexColor('#2B211A', 26);
-  g.ellipse(x, bottom - 1, w / 2 + 4, 8);
-  g.fill();
-  // Legs.
-  drawRoundRect(g, x - w / 2 + 8, bottom, 13, 58, 4, '#8E7455', 255);
-  drawRoundRect(g, x + w / 2 - 21, bottom, 13, 58, 4, '#8E7455', 255);
-  // Drawer pedestal (right).
-  drawRoundRect(g, x + 8, bottom + 9, 58, 45, 6, wood, 255, '#6B4C36', 255, 2.5);
-  drawRoundRect(g, x + 14, bottom + 28, 46, 7, 3, '#FFC940', 255);
-  g.fillColor = hexColor('#FFC940', 255);
-  g.circle(x + 37, bottom + 21, 4.5);
-  g.fill();
-  // Desktop.
-  drawRoundRect(g, x - w / 2 - 5, top - 4, w + 10, 15, 6, '#B98756', 255, '#6B4C36', 255, 2.5);
-  drawRoundRect(g, x - w / 2 + 2, top + 1, w - 4, 4, 2, '#E4C89D', 150);
-}
-
-function drawChair(g: Graphics): void {
-  const x = 68;
-  const bottom = -70;
-  const seatY = -35;
-  g.fillColor = hexColor('#2B211A', 24);
-  g.ellipse(x, bottom - 1, 25, 6);
-  g.fill();
-  // Backrest (slightly tilted side profile).
-  drawRoundRect(g, x - 22, seatY + 5, 14, 44, 6, '#B98756', 255, '#6B4C36', 255, 2.5);
-  // Legs.
-  drawRoundRect(g, x - 17, bottom, 7, 36, 3, '#8E7455', 255);
-  drawRoundRect(g, x + 11, bottom, 7, 36, 3, '#8E7455', 255);
-  // Seat.
-  drawRoundRect(g, x - 24, seatY - 6, 48, 14, 6, '#D5B486', 255, '#6B4C36', 255, 2.5);
-  drawRoundRect(g, x - 18, seatY + 2, 36, 4, 2, '#FFE9C5', 120);
+function drawShelf(g: Graphics, woodTint: number): void {
+  const wood = woodTint === 0 ? '#D8B487' : '#DDC09A';
+  isoBox(g, 0.14, 0.03, 0, 0.42, 0.18, 0.58, {
+    top: wood,
+    left: '#C9A97A',
+    right: '#B58558',
+    outline: '#8E7455',
+  });
+  // Open cubbies on the room-facing left/front face (y=0.181).
+  for (const [z0, z1] of [[0.04, 0.1], [0.24, 0.38], [0.38, 0.52]] as const) {
+    // Only the three item cubbies + lower plinth need dark interiors.
+    if (z0 === 0.04) continue;
+    poly(
+      g,
+      [ip(0.17, 0.182, z0), ip(0.39, 0.182, z0), ip(0.39, 0.182, z1), ip(0.17, 0.182, z1)],
+      '#8F6A4A',
+      255,
+      '#7A5638',
+      1.2,
+    );
+  }
+  poly(
+    g,
+    [ip(0.17, 0.182, 0.1), ip(0.39, 0.182, 0.1), ip(0.39, 0.182, 0.24), ip(0.17, 0.182, 0.24)],
+    '#946F4D',
+    255,
+    '#7A5638',
+    1.2,
+  );
+  // Shelf boards.
+  for (const z of [0.24, 0.38, 0.52]) {
+    line(g, ip(0.14, 0.185, z), ip(0.42, 0.185, z), '#8E7455', 4);
+  }
 }
 
 function drawBed(g: Graphics, style: RoomVisualStyle): void {
-  const x = 270;
-  const bottom = -70;
-  const w = 118;
   const blanketColors = ['#FFB07A', '#F3A6A0', '#8ED3B8'] as const;
   const blanket = blanketColors[style.blanket % blanketColors.length]!;
-  g.fillColor = hexColor('#2B211A', 26);
-  g.ellipse(x, bottom - 1, w / 2 + 4, 9);
-  g.fill();
-  // Frame + legs.
-  drawRoundRect(g, x - w / 2, bottom, w, 18, 5, '#8E7455', 255, '#6B4C36', 255, 2.5);
-  drawRoundRect(g, x - w / 2 + 8, bottom - 6, 14, 10, 3, '#6B4C36', 255);
-  drawRoundRect(g, x + w / 2 - 22, bottom - 6, 14, 10, 3, '#6B4C36', 255);
-  // Headboard at the far right.
-  drawRoundRect(g, x + w / 2 - 10, bottom + 8, 20, 64, 8, '#B98756', 255, '#6B4C36', 255, 2.5);
+  // Base frame.
+  isoBox(g, 0.44, 0.07, 0, 0.86, 0.36, 0.1, {
+    top: '#B98756',
+    left: '#8E7455',
+    right: '#7A5638',
+    outline: '#6B4C36',
+  });
   // Mattress.
-  drawRoundRect(g, x - w / 2 + 4, bottom + 15, w - 18, 38, 10, '#FFF6E8', 255, '#8E7455', 255, 2);
-  // Blanket.
-  drawRoundRect(g, x - w / 2 + 6, bottom + 19, 68, 34, 9, blanket, 255, '#C97B45', 170, 2);
-  drawRoundRect(g, x - w / 2 + 10, bottom + 22, 60, 6, 3, '#FFF7E2', 120);
+  isoBox(g, 0.45, 0.08, 0.1, 0.85, 0.35, 0.19, {
+    top: '#FFF6E8',
+    left: '#EADBC4',
+    right: '#DCC7A8',
+    outline: '#C9A97A',
+  });
+  // Blanket top overlay.
+  poly(g, isoQuad(0.57, 0.085, 0.196, 0.845, 0.345, 0.196), blanket, 255, '#C97B45', 1.5);
+  poly(g, isoQuad(0.57, 0.085, 0.198, 0.6, 0.345, 0.198), '#FFF7E2', 115);
   // Pillow.
-  drawRoundRect(g, x + w / 2 - 48, bottom + 30, 34, 20, 8, '#FFFFFF', 255, '#D9C7AD', 255, 1.8);
+  isoBox(g, 0.48, 0.12, 0.19, 0.56, 0.31, 0.235, {
+    top: '#FFFFFF',
+    left: '#F2EADB',
+    right: '#E4D7C3',
+    outline: '#D9C7AD',
+  });
+  // Headboard at the right end.
+  isoBox(g, 0.86, 0.05, 0, 0.885, 0.37, 0.44, {
+    top: '#D9BA8C',
+    left: '#B98756',
+    right: '#A9784E',
+    outline: '#6B4C36',
+  });
+}
+
+function drawDesk(g: Graphics, woodTint: number): void {
+  const wood = woodTint === 0 ? '#C99C6B' : '#D2A878';
+  // Legs (back pair + front pair).
+  for (const [x, y] of [[0.03, 0.43], [0.19, 0.43], [0.03, 0.75], [0.19, 0.75]] as const) {
+    line(g, ip(x, y, 0), ip(x, y, 0.26), '#8E7455', 7);
+  }
+  // Drawer box under the top front-left side.
+  isoBox(g, 0.04, 0.59, 0.11, 0.19, 0.75, 0.26, {
+    top: '#C9A97A',
+    left: '#B98756',
+    right: '#A9784E',
+    outline: '#8E7455',
+  });
+  const knob = ip(0.19, 0.67, 0.18);
+  g.fillColor = hexColor('#FFC940', 255);
+  g.circle(knob.x, knob.y, 3.5);
+  g.fill();
+  g.lineWidth = 1.2;
+  g.strokeColor = hexColor('#6B4C36', 255);
+  g.circle(knob.x, knob.y, 3.5);
+  g.stroke();
+  // Desktop.
+  isoBox(g, 0.02, 0.42, 0.26, 0.2, 0.76, 0.3, {
+    top: wood,
+    left: '#B98756',
+    right: '#A9784E',
+    outline: '#6B4C36',
+  });
+}
+
+function drawChair(g: Graphics): void {
+  // Seat.
+  isoBox(g, 0.3, 0.58, 0.14, 0.42, 0.7, 0.21, {
+    top: '#D5B486',
+    left: '#B98756',
+    right: '#A9784E',
+    outline: '#6B4C36',
+  });
+  // Backrest (rear side of the seat, toward the desk).
+  isoBox(g, 0.3, 0.58, 0.21, 0.42, 0.61, 0.42, {
+    top: '#D9BA8C',
+    left: '#C9A97A',
+    right: '#B58558',
+    outline: '#6B4C36',
+  });
+  // Four legs.
+  for (const [x, y] of [[0.31, 0.59], [0.41, 0.59], [0.31, 0.69], [0.41, 0.69]] as const) {
+    line(g, ip(x, y, 0), ip(x, y, 0.14), '#8E7455', 5);
+  }
 }
 
 export function drawRoomBackground(g: Graphics, style: RoomVisualStyle): void {
-  const variant = style.variant;
-  const woodTint = style.woodTint;
-  // Wall.
-  g.fillColor = hexColor('#F8ECD8', 255);
-  g.rect(-360, -86, 720, 726);
-  g.fill();
-  // Wallpaper pattern.
-  if (style.wallpaper === 0) {
-    g.fillColor = hexColor('#EFDDC1', 210);
-    for (let row = 0; row < 10; row++) {
-      for (let col = 0; col < 9; col++) {
-        const px = -330 + col * 82 + (row % 2) * 41;
-        const py = -40 + row * 58;
-        if (py > 500) continue;
-        g.circle(px, py, 4.2);
-        g.fill();
-      }
-    }
-  } else if (style.wallpaper === 1) {
-    for (let row = 0; row < 10; row++) {
-      for (let col = 0; col < 8; col++) {
-        const px = -310 + col * 88 + (row % 2) * 44;
-        const py = -28 + row * 62;
-        if (py > 500) continue;
-        drawStar(g, px, py, 7, '#EED9B8', 205);
-      }
-    }
-  } else {
-    g.lineWidth = 2;
-    g.strokeColor = hexColor('#F0E1C8', 220);
-    for (let x = -342; x <= 342; x += 44) {
-      g.moveTo(x, -86);
-      g.lineTo(x, 540);
-    }
-    g.stroke();
-  }
-  // Baseboard.
-  drawRoundRect(g, -360, -100, 720, 20, 0, '#C9A97A', 255);
-  drawRoundRect(g, -360, -84, 720, 5, 0, '#E4C89D', 205);
-  // Wooden floor.
-  g.fillColor = hexColor('#D8B07D', 255);
-  g.rect(-360, -640, 720, 542);
-  g.fill();
-  g.fillColor = hexColor('#CFA571', 180);
-  for (let i = 0; i < 14; i++) {
-    const y = -118 - i * 42;
-    g.rect(-360, y, 720, 2.5);
-    g.fill();
-  }
-  g.fillColor = hexColor('#C79B66', 150);
-  for (let row = 0; row < 13; row++) {
-    const y = -104 - row * 42;
-    for (let col = 0; col < 5; col++) {
-      const x = -320 + col * 160 + (row % 2) * 80;
-      g.rect(x, y - 34, 2, 32);
-      g.fill();
-    }
-  }
-  // Warm floor light patch from window.
-  g.fillColor = hexColor('#FFF3CC', 42);
-  g.ellipse(25, -160, 235, 88);
-  g.fill();
-  drawDoor(g);
-  drawWindow(g, style);
-  drawRoomRug(g, style);
-  if (variant === 0) {
-    drawWardrobe(g, -190, woodTint);
-    drawShelf(g, 145, woodTint);
-  } else {
-    drawShelf(g, -190, woodTint);
-    drawWardrobe(g, 145, woodTint);
-  }
-  drawDesk(g, woodTint);
-  drawChair(g);
+  drawBackdrop(g, style);
+  drawFloorAndWalls(g, style);
+  drawDoorOnLeftWall(g);
+  drawWindowOnRightWall(g, style);
+  drawRug(g, style);
+  // Furniture ordered far → near (smaller x+y first).
+  drawShelf(g, style.woodTint);
+  drawWardrobe(g, style.woodTint);
   drawBed(g, style);
+  drawDesk(g, style.woodTint);
+  drawChair(g);
 }

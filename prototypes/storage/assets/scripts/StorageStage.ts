@@ -82,6 +82,7 @@ import {
   drawRoomBackground,
   isOverRoomRug,
   roomHostSlots,
+  roomRugOutlinePoints,
   roomRugSlot,
   roomStyleFor,
   ROOM_RUG,
@@ -2015,12 +2016,17 @@ export class StorageStage extends Component {
     // Rug highlight shown while dragging over the rug.
     const glow = makeNode('RoomRugGlow', this.roomLayer, 0, 0, 0, 0);
     const gg = glow.addComponent(Graphics);
-    gg.fillColor = hexColor('#FFE9A8', 45);
-    gg.ellipse(ROOM_RUG.x, ROOM_RUG.y, ROOM_RUG.rx + 4, ROOM_RUG.ry + 4);
+    const glowPts = roomRugOutlinePoints(1.03);
+    gg.fillColor = hexColor('#FFE9A8', 52);
+    gg.moveTo(glowPts[0]!.x, glowPts[0]!.y);
+    for (let i = 1; i < glowPts.length; i++) gg.lineTo(glowPts[i]!.x, glowPts[i]!.y);
+    gg.close();
     gg.fill();
     gg.lineWidth = 6;
     gg.strokeColor = hexColor('#FFD45A', 255);
-    gg.ellipse(ROOM_RUG.x, ROOM_RUG.y, ROOM_RUG.rx + 4, ROOM_RUG.ry + 4);
+    gg.moveTo(glowPts[0]!.x, glowPts[0]!.y);
+    for (let i = 1; i < glowPts.length; i++) gg.lineTo(glowPts[i]!.x, glowPts[i]!.y);
+    gg.close();
     gg.stroke();
     glow.active = false;
     this.roomRugGlow = glow;
