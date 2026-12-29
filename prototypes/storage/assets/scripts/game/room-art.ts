@@ -86,15 +86,15 @@ export function roomHostSlots(_variant: number): RoomHostSlot[] {
   };
   // Corner open wardrobe: 2 columns x 4 shelf rows (8) inside the cubbies.
   for (const z of [0.16, 0.37, 0.58, 0.79]) {
-    add('wardrobe', 0.29, 0.11, z);
-    add('wardrobe', 0.29, 0.27, z);
+    add('wardrobe', 0.215, 0.11, z);
+    add('wardrobe', 0.215, 0.27, z);
   }
-  // Desk top (3).
-  add('desk', 0.105, 0.47, 0.33);
-  add('desk', 0.105, 0.59, 0.33);
-  add('desk', 0.105, 0.71, 0.33);
-  // Chair seat (1).
-  add('chair', 0.36, 0.64, 0.26);
+  // Desk top (3), now flush to the wardrobe on the right along the left wall.
+  add('desk', 0.105, 0.41, 0.33);
+  add('desk', 0.105, 0.52, 0.33);
+  add('desk', 0.105, 0.63, 0.33);
+  // Chair seat (1), pulled up in front of the desk.
+  add('chair', 0.36, 0.52, 0.26);
   // Bed top (2).
   add('bed', 0.6, 0.21, 0.22);
   add('bed', 0.76, 0.21, 0.22);
@@ -488,8 +488,9 @@ function drawRoundRectFallback(
 function drawWardrobe(g: Graphics, woodTint: number): void {
   // Open corner wardrobe (no doors) with 4 layers of shelf cubbies, 2 columns per layer.
   const wood = woodTint === 0 ? '#D9BA8C' : '#DEC29A';
-  const x0 = 0.03;
-  const x1 = 0.27;
+  // Depth matches the desk exactly (x 0.02..0.20) and sits in the back-left corner.
+  const x0 = 0.02;
+  const x1 = 0.2;
   const y0 = 0.04;
   const y1 = 0.34;
   const zTop = 0.95;
@@ -659,18 +660,18 @@ function drawBed(g: Graphics, style: RoomVisualStyle): void {
 
 function drawDesk(g: Graphics, woodTint: number): void {
   const wood = woodTint === 0 ? '#C99C6B' : '#D2A878';
-  // Legs (back pair + front pair).
-  for (const [x, y] of [[0.03, 0.43], [0.19, 0.43], [0.03, 0.75], [0.19, 0.75]] as const) {
+  // Desk pushed right along the left wall so its far end butts against the wardrobe (y 0.35..0.69).
+  for (const [x, y] of [[0.03, 0.36], [0.19, 0.36], [0.03, 0.68], [0.19, 0.68]] as const) {
     line(g, ip(x, y, 0), ip(x, y, 0.26), '#8E7455', 7);
   }
   // Drawer box under the top front-left side.
-  isoBox(g, 0.04, 0.59, 0.11, 0.19, 0.75, 0.26, {
+  isoBox(g, 0.04, 0.52, 0.11, 0.19, 0.68, 0.26, {
     top: '#C9A97A',
     left: '#B98756',
     right: '#A9784E',
     outline: '#8E7455',
   });
-  const knob = ip(0.19, 0.67, 0.18);
+  const knob = ip(0.19, 0.6, 0.18);
   g.fillColor = hexColor('#FFC940', 255);
   g.circle(knob.x, knob.y, 3.5);
   g.fill();
@@ -678,8 +679,8 @@ function drawDesk(g: Graphics, woodTint: number): void {
   g.strokeColor = hexColor('#6B4C36', 255);
   g.circle(knob.x, knob.y, 3.5);
   g.stroke();
-  // Desktop.
-  isoBox(g, 0.02, 0.42, 0.26, 0.2, 0.76, 0.3, {
+  // Desktop (same 0.18 depth as the wardrobe).
+  isoBox(g, 0.02, 0.35, 0.26, 0.2, 0.69, 0.3, {
     top: wood,
     left: '#B98756',
     right: '#A9784E',
@@ -688,22 +689,22 @@ function drawDesk(g: Graphics, woodTint: number): void {
 }
 
 function drawChair(g: Graphics): void {
-  // Seat.
-  isoBox(g, 0.3, 0.58, 0.14, 0.42, 0.7, 0.21, {
+  // Seat, pulled up in front of the moved desk.
+  isoBox(g, 0.3, 0.46, 0.14, 0.42, 0.58, 0.21, {
     top: '#D5B486',
     left: '#B98756',
     right: '#A9784E',
     outline: '#6B4C36',
   });
   // Backrest (rear side of the seat, toward the desk).
-  isoBox(g, 0.3, 0.58, 0.21, 0.42, 0.61, 0.42, {
+  isoBox(g, 0.3, 0.46, 0.21, 0.42, 0.49, 0.42, {
     top: '#D9BA8C',
     left: '#C9A97A',
     right: '#B58558',
     outline: '#6B4C36',
   });
   // Four legs.
-  for (const [x, y] of [[0.31, 0.59], [0.41, 0.59], [0.31, 0.69], [0.41, 0.69]] as const) {
+  for (const [x, y] of [[0.31, 0.47], [0.41, 0.47], [0.31, 0.57], [0.41, 0.57]] as const) {
     line(g, ip(x, y, 0), ip(x, y, 0.14), '#8E7455', 5);
   }
 }
