@@ -2040,7 +2040,7 @@ export class StorageStage extends Component {
       drawSoftEllipse(ig, 0, -17, 22, 8, '#FFFCF5', 135);
       const entry = this.itemById(item.itemId);
       const color = ITEM_COLORS[(entry?.index ?? 0) % ITEM_COLORS.length]!;
-      this.createPropSprite(node, 0, 0, 58, color, item.spriteKey, 0);
+      this.createPropSprite(node, 0, 0, 52, color, item.spriteKey, 0);
       item.node = node;
     }
 

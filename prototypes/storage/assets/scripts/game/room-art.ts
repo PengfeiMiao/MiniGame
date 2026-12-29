@@ -8,7 +8,7 @@ import { hexColor, PALETTE } from './theme';
  * are no extra textures and every platform renders it identically.
  */
 
-export type RoomHostKey = 'wardrobe' | 'desk' | 'chair' | 'shelf' | 'bed';
+export type RoomHostKey = 'wardrobe' | 'desk' | 'chair' | 'bed';
 
 export interface RoomHostSlot {
   host: RoomHostKey;
@@ -84,20 +84,17 @@ export function roomHostSlots(_variant: number): RoomHostSlot[] {
     const p = ip(x, y, z);
     out.push({ host, x: Math.round(p.x), y: Math.round(p.y + 4) });
   };
-  // Wardrobe top (2).
-  add('wardrobe', 0.1, 0.14, 0.64);
-  add('wardrobe', 0.1, 0.3, 0.64);
+  // Corner open wardrobe: 2 columns x 4 shelf rows (8) inside the cubbies.
+  for (const z of [0.16, 0.37, 0.58, 0.79]) {
+    add('wardrobe', 0.29, 0.11, z);
+    add('wardrobe', 0.29, 0.27, z);
+  }
   // Desk top (3).
   add('desk', 0.105, 0.47, 0.33);
   add('desk', 0.105, 0.59, 0.33);
   add('desk', 0.105, 0.71, 0.33);
   // Chair seat (1).
   add('chair', 0.36, 0.64, 0.26);
-  // Shelf cubbies: 2 columns x 3 rows (6).
-  for (const z of [0.45, 0.31, 0.17]) {
-    add('shelf', 0.22, 0.185, z);
-    add('shelf', 0.34, 0.185, z);
-  }
   // Bed top (2).
   add('bed', 0.6, 0.21, 0.22);
   add('bed', 0.76, 0.21, 0.22);
@@ -489,45 +486,102 @@ function drawRoundRectFallback(
 }
 
 function drawWardrobe(g: Graphics, woodTint: number): void {
+  // Open corner wardrobe (no doors) with 4 layers of shelf cubbies, 2 columns per layer.
   const wood = woodTint === 0 ? '#D9BA8C' : '#DEC29A';
-  isoBox(g, 0.02, 0.06, 0, 0.18, 0.38, 0.62, {
+  const x0 = 0.03;
+  const x1 = 0.27;
+  const y0 = 0.04;
+  const y1 = 0.34;
+  const zTop = 0.95;
+  const baseZ = 0.05;
+  // Grounding contact shadow on the floor so the wardrobe never reads as floating.
+  poly(g, isoQuad(x0 - 0.015, y0 - 0.01, 0.002, x1 + 0.02, y1 + 0.02, 0.002), '#2B211A', 34);
+  // Base plinth / feet.
+  isoBox(g, x0 - 0.005, y0 - 0.005, 0, x1 + 0.005, y1 + 0.005, baseZ, {
+    top: '#B98756',
+    left: '#9A744E',
+    right: '#8E6747',
+    outline: '#6B4C36',
+  });
+  // Carcass: outer box first.
+  isoBox(g, x0, y0, baseZ, x1, y1, zTop, {
     top: wood,
     left: '#C9A97A',
     right: '#B98756',
     outline: '#8E7455',
   });
   // Top cornice.
-  isoBox(g, 0.015, 0.05, 0.62, 0.185, 0.39, 0.65, {
+  isoBox(g, x0 - 0.008, y0 - 0.008, zTop, x1 + 0.008, y1 + 0.008, zTop + 0.03, {
     top: '#E4C89D',
     left: '#D2B183',
     right: '#C49A6C',
     outline: '#8E7455',
   });
-  // Doors on the room-facing right face (x=0.181).
-  for (const [y0, y1] of [[0.09, 0.21], [0.23, 0.35]] as const) {
+  // Open front face on the room-facing side (x = x1): dark interior back panel.
+  const fx = x1 + 0.001;
+  poly(
+    g,
+    [ip(fx, y0 + 0.02, baseZ + 0.02), ip(fx, y1 - 0.02, baseZ + 0.02), ip(fx, y1 - 0.02, zTop - 0.03), ip(fx, y0 + 0.02, zTop - 0.03)],
+    '#8F6A4A',
+    255,
+    '#7A5638',
+    1.5,
+  );
+  // 4 shelf cubby rows (bottom board + 3 dividers + top) & centre divider.
+  const boardZ = [0.05, 0.265, 0.475, 0.685];
+  for (const z of boardZ) {
     poly(
       g,
-      [ip(0.181, y0, 0.1), ip(0.181, y1, 0.1), ip(0.181, y1, 0.56), ip(0.181, y0, 0.56)],
-      '#D4B183',
-      255,
+      [ip(fx + 0.002, y0 + 0.01, z), ip(fx + 0.002, y1 - 0.01, z), ip(fx + 0.002, y1 - 0.01, z + 0.06), ip(fx + 0.002, y0 + 0.01, z + 0.06)],
       '#8E7455',
-      1.5,
+      255,
+      '#6B4C36',
+      1.2,
     );
     poly(
       g,
-      [ip(0.182, y0 + 0.015, 0.15), ip(0.182, y1 - 0.015, 0.15), ip(0.182, y1 - 0.015, 0.51), ip(0.182, y0 + 0.015, 0.51)],
-      '#E3C79E',
-      150,
+      [ip(fx + 0.003, y0 + 0.015, z + 0.06), ip(fx + 0.003, y1 - 0.015, z + 0.06), ip(fx + 0.003, y1 - 0.015, z + 0.08), ip(fx + 0.003, y0 + 0.015, z + 0.08)],
+      '#E4C89D',
+      210,
     );
   }
-  for (const y of [0.208, 0.232]) {
-    const k = ip(0.19, y, 0.33);
+  // Top fascia board under the cornice.
+  poly(
+    g,
+    [ip(fx + 0.002, y0 + 0.005, zTop - 0.05), ip(fx + 0.002, y1 - 0.005, zTop - 0.05), ip(fx + 0.002, y1 - 0.005, zTop), ip(fx + 0.002, y0 + 0.005, zTop)],
+    '#C9A97A',
+    255,
+    '#6B4C36',
+    1.2,
+  );
+  // Vertical centre divider splitting each row into two cubbies.
+  const yMid = (y0 + y1) / 2;
+  poly(
+    g,
+    [ip(fx + 0.002, yMid - 0.008, baseZ + 0.02), ip(fx + 0.002, yMid + 0.008, baseZ + 0.02), ip(fx + 0.002, yMid + 0.008, zTop - 0.05), ip(fx + 0.002, yMid - 0.008, zTop - 0.05)],
+    '#8E7455',
+    255,
+  );
+  // Short side frame trims.
+  for (const yEdge of [y0, y1]) {
+    poly(
+      g,
+      [ip(fx + 0.002, yEdge - 0.012, baseZ), ip(fx + 0.002, yEdge + 0.012, baseZ), ip(fx + 0.002, yEdge + 0.012, zTop), ip(fx + 0.002, yEdge - 0.012, zTop)],
+      '#C9A97A',
+      255,
+      '#8E7455',
+      1.2,
+    );
+  }
+  // Small brass knobs on the outer side post (open wardrobe accent).
+  for (const z of [0.3, 0.62]) {
+    const k = ip(fx + 0.006, y1 + 0.005, z);
     g.fillColor = hexColor('#FFC940', 255);
-    g.circle(k.x, k.y, 3.5);
+    g.circle(k.x, k.y, 3);
     g.fill();
-    g.lineWidth = 1.2;
+    g.lineWidth = 1;
     g.strokeColor = hexColor('#6B4C36', 255);
-    g.circle(k.x, k.y, 3.5);
+    g.circle(k.x, k.y, 3);
     g.stroke();
   }
 }
@@ -661,7 +715,6 @@ export function drawRoomBackground(g: Graphics, style: RoomVisualStyle): void {
   drawWindowOnRightWall(g, style);
   drawRug(g, style);
   // Furniture ordered far → near (smaller x+y first).
-  drawShelf(g, style.woodTint);
   drawWardrobe(g, style.woodTint);
   drawBed(g, style);
   drawDesk(g, style.woodTint);
