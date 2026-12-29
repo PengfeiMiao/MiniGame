@@ -86,7 +86,6 @@ import {
   roomRugSlot,
   roomStyleFor,
   ROOM_RUG,
-  ROOM_SUITCASE_POS,
   type RoomVisualStyle,
 } from './game/room-art';
 
@@ -2030,30 +2029,7 @@ export class StorageStage extends Component {
     gg.stroke();
     glow.active = false;
     this.roomRugGlow = glow;
-
-    // Suitcase waiting at the doorway.
-    const suitcase = makeNode('RoomSuitcase', this.roomLayer, 170, 160, ROOM_SUITCASE_POS.x, ROOM_SUITCASE_POS.y);
-    const sg = suitcase.addComponent(Graphics);
-    sg.fillColor = hexColor('#2B211A', 36);
-    sg.ellipse(0, -52, 60, 14);
-    sg.fill();
-    if (this.suitcaseFrame) {
-      const sp = makeNode('SuitcaseSprite', suitcase, 136, 126, 0, 4);
-      const spr = sp.addComponent(Sprite);
-      spr.sizeMode = Sprite.SizeMode.CUSTOM;
-      spr.spriteFrame = this.suitcaseFrame;
-    } else {
-      drawRoundRect(sg, -54, -42 - 6, 108, 84, 22, '#8E7455', 255);
-      drawRoundRect(sg, -54, -42, 108, 84, 22, PALETTE.orange, 255, PALETTE.orangeDark, 255, 3);
-      drawRoundRect(sg, -40, -10, 18, 46, 7, '#FFFCF5', 230);
-      drawRoundRect(sg, 22, -10, 18, 46, 7, '#FFFCF5', 230);
-      sg.lineWidth = 8;
-      sg.strokeColor = hexColor('#6B4C36', 255);
-      sg.arc(0, 44, 26, 0, Math.PI, true);
-      sg.stroke();
-    }
-    suitcase.angle = -3;
-    this.roomSuitcaseNode = suitcase;
+    // Suitcase is drawn directly in room-art as a flat isometric case lying beside the rug.
 
     // 4) Draggable room items on furniture.
     this.roomItemsLayer = makeNode('RoomItemsLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);

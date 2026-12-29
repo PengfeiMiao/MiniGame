@@ -40,14 +40,19 @@ function ip(x: number, y: number, z = 0): P {
   return { x: O.x + (x - y) * HW, y: O.y - (x + y) * HH + z * WALL_H };
 }
 
-const RUG_GRID = { cx: 0.52, cy: 0.65, rx: 0.38, ry: 0.3 } as const;
+const RUG_GRID = { cx: 0.42, cy: 0.66, rx: 0.31, ry: 0.255 } as const;
 
 export const ROOM_RUG = (() => {
   const c = ip(RUG_GRID.cx, RUG_GRID.cy);
-  return { x: c.x, y: c.y, rx: 162, ry: 78 };
+  return { x: c.x, y: c.y, rx: 132, ry: 62 };
 })();
 
-export const ROOM_SUITCASE_POS = { x: -246, y: -128 } as const;
+// Closed suitcase lying flat on the floor right next to the rug (grid footprint + slab height).
+const SUITCASE = { x0: 0.74, x1: 0.99, y0: 0.43, y1: 0.63, z: 0.075 } as const;
+export const ROOM_SUITCASE_POS = (() => {
+  const c = ip((SUITCASE.x0 + SUITCASE.x1) / 2, (SUITCASE.y0 + SUITCASE.y1) / 2, SUITCASE.z);
+  return { x: Math.round(c.x), y: Math.round(c.y) };
+})();
 
 function makeRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -383,11 +388,103 @@ function drawRug(g: Graphics, style: RoomVisualStyle): void {
     g.fill();
   }
   // Inner diamond weave accent.
-  for (const [gx, gy] of [[0.36, 0.65], [0.52, 0.58], [0.68, 0.65], [0.52, 0.73]] as const) {
+  const w = RUG_GRID;
+  for (const [gx, gy] of [
+    [w.cx - 0.14, w.cy],
+    [w.cx, w.cy - 0.06],
+    [w.cx + 0.14, w.cy],
+    [w.cx, w.cy + 0.06],
+  ] as const) {
     const p = ip(gx, gy, 0.008);
     g.fillColor = hexColor(pal.accent, 115);
     g.circle(p.x, p.y, 7);
     g.fill();
+  }
+}
+
+/** Rounded rectangle in room grid coordinates, mapped onto the isometric floor at height z. */
+function roundedGridRect(x0: number, y0: number, x1: number, y1: number, radius: number, z: number): P[] {
+  const pts: P[] = [];
+  const corners: Array<[number, number, number]> = [
+    [x1 - radius, y0 + radius, -Math.PI / 2],
+    [x1 - radius, y1 - radius, 0],
+    [x0 + radius, y1 - radius, Math.PI / 2],
+    [x0 + radius, y0 + radius, Math.PI],
+  ];
+  for (const [cx, cy, start] of corners) {
+    for (let i = 0; i <= 4; i++) {
+      const a = start + (Math.PI / 2) * (i / 4);
+      pts.push(ip(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius, z));
+    }
+  }
+  return pts;
+}
+
+/** Closed suitcase lying flat on the floor beside the rug (matches the 3D room perspective). */
+function drawFlatSuitcase(g: Graphics): void {
+  const { x0, x1, y0, y1, z } = SUITCASE;
+  // Contact shadow.
+  const shadow = roundedGridRect(x0 - 0.01, y0 - 0.01, x1 + 0.01, y1 + 0.01, 0.035, 0).map((p) => ({
+    x: p.x,
+    y: p.y - 5,
+  }));
+  poly(g, shadow, '#2B211A', 26);
+  // Slab thickness (lower copy at floor level, then the top face lifted by z).
+  poly(g, roundedGridRect(x0, y0, x1, y1, 0.032, 0), '#B54E12', 255, '#8E3B0C', 1.5);
+  poly(g, roundedGridRect(x0, y0, x1, y1, 0.032, z), '#FF7A2F', 255, '#C45512', 2);
+  // Rounded corner highlight inset.
+  poly(g, roundedGridRect(x0 + 0.018, y0 + 0.016, x1 - 0.018, y1 - 0.016, 0.024, z + 0.002), '#FF9550', 150);
+  // Cream straps running across the case.
+  for (const sx of [0.81, 0.93]) {
+    poly(
+      g,
+      isoQuad(sx - 0.016, y0 + 0.008, z + 0.006, sx + 0.016, y1 - 0.008, z + 0.006),
+      '#FFFCF5',
+      238,
+      '#E6C9A4',
+      1.2,
+    );
+  }
+  // Brass buckles on the straps.
+  for (const sx of [0.81, 0.93]) {
+    const b = ip(sx, (y0 + y1) / 2, z + 0.01);
+    drawRoundRectFallback(g, b.x - 6, b.y - 4, 12, 8, 3, '#FFC940', 255, '#8A5A12', 1.5);
+  }
+  // Top handle near the front edge.
+  const handle = ip((x0 + x1) / 2, y1 - 0.035, z + 0.012);
+  drawRoundRectFallback(g, handle.x - 20, handle.y - 6, 40, 12, 6, '#6B4C36', 255, '#3F2C1E', 1.5);
+  drawRoundRectFallback(g, handle.x - 13, handle.y - 2.5, 26, 5, 2.5, '#FF7A2F', 255);
+  // Little cream luggage tag on the left strap.
+  const tag = ip(0.87, y0 + 0.035, z + 0.012);
+  g.fillColor = hexColor('#FFFCF5', 245);
+  g.ellipse(tag.x, tag.y, 9, 5.5);
+  g.fill();
+  g.lineWidth = 1.4;
+  g.strokeColor = hexColor('#C9A97A', 255);
+  g.ellipse(tag.x, tag.y, 9, 5.5);
+  g.stroke();
+}
+
+function drawRoundRectFallback(
+  g: Graphics,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  fill: string,
+  alpha = 255,
+  stroke?: string,
+  lineWidth = 0,
+): void {
+  g.roundRect(x, y, w, h, radius);
+  g.fillColor = hexColor(fill, alpha);
+  g.fill();
+  if (stroke && lineWidth > 0) {
+    g.lineWidth = lineWidth;
+    g.strokeColor = hexColor(stroke, 255);
+    g.roundRect(x, y, w, h, radius);
+    g.stroke();
   }
 }
 
@@ -569,4 +666,6 @@ export function drawRoomBackground(g: Graphics, style: RoomVisualStyle): void {
   drawBed(g, style);
   drawDesk(g, style.woodTint);
   drawChair(g);
+  // Closed suitcase lying flat beside the rug, closest to the viewer.
+  drawFlatSuitcase(g);
 }
