@@ -603,24 +603,18 @@ def build_wardrobe(m, coll, root, front_coll, front_root):
             vertices=20,
             bevel=0.003,
         )
-    # Foreground layer: front frame stiles + top rail + bottom rail (overlaps items slightly).
+    # Front frame stiles + rails live in the BASE room render so they depth-sort naturally
+    # against the chair/desk in front (previously a global foreground overlay clipped over the chair).
     frame_x0, frame_x1 = x1 - 0.022, x1
     fx0, fx1 = frame_x0, frame_x1
-    fr = front_coll
-    fr_root = front_root
+    fr = coll
+    fr_root = root
     lbox("FrontStileL", fx0, fx1, y0, y0 + 0.024, 0.05, z_top, m["wood"], fr, fr_root, bevel=0.010)
     lbox("FrontStileR", fx0, fx1, y1 - 0.024, y1, 0.05, z_top, m["wood"], fr, fr_root, bevel=0.010)
     lbox("FrontTopRail", fx0, fx1, y0 + 0.024, y1 - 0.024, 0.885, z_top, m["wood"], fr, fr_root, bevel=0.010)
     lbox("FrontBottomRail", fx0, fx1, y0 + 0.024, y1 - 0.024, 0.05, 0.074, m["wood"], fr, fr_root, bevel=0.008)
     # Subtle highlight strip on the front frame lip.
     lbox("FrontTopHighlight", fx1 - 0.006, fx1 + 0.003, y0 + 0.03, y1 - 0.03, 0.89, 0.90, m["wood_light"], fr, fr_root, bevel=0.003)
-    # Decor: round hat box on top of the wardrobe (packing/travel theme, adds a warm accent).
-    hx, hy, top_z = 0.085, 0.125, z_top + 0.022
-    lcyl_z("HatBoxBase", hx, hy, top_z, top_z + 0.066, 0.060, m["cream"], coll, root, vertices=40, bevel=0.014)
-    lcyl_z("HatBoxLid", hx, hy, top_z + 0.062, top_z + 0.084, 0.066, m["cream"], coll, root, vertices=40, bevel=0.012)
-    lcyl_z("HatBoxRibbon", hx, hy, top_z + 0.018, top_z + 0.040, 0.0615, m["blanket_trim"], coll, root, vertices=40, bevel=0.004)
-    add_sphere("HatBoxBow", 0.020, wp(hx, hy + 0.062, top_z + 0.052), m["blanket_trim"], coll, root, scale=(1.3, 0.6, 0.8))
-    add_sphere("HatBoxBow2", 0.014, wp(hx - 0.012, hy + 0.066, top_z + 0.036), m["blanket_trim"], coll, root, scale=(1.0, 0.5, 1.1))
 
 
 def build_bed(m, coll, root):
@@ -668,9 +662,9 @@ def build_desk(m, coll, root, front_coll, front_root):
         lbox(f"DeskLegFront_{i}", x1 - 0.044, x1 - 0.018, ly - 0.014, ly + 0.014, 0.0, 0.26, m["wood"], coll, root, bevel=0.010)
     # Drawer fronts face +x (into the room). Two stacked drawers + brass knobs.
     for i, (dz0, dz1) in enumerate([(0.075, 0.155), (0.170, 0.250)]):
-        lbox(f"DeskDrawerFront_{i}", x1 - 0.022, x1 - 0.004, 0.535, 0.658, dz0, dz1, m["wood_light"], front_coll, front_root, bevel=0.012)
-        lbox(f"DeskDrawerTrim_{i}", x1 - 0.010, x1 + 0.002, 0.553, 0.640, dz0 + 0.014, dz1 - 0.014, m["wood"], front_coll, front_root, bevel=0.008)
-        add_sphere(f"DeskKnob_{i}", 0.018, wp(x1 + 0.006, 0.597, (dz0 + dz1) / 2.0), m["brass"], front_coll, front_root, scale=(0.85, 1.0, 0.85))
+        lbox(f"DeskDrawerFront_{i}", x1 - 0.022, x1 - 0.004, 0.535, 0.658, dz0, dz1, m["wood_light"], coll, root, bevel=0.012)
+        lbox(f"DeskDrawerTrim_{i}", x1 - 0.010, x1 + 0.002, 0.553, 0.640, dz0 + 0.014, dz1 - 0.014, m["wood"], coll, root, bevel=0.008)
+        add_sphere(f"DeskKnob_{i}", 0.018, wp(x1 + 0.006, 0.597, (dz0 + dz1) / 2.0), m["brass"], coll, root, scale=(0.85, 1.0, 0.85))
     # Side panel detail + keyhole plate.
     lbox("DeskSidePanel", x0 + 0.02, x1 - 0.02, y1 - 0.012, y1 + 0.004, 0.085, 0.245, m["wood_light"], coll, root, bevel=0.012)
     lbox("DeskSideInset", x0 + 0.045, x1 - 0.045, y1 - 0.004, y1 + 0.010, 0.115, 0.215, m["wood"], coll, root, bevel=0.008)

@@ -169,10 +169,10 @@
 
 | 风格 | 关键色 | 预览 |
 | --- | --- | --- |
-| p1 · 奶油草莓（**已选定，44° 低机位**） | 奶油粉墙 + 浅玫粉木 + 草莓粉床品/窗帘 + 奶油粉地毯，最甜最奶 | [room-blender-p1.png](./room-blender-p1.png) |
+| p1 · 奶油草莓（**已选定，36° 低机位**） | 奶油粉墙 + 浅玫粉木 + 草莓粉床品/窗帘 + 奶油粉地毯，最甜最奶 | [room-blender-p1.png](./room-blender-p1.png) |
 | p2 · 蜜桃奶油 | 杏桃奶霜墙 + 蜂蜜蜜桃木 + 蜜桃橘粉床品/窗帘 + 奶油地毯，暖橘温馨 | [room-blender-p2.png](./room-blender-p2.png) |
 | p3 · 樱花奶油 | 粉白墙 + 浅桦木色家具 + 樱花粉窗帘 + 淡紫粉床品 + 粉白地毯，清甜柔和 | [room-blender-p3.png](./room-blender-p3.png) |
 
 - 三版几何/槽位与默认版一致，仅替换配色与光照；渲染资产见 `art-source/renders/storage/room/storage_room_p{1,2,3}_*@2x.png`。
 
-- **2026-12-29**：用户选定 p1 并要求视角更低，p1 正式重渲染为 **44° 仰角**（试过 50°/44°/38°，44° 最均衡），`storage_room_p1_*@2x.png` / `storage_room_p1_slots.json` 与预览图已更新；仍为静态预览，待接入 Cocos。
+- **2026-12-29**：用户选定 p1 并要求视角更低，p1 正式重渲染为 **36° 仰角**（先试 50°/44°/38° 后选 44°，再按反馈降到 36°；衣柜前框/书桌抽屉并入 base 修复遮挡穿模，去掉柜顶帽盒），`storage_room_p1_*@2x.png` / `storage_room_p1_slots.json`（`elevationDeg:36`）与预览图已更新；仍为静态预览，待接入 Cocos。
