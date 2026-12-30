@@ -25,7 +25,9 @@
       360.0,
       299.5
     ],
-    "elevationDeg": 36.0
+    "elevationDeg": 36.0,
+    "yawDeg": 0.0,
+    "zoom": 1.0
   },
   "slots": [
     {
@@ -246,7 +248,7 @@
       ],
       "surfaceScreen": [
         477.2,
-        701.49
+        709.05
       ]
     },
     {
@@ -263,7 +265,7 @@
       ],
       "surfaceScreen": [
         525.29,
-        729.75
+        737.31
       ]
     }
   ],
@@ -459,5 +461,9 @@
     0.265,
     0.465,
     0.665
-  ]
+  ],
+  "externalModels": {
+    "bed": "double-bed",
+    "chair": "dining-chair"
+  }
 }

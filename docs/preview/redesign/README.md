@@ -188,3 +188,9 @@
 | C · 双人床 + 曲木餐椅 | Grab3D Double Bed + Bentwood Chair（暖木提亮） | [room-blender-p1-bedchair-c.png](./room-blender-p1-bedchair-c.png) |
 
 - 模型/来源/许可/重上色脚本：`art-source/blender/storage/external/grab3d/`；渲染参数：`build_room.py --style p1 --elevation 36 --bed-model ... --chair-model ... --tag bchair{A,B,C}`。
+
+### 房间视角可调范围与视角调节器预览（2026-12-30，待确认）
+
+- 主图（含右下角视角调节器 mock）：[room-p1-viewcontrol-preview.png](./room-p1-viewcontrol-preview.png) / [.html](./room-p1-viewcontrol-preview.html)
+- 范围对照板（yaw -30°/0°/+30°；zoom 1.0×/1.6×/2.4×）：[room-p1-viewrange-preview.png](./room-p1-viewrange-preview.png) / [.html](./room-p1-viewrange-preview.html)
+- 规则：左右拖动绕房间中心轴 ±30°；双指缩放 1.0×（整间完整）～2.4×（画面内至少一件完整家具：粉色餐椅）；右下角调节器可精确调旋转/缩放与重置。当前为静态预览，Cocos 交互待确认后接入。

@@ -862,32 +862,57 @@ def host_slots(bed_surface_z=None, chair_surface_z=None):
     return slots
 
 
-def setup_camera(scene, design_scale=425.0, origin_design=None, elevation_deg=60.0):
+def setup_camera(scene, design_scale=425.0, origin_design=None, elevation_deg=60.0, yaw_deg=0.0, zoom=1.0):
     cam = scene.camera
     if cam is None or cam.data.type != "ORTHO":
         raise RuntimeError("studio camera must be ORTHO")
     # Camera basis for azimuth 45° and the requested elevation (degrees above horizontal).
     # 60° reproduces the locked studio camera used for item sprites; lower elevations give a
     # more eye-level, cozy room view with taller walls and shorter floor depth.
-    az = math.radians(45.0)
     el = math.radians(elevation_deg)
+    if abs(yaw_deg) < 1e-9 and abs(zoom - 1.0) < 1e-9:
+        # Legacy yaw=0 / zoom=1 path: keeps all previously rendered p1 assets pixel-identical.
+        az = math.radians(45.0)
+        toward = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
+        cam.data.sensor_fit = "HORIZONTAL"
+        cam.data.ortho_scale = 720.0 / design_scale
+        cam.location = toward * 24.0
+        cam.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.view_layer.update()
+        basis = cam.rotation_euler.to_matrix()
+        right = basis @ Vector((1.0, 0.0, 0.0))
+        up = basis @ Vector((0.0, 1.0, 0.0))
+        if origin_design is None:
+            origin_design = (360.0, 299.5 + design_scale * math.cos(el))
+        shift_right = (origin_design[0] - 360.0) / design_scale
+        shift_up = (640.0 - origin_design[1]) / design_scale
+        cam.location = cam.location - right * shift_right - up * shift_up
+        bpy.context.view_layer.update()
+        return cam
+
+    # Orbit around the vertical centre axis of the room (logical 0.5,0.5) and zoom about the
+    # room's vertical centre. The pivot keeps the same screen pixel as the yaw=0 view so the
+    # room turns/zooms in place instead of drifting around the frame.
+    az = math.radians(45.0 + yaw_deg)
+    scale = design_scale * zoom
     toward = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
     cam.data.sensor_fit = "HORIZONTAL"
-    cam.data.ortho_scale = 720.0 / design_scale
+    cam.data.ortho_scale = 720.0 / scale
     cam.location = toward * 24.0
     cam.rotation_euler = (-toward).to_track_quat("-Z", "Y").to_euler()
     bpy.context.view_layer.update()
     basis = cam.rotation_euler.to_matrix()
     right = basis @ Vector((1.0, 0.0, 0.0))
     up = basis @ Vector((0.0, 1.0, 0.0))
-    # Keep the room top wall edge pinned at design y≈299.5 when lowering the camera.
-    if origin_design is None:
-        origin_design = (360.0, 299.5 + design_scale * math.cos(el))
-    # The studio camera frames world origin at screen centre. Shift so logical (0,0,0)
-    # lands at the requested design pixel.
-    shift_right = (origin_design[0] - 360.0) / design_scale
-    shift_up = (640.0 - origin_design[1]) / design_scale
-    cam.location = cam.location - right * shift_right - up * shift_up
+    pivot_world = Vector(wp(0.5, 0.5, 0.45))
+    pivot_px = (
+        360.0,
+        299.5 + 0.55 * design_scale * math.cos(el) + 0.70710678 * design_scale * math.sin(el),
+    )
+    co = world_to_camera_view(scene, cam, pivot_world)
+    cur_px = co.x * 720.0
+    cur_py = (1.0 - co.y) * 1280.0
+    cam.location = cam.location - right * ((pivot_px[0] - cur_px) / scale) + up * ((pivot_px[1] - cur_py) / scale)
     bpy.context.view_layer.update()
     return cam
 
@@ -897,7 +922,7 @@ def project(cam, scene, x, y, z):
     return [round(co.x * 720.0, 2), round((1.0 - co.y) * 1280.0, 2)]
 
 
-def build_room(design_scale=425.0, origin_design=None, style="default", elevation_deg=60.0, tag="", bed_model="builtin", chair_model="builtin"):
+def build_room(design_scale=425.0, origin_design=None, style="default", elevation_deg=60.0, tag="", bed_model="builtin", chair_model="builtin", yaw_deg=0.0, zoom=1.0):
     open_studio()
     scene = bpy.context.scene
     # Projection JSON is computed in the 720x1280 design aspect; keep this aspect for all
@@ -916,7 +941,7 @@ def build_room(design_scale=425.0, origin_design=None, style="default", elevatio
 
     if origin_design is None:
         origin_design = (360.0, 299.5 + design_scale * math.cos(math.radians(elevation_deg)))
-    cam = setup_camera(scene, design_scale, origin_design, elevation_deg)
+    cam = setup_camera(scene, design_scale, origin_design, elevation_deg, yaw_deg=yaw_deg, zoom=zoom)
     m = setup_materials(style)
     base_coll, base_root = make_layer("RoomBase")
     front_coll, front_root = make_layer("RoomFront")
@@ -991,9 +1016,46 @@ def build_room(design_scale=425.0, origin_design=None, style="default", elevatio
     slots_name = f"{style_prefix}{tag_suffix}_slots.json"
     # Include elevation in the calibration JSON for traceability.
     data["camera"]["elevationDeg"] = elevation_deg
+    data["camera"]["yawDeg"] = yaw_deg
+    data["camera"]["zoom"] = zoom
     (OUT_DIR / slots_name).write_text(json.dumps(data, indent=2), encoding="utf8")
     print("[room] slots:", json.dumps(data["camera"]), "first slot:", out_slots[0]["screen"])
     return base_coll, front_coll, cam, scene
+
+
+def configure_render_device(scene, mode="auto"):
+    """Select Cycles render device: auto prefers GPU (OptiX > CUDA > HIP > oneAPI) with CPU fallback."""
+    if mode == "cpu":
+        scene.cycles.device = "CPU"
+        print("[room] render device: CPU (forced)")
+        return "CPU"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+    except Exception as exc:  # pragma: no cover - defensive for older Blender builds
+        print(f"[room] cycles preferences unavailable ({exc}); falling back to CPU")
+        scene.cycles.device = "CPU"
+        return "CPU"
+    for backend in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+        try:
+            prefs.compute_device_type = backend
+            prefs.get_devices()
+            gpu_devices = [d for d in prefs.devices if d.type == backend]
+            if not gpu_devices:
+                continue
+            for device in prefs.devices:
+                device.use = device.type == backend
+            scene.cycles.device = "GPU"
+            try:
+                scene.cycles.denoiser = "OPTIX" if backend == "OPTIX" else "OPENIMAGEDENOISE"
+            except Exception:
+                pass
+            print(f"[room] render device: GPU ({backend}: {gpu_devices[0].name}, {len(gpu_devices)} device(s))")
+            return backend
+        except Exception as exc:
+            print(f"[room] GPU backend {backend} unavailable: {exc}")
+    scene.cycles.device = "CPU"
+    print("[room] render device: CPU (no compatible GPU backend found)")
+    return "CPU"
 
 
 def main():
@@ -1008,6 +1070,9 @@ def main():
     parser.add_argument("--tag", default="", help="optional filename tag for experiment renders")
     parser.add_argument("--bed-model", choices=["builtin", "double-bed", "single-bed"], default="builtin")
     parser.add_argument("--chair-model", choices=["builtin", "dining-chair", "bentwood-chair"], default="builtin")
+    parser.add_argument("--yaw", type=float, default=0.0, help="orbit yaw around room centre axis (deg)")
+    parser.add_argument("--zoom", type=float, default=1.0, help="zoom factor around room centre (1 = fit room)")
+    parser.add_argument("--device", choices=["auto", "cpu", "gpu"], default="auto", help="Cycles render device")
     parser.add_argument("--no-render", action="store_true")
     args = parser.parse_args(argv)
 
@@ -1017,11 +1082,13 @@ def main():
         tag=args.tag,
         bed_model=args.bed_model,
         chair_model=args.chair_model,
+        yaw_deg=args.yaw,
+        zoom=args.zoom,
     )
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 16 if args.draft else args.samples
     scene.cycles.use_denoising = True
-    scene.cycles.device = "CPU"
+    configure_render_device(scene, args.device)
     scene.render.resolution_x = 720 * args.scale
     scene.render.resolution_y = 1280 * args.scale
     scene.render.resolution_percentage = 100

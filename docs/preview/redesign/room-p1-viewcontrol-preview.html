@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+  *{box-sizing:border-box}
+  body{margin:0;width:720px;height:1460px;background:#F5EBDD;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#2B211A;overflow:hidden}
+  .stage{position:relative;width:720px;height:1280px;overflow:hidden;background:#F7ECD9}
+  .roomBg,.roomFront{position:absolute;left:0;top:0;width:720px;height:1280px;display:block}
+  .itemShadow{position:absolute;border-radius:50%;background:rgba(64,38,18,0.24)}
+  .roomItem{position:absolute;object-fit:contain}
+  .roomFront{pointer-events:none}
+  .uiTop{position:absolute;left:0;top:0;width:720px;height:300px;background:url('file:///D:/MiniGame/docs/testing/screenshots/storage-flow-room.png') 0 0 / 720px 1280px no-repeat;z-index:10}
+  .uiBottom{position:absolute;left:0;top:1064px;width:720px;height:216px;background:url('file:///D:/MiniGame/docs/testing/screenshots/storage-flow-room.png') 0 -1064px / 720px 1280px no-repeat;z-index:10}
+  .vc{position:absolute;left:566px;top:832px;width:138px;height:198px;z-index:20;background:#FFFCF5;border:2.5px solid #E6D2B4;border-radius:22px;box-shadow:0 5px 0 #C9A97A;padding:10px 11px 8px}
+  .vc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .vc-title{font-size:17px;font-weight:800;letter-spacing:1px;color:#2B211A}
+  .vc-reset{width:24px;height:24px;border-radius:50%;background:#FFF4E1;border:1.5px solid #E6D2B4;color:#8C7A6B;font-size:16px;font-weight:800;line-height:21px;text-align:center}
+  .vc-row{margin-top:5px}
+  .vc-label{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;color:#6B4C36}
+  .vc-label b{font-size:15px;color:#FF7A2F}
+  .vc-slider{position:relative;height:18px;margin:2px 0 0}
+  .vc-track{position:absolute;left:0;right:0;top:7px;height:6px;border-radius:3px;background:#F0E2CC}
+  .vc-centerTick{position:absolute;left:50%;top:4px;width:2px;height:12px;margin-left:-1px;background:#D9C7AD;border-radius:1px}
+  .vc-knob{position:absolute;top:1px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#FF7A2F;border:2.5px solid #FFFCF5;box-shadow:0 2px 0 #C45512}
+  .vc-range{display:flex;justify-content:space-between;font-size:11px;color:#8C7A6B;font-weight:700;line-height:1.1}
+  .vc-hint{margin-top:7px;padding-top:5px;border-top:1.5px solid #F0E2CC;font-size:10.5px;color:#8C7A6B;text-align:center;font-weight:700}
+  .tag{position:absolute;left:24px;top:316px;background:#FFFCF5;border:2.5px solid #E6D2B4;border-radius:16px;padding:7px 13px;font-size:17px;font-weight:800;color:#6B4C36;box-shadow:0 3px 0 #D9B98A;z-index:12}
+  .footer{height:180px;padding:16px 28px;background:#FFFCF5;border-top:4px solid #E6D2B4}
+  .footer .title{font-size:28px;font-weight:800;letter-spacing:.5px}
+  .footer .desc{font-size:18px;line-height:1.45;color:#6B4C36;margin-top:8px}
+</style></head><body>
+    <div class="stage">
+    <img class="roomBg" src="file:///D:/MiniGame/art-source/renders/storage/room/storage_room_p1_base@2x.png">
+    <div class="itemShadow" style="left:345.8px;top:661.0px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_razor_r0@2x.png" style="left:340.6px;top:639.2px;width:40px;height:40px">
+<div class="itemShadow" style="left:305.5px;top:684.7px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_earphone_r0@2x.png" style="left:300.3px;top:655.7px;width:40px;height:40px">
+<div class="itemShadow" style="left:345.8px;top:592.2px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_sunglasses_r0@2x.png" style="left:340.6px;top:563.6px;width:40px;height:40px">
+<div class="itemShadow" style="left:305.5px;top:615.9px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_wallet_r0@2x.png" style="left:300.3px;top:587.3px;width:40px;height:40px">
+<div class="itemShadow" style="left:345.8px;top:523.5px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_umbrella_r0@2x.png" style="left:340.6px;top:495.7px;width:40px;height:40px">
+<div class="itemShadow" style="left:305.5px;top:547.1px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_hairdryer_r0@2x.png" style="left:300.3px;top:520.1px;width:40px;height:40px">
+<div class="itemShadow" style="left:345.8px;top:454.7px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_charger_r0@2x.png" style="left:340.6px;top:429.3px;width:40px;height:40px">
+<div class="itemShadow" style="left:305.5px;top:478.4px;width:29.6px;height:9.6px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_bottle_r0@2x.png" style="left:300.3px;top:451.4px;width:40px;height:40px">
+<div class="itemShadow" style="left:249.1px;top:625.9px;width:38.5px;height:12.5px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_towel_r0@2x.png" style="left:242.3px;top:591.1px;width:52px;height:52px">
+<div class="itemShadow" style="left:216.0px;top:645.3px;width:38.5px;height:12.5px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_shoe_r0@2x.png" style="left:209.3px;top:603.8px;width:52px;height:52px">
+<div class="itemShadow" style="left:183.0px;top:664.8px;width:38.5px;height:12.5px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_cup_r0@2x.png" style="left:176.2px;top:632.0px;width:52px;height:52px">
+<div class="itemShadow" style="left:292.7px;top:712.4px;width:38.5px;height:12.5px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_socks_r0@2x.png" style="left:285.9px;top:674.5px;width:52px;height:52px">
+<div class="itemShadow" style="left:458.0px;top:703.8px;width:38.5px;height:12.5px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_book_r0@2x.png" style="left:451.2px;top:664.8px;width:52px;height:52px">
+<div class="itemShadow" style="left:506.0px;top:732.1px;width:38.5px;height:12.5px"></div><img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_brush_r0@2x.png" style="left:499.3px;top:702.5px;width:52px;height:52px">
+    <img class="roomFront" src="file:///D:/MiniGame/art-source/renders/storage/room/storage_room_p1_front@2x.png">
+    <div class="uiTop"></div>
+    <div class="uiBottom"></div>
+    
+    <div class="vc">
+      <div class="vc-head"><span class="vc-title">视角</span><span class="vc-reset">↺</span></div>
+      <div class="vc-row">
+        <div class="vc-label"><span>旋转</span><b>0°</b></div>
+        <div class="vc-slider"><div class="vc-track"></div><div class="vc-centerTick"></div><div class="vc-knob" style="left:50%"></div></div>
+        <div class="vc-range"><span>-30°</span><span>+30°</span></div>
+      </div>
+      <div class="vc-row">
+        <div class="vc-label"><span>缩放</span><b>1.00×</b></div>
+        <div class="vc-slider"><div class="vc-track"></div><div class="vc-knob" style="left:0%"></div></div>
+        <div class="vc-range"><span>1.0×</span><span>2.4×</span></div>
+      </div>
+      <div class="vc-hint">拖动房间也可调整</div>
+    </div>
+  </div>
+    <div class="tag">方案 A · p1 奶油草莓 36° · 0° / 1.00×</div>
+    <div class="footer">
+      <div class="title">房间视角预览 · 方案 A + 视角调节器</div>
+      <div class="desc">左右拖动绕房间中心轴旋转 <b>-30°～+30°</b>；双指缩放 <b>1.0×（整间完整）～2.4×（画面内至少保留一件完整家具）</b>；右下角「视角调节器」可精确调节旋转与缩放并一键重置。当前为静态预览，确认后接入 Cocos 交互。</div>
+    </div>
+  </body></html>
