@@ -23,7 +23,7 @@ from pathlib import Path
 
 import bpy
 from bpy_extras.object_utils import world_to_camera_view
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_pilot import (  # noqa: E402
@@ -39,6 +39,53 @@ from build_pilot import (  # noqa: E402
 )
 
 OUT_DIR = ROOT / "art-source/renders/storage/room"
+EXTERNAL_DIR = ROOT / "art-source/blender/storage/external/grab3d"
+
+# Public-domain (Grab3D, CC0) bed/chair models, recoloured for the p1 cream-strawberry room.
+# Bounds are logical room coordinates (world X = logical y, world Y = logical x); surface_z is the
+# measured top of the blanket/seat so item host slots land exactly on the model.
+EXTERNAL_MODELS = {
+    "double-bed": {
+        "file": "double-bed.glb",
+        "texture": "double-bed-p1-basecolor.png",
+        "x0": 0.43,
+        "x1": 0.87,
+        "y0": 0.055,
+        "y1": 0.37,
+        "raw_surface": 0.596,
+        "surface_z": 0.225,
+    },
+    "single-bed": {
+        "file": "single-bed.glb",
+        "texture": "single-bed-p1-basecolor.png",
+        "x0": 0.44,
+        "x1": 0.87,
+        "y0": 0.095,
+        "y1": 0.335,
+        "raw_surface": 0.536,
+        "surface_z": 0.225,
+    },
+    "dining-chair": {
+        "file": "dining-chair.glb",
+        "texture": "dining-chair-p1-basecolor.png",
+        "x0": 0.29,
+        "x1": 0.43,
+        "y0": 0.45,
+        "y1": 0.59,
+        "raw_surface": 0.505,
+        "surface_z": 0.236,
+    },
+    "bentwood-chair": {
+        "file": "bentwood-chair.glb",
+        "texture": "bentwood-chair-p1-basecolor.png",
+        "x0": 0.29,
+        "x1": 0.43,
+        "y0": 0.45,
+        "y1": 0.59,
+        "raw_surface": 0.479,
+        "surface_z": 0.236,
+    },
+}
 
 # Logical room grid: x runs right (left wall at x=0), y runs left (right wall at y=0), z up.
 # Swapping world X/Y makes the 60-degree studio camera look from the (+x_logical,+y_logical)
@@ -695,6 +742,88 @@ def build_chair(m, coll, root):
     lbox("ChairStretcher", x0 + 0.02, x1 - 0.02, y1 - 0.026, y1 - 0.010, 0.075, 0.095, m["wood"], coll, root, bevel=0.008)
 
 
+def _find_basecolor_image_node(socket, seen):
+    for link in socket.links:
+        node = link.from_node
+        if node in seen:
+            continue
+        seen.add(node)
+        if node.type == "TEX_IMAGE" and node.image is not None:
+            return node
+        for inp in node.inputs:
+            found = _find_basecolor_image_node(inp, seen)
+            if found is not None:
+                return found
+    return None
+
+
+def import_external_model(kind, coll):
+    """Import a CC0 Grab3D bed/chair GLB, swap in its p1 recoloured basecolor and fit it to
+    the logical room bounds. Raw model X (width) maps to world X = logical y and raw Y (length,
+    headboard/backrest at +Y) maps to world Y = logical x, so no extra Z rotation is needed."""
+    spec = EXTERNAL_MODELS[kind]
+    path = EXTERNAL_DIR / spec["file"]
+    if not path.exists():
+        raise FileNotFoundError(f"External model missing: {path}")
+    before_objs = set(bpy.data.objects)
+    before_colls = set(bpy.data.collections)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    new_objs = [o for o in bpy.data.objects if o not in before_objs]
+    meshes = [o for o in new_objs if o.type == "MESH" and o.data is not None]
+    if not meshes:
+        raise RuntimeError(f"No mesh imported from {path}")
+    obj = meshes[0]
+    # Bake any importer transforms into the mesh, then unlink from imported collections.
+    obj.data.transform(obj.matrix_world)
+    obj.matrix_world = Matrix.Identity(4)
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    coll.objects.link(obj)
+    for o in new_objs:
+        if o is not obj:
+            bpy.data.objects.remove(o, do_unlink=True)
+    for c in list(set(bpy.data.collections) - before_colls):
+        if len(c.objects) == 0:
+            bpy.data.collections.remove(c)
+
+    # Swap the basecolor texture for the p1 cream-strawberry recolour.
+    tex_path = EXTERNAL_DIR / spec["texture"]
+    if obj.data.materials and tex_path.exists():
+        mat = obj.data.materials[0]
+        if mat is not None and mat.use_nodes and mat.node_tree is not None:
+            nodes = mat.node_tree.nodes
+            bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None:
+                base_socket = bsdf.inputs.get("Base Color")
+                if base_socket is not None:
+                    tex_node = _find_basecolor_image_node(base_socket, set())
+                    if tex_node is not None:
+                        tex_node.image = bpy.data.images.load(str(tex_path), check_existing=True)
+                        tex_node.image.colorspace_settings.name = "sRGB"
+
+    # Fit bounds: raw X width -> world X (logical y); raw Y length -> world Y (logical x).
+    xs = [v.co.x for v in obj.data.vertices]
+    ys = [v.co.y for v in obj.data.vertices]
+    zs = [v.co.z for v in obj.data.vertices]
+    min_x, max_x = min(xs), max(xs)
+    min_y, max_y = min(ys), max(ys)
+    min_z = min(zs)
+    cx = (min_x + max_x) / 2.0
+    cy = (min_y + max_y) / 2.0
+    sx = (spec["y1"] - spec["y0"]) / max(1e-6, max_x - min_x)
+    sy = (spec["x1"] - spec["x0"]) / max(1e-6, max_y - min_y)
+    sz = spec["surface_z"] / max(1e-6, spec["raw_surface"] - min_z)
+    target_cx = (spec["y0"] + spec["y1"]) / 2.0
+    target_cy = (spec["x0"] + spec["x1"]) / 2.0
+    for v in obj.data.vertices:
+        v.co.x = (v.co.x - cx) * sx + target_cx
+        v.co.y = (v.co.y - cy) * sy + target_cy
+        v.co.z = (v.co.z - min_z) * sz
+    obj.data.update()
+    obj.name = f"External_{kind}"
+    return obj
+
+
 def build_flat_suitcase(m, coll, root):
     x0, x1 = SUITCASE["x0"], SUITCASE["x1"]
     y0, y1 = SUITCASE["y0"], SUITCASE["y1"]
@@ -718,16 +847,18 @@ def build_flat_suitcase(m, coll, root):
     lbox("FlatCaseTagStripe", x1 - 0.064, x1 - 0.056, y0 + 0.018, y0 + 0.050, 0.085, 0.090, m["orange_dark"], coll, root, bevel=0.004)
 
 
-def host_slots():
+def host_slots(bed_surface_z=None, chair_surface_z=None):
     slots = []
     for row, top in enumerate(SHELF_TOPS):
         for col, y in enumerate([0.123, 0.257]):
             slots.append({"host": "wardrobe", "x": 0.125, "y": y, "z": top + 0.066, "surfaceZ": top, "size": 40})
     for y in [0.41, 0.52, 0.63]:
         slots.append({"host": "desk", "x": 0.105, "y": y, "z": 0.33, "surfaceZ": 0.30, "size": 52})
-    slots.append({"host": "chair", "x": 0.36, "y": 0.52, "z": 0.26, "surfaceZ": 0.236, "size": 52})
+    chair_z = chair_surface_z if chair_surface_z is not None else 0.236
+    slots.append({"host": "chair", "x": 0.36, "y": 0.52, "z": 0.26, "surfaceZ": chair_z, "size": 52})
     for x in [0.6, 0.76]:
-        slots.append({"host": "bed", "x": x, "y": 0.21, "z": 0.22, "surfaceZ": 0.247 if x >= 0.565 else 0.225, "size": 52})
+        bed_z = bed_surface_z if bed_surface_z is not None else (0.247 if x >= 0.565 else 0.225)
+        slots.append({"host": "bed", "x": x, "y": 0.21, "z": 0.22, "surfaceZ": bed_z, "size": 52})
     return slots
 
 
@@ -766,7 +897,7 @@ def project(cam, scene, x, y, z):
     return [round(co.x * 720.0, 2), round((1.0 - co.y) * 1280.0, 2)]
 
 
-def build_room(design_scale=425.0, origin_design=None, style="default", elevation_deg=60.0, tag=""):
+def build_room(design_scale=425.0, origin_design=None, style="default", elevation_deg=60.0, tag="", bed_model="builtin", chair_model="builtin"):
     open_studio()
     scene = bpy.context.scene
     # Projection JSON is computed in the 720x1280 design aspect; keep this aspect for all
@@ -794,14 +925,25 @@ def build_room(design_scale=425.0, origin_design=None, style="default", elevatio
     build_rug(m, base_coll, base_root)
     build_door_and_window(m, base_coll, base_root)
     build_wardrobe(m, base_coll, base_root, front_coll, front_root)
-    build_bed(m, base_coll, base_root)
+    if bed_model == "builtin":
+        build_bed(m, base_coll, base_root)
+    else:
+        import_external_model(bed_model, base_coll)
     build_desk(m, base_coll, base_root, front_coll, front_root)
-    build_chair(m, base_coll, base_root)
+    if chair_model == "builtin":
+        build_chair(m, base_coll, base_root)
+    else:
+        import_external_model(chair_model, base_coll)
     build_flat_suitcase(m, base_coll, base_root)
     bpy.context.view_layer.update()
 
     # Slot calibration JSON.
-    slots = host_slots()
+    bed_spec = EXTERNAL_MODELS.get(bed_model)
+    chair_spec = EXTERNAL_MODELS.get(chair_model)
+    slots = host_slots(
+        bed_surface_z=bed_spec["surface_z"] if bed_spec else None,
+        chair_surface_z=chair_spec["surface_z"] if chair_spec else None,
+    )
     out_slots = []
     for s in slots:
         out_slots.append(
@@ -841,6 +983,7 @@ def build_room(design_scale=425.0, origin_design=None, style="default", elevatio
             ),
         },
         "shelfTops": SHELF_TOPS,
+        "externalModels": {"bed": bed_model, "chair": chair_model},
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     style_prefix = "storage_room" if style == "default" else f"storage_room_{style}"
@@ -863,6 +1006,8 @@ def main():
     parser.add_argument("--style", choices=["default", "p1", "p2", "p3"], default="default")
     parser.add_argument("--elevation", type=float, default=60.0, help="camera elevation above horizontal (deg)")
     parser.add_argument("--tag", default="", help="optional filename tag for experiment renders")
+    parser.add_argument("--bed-model", choices=["builtin", "double-bed", "single-bed"], default="builtin")
+    parser.add_argument("--chair-model", choices=["builtin", "dining-chair", "bentwood-chair"], default="builtin")
     parser.add_argument("--no-render", action="store_true")
     args = parser.parse_args(argv)
 
@@ -870,6 +1015,8 @@ def main():
         style=args.style,
         elevation_deg=args.elevation,
         tag=args.tag,
+        bed_model=args.bed_model,
+        chair_model=args.chair_model,
     )
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 16 if args.draft else args.samples

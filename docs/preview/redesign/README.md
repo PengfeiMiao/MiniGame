@@ -176,3 +176,15 @@
 - 三版几何/槽位与默认版一致，仅替换配色与光照；渲染资产见 `art-source/renders/storage/room/storage_room_p{1,2,3}_*@2x.png`。
 
 - **2026-12-29**：用户选定 p1 并要求视角更低，p1 正式重渲染为 **36° 仰角**（先试 50°/44°/38° 后选 44°，再按反馈降到 36°；衣柜前框/书桌抽屉并入 base 修复遮挡穿模，去掉柜顶帽盒），`storage_room_p1_*@2x.png` / `storage_room_p1_slots.json`（`elevationDeg:36`）与预览图已更新；仍为静态预览，待接入 Cocos。
+
+## 公开 CC0 床 / 椅模型重渲染预览（2026-12-30，待选择）
+
+从 Grab3D（CC0）取 Double Bed / Single Bed / Dining Chair / Bentwood Chair 四个公开模型，按 p1 奶油草莓重上色后在 36° 房间内重渲染（48spp / 2x），叠真实 UI 与 14 个物品：
+
+| 方案 | 组合 | 预览 |
+| --- | --- | --- |
+| A · 双人床 + 粉色餐椅 | Grab3D Double Bed（薄荷→草莓粉、木框浅奶油粉）+ Dining Chair（绿→浅粉） | [room-blender-p1-bedchair-a.png](./room-blender-p1-bedchair-a.png) |
+| B · 单人床 + 粉色餐椅 | Grab3D Single Bed（紫→奶油粉、黄毯→蜜桃奶油）+ Dining Chair | [room-blender-p1-bedchair-b.png](./room-blender-p1-bedchair-b.png) |
+| C · 双人床 + 曲木餐椅 | Grab3D Double Bed + Bentwood Chair（暖木提亮） | [room-blender-p1-bedchair-c.png](./room-blender-p1-bedchair-c.png) |
+
+- 模型/来源/许可/重上色脚本：`art-source/blender/storage/external/grab3d/`；渲染参数：`build_room.py --style p1 --elevation 36 --bed-model ... --chair-model ... --tag bchair{A,B,C}`。
