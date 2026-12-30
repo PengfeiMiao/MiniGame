@@ -194,3 +194,5 @@
 - 主图（含右下角视角调节器 mock）：[room-p1-viewcontrol-preview.png](./room-p1-viewcontrol-preview.png) / [.html](./room-p1-viewcontrol-preview.html)
 - 范围对照板（yaw -30°/0°/+30°；zoom 1.0×/1.6×/2.4×）：[room-p1-viewrange-preview.png](./room-p1-viewrange-preview.png) / [.html](./room-p1-viewrange-preview.html)
 - 规则：左右拖动绕房间中心轴 ±30°；双指缩放 1.0×（整间完整）～2.4×（画面内至少一件完整家具：粉色餐椅）；右下角调节器可精确调旋转/缩放与重置。当前为静态预览，Cocos 交互待确认后接入。
+
+- **2026-12-30 已实现到 Cocos**：房间改用 13 帧 Blender yaw 关键帧 + `room-p1-data.ts` 槽位插值；支持单指空白拖动旋转（±30°）、双指缩放（1.0×–2.4×）、右下角视角调节器（旋转/缩放滑杆 + 重置）；详见 W11 §6.4。

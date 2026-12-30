@@ -13,6 +13,7 @@ import {
   Size,
   Sprite,
   SpriteFrame,
+  Touch,
   Tween,
   tween,
   UIOpacity,
@@ -79,15 +80,24 @@ import {
   weightBadgeAnchor,
 } from './game/iso-graphics';
 import {
-  drawRoomBackground,
-  isOverRoomRug,
-  roomHostSlots,
-  roomRugOutlinePoints,
-  roomRugSlot,
-  roomStyleFor,
-  ROOM_RUG,
-  type RoomVisualStyle,
-} from './game/room-art';
+  ROOM_P1_DISPLAY_H,
+  ROOM_P1_DISPLAY_W,
+  ROOM_P1_FRAME_COUNT,
+  ROOM_P1_FRAMES,
+  ROOM_P1_FRAME_TOP,
+  ROOM_P1_IMAGE_H,
+  ROOM_P1_IMAGE_W,
+  ROOM_P1_ITEM_BOTTOM_FRAC,
+  ROOM_P1_PIVOT_X,
+  ROOM_P1_PIVOT_Y,
+  ROOM_P1_RUG_GRID,
+  ROOM_P1_YAW_MAX,
+  ROOM_P1_YAW_MIN,
+  ROOM_P1_YAW_STEP,
+  ROOM_P1_ZOOM_MAX,
+  ROOM_P1_ZOOM_MIN,
+  type RoomP1Frame,
+} from './game/room-p1-data';
 
 const { ccclass } = _decorator;
 
@@ -145,6 +155,16 @@ const WEIGHT_TAG_TEXT = '#B5450A';
 const PROGRESS_KEY = 'storage.progress.v2';
 const ROTATIONS: StorageRotation[] = [0, 90, 180, 270];
 const DRAG_THRESHOLD = 12;
+// Blender room view controller (design-space center in stage-local coords: left 566 / top 832,
+// 138x198 panel -> local center (275, -291)).
+const ROOM_CTRL_CENTER_X = 275;
+const ROOM_CTRL_CENTER_Y = -291;
+const ROOM_CTRL_HALF_W = 69;
+const ROOM_CTRL_HALF_H = 99;
+const ROOM_YAW_PER_PX = 0.18;
+const ROOM_VIEW_PIVOT_LOCAL_X = ROOM_P1_PIVOT_X - 360;
+const ROOM_VIEW_PIVOT_LOCAL_Y = 640 - ROOM_P1_PIVOT_Y;
+const ROOM_FRAME_LOCAL_CENTER_Y = 640 - (ROOM_P1_FRAME_TOP + ROOM_P1_DISPLAY_H / 2);
 
 const TIER_STYLE: Record<string, { tab: string; border: string; lip: string; next: string }> = {
   tutorial: { tab: '#8EDFA4', border: '#CBE9D3', lip: '#66BB6A', next: '#66BB6A' },
@@ -219,6 +239,7 @@ interface RoomItemState {
   size: number;
   node: Node | null;
   collected: boolean;
+  slotIndex: number;
 }
 
 interface RoomDragState {
@@ -407,8 +428,32 @@ export class StorageStage extends Component {
   private pressedButton: GameButton | null = null;
   private toastNode: Node | null = null;
 
-  // New room hub + collection pre-phase.
-  private roomStyle: RoomVisualStyle = roomStyleFor(0);
+  // New room hub + collection pre-phase (Blender p1 room frames + view controls).
+  private roomFrames: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
+  private roomFramesLoaded = 0;
+  private roomView: Node | null = null;
+  private roomBackdrop: Node | null = null;
+  private roomBgSpriteA: Sprite | null = null;
+  private roomBgSpriteB: Sprite | null = null;
+  private roomBgOpacityB: UIOpacity | null = null;
+  private roomYaw = 0;
+  private roomZoom = 1;
+  private roomRugLocalOutline: Array<{ x: number; y: number }> = [];
+  private roomRugCenterLocal = { x: 0, y: 0 };
+  private roomHintItemId: string | null = null;
+  private roomControllerNode: Node | null = null;
+  private roomYawValueLabel: Label | null = null;
+  private roomZoomValueLabel: Label | null = null;
+  private roomYawKnob: Node | null = null;
+  private roomZoomKnob: Node | null = null;
+  private roomControllerTouch: 'yaw' | 'zoom' | 'reset' | null = null;
+  private roomTouches: Map<number, { x: number; y: number }> = new Map();
+  private roomTouchMode: 'none' | 'item' | 'rotate' | 'pinch' | 'controller' | 'button' = 'none';
+  private roomPinchStartDist = 1;
+  private roomPinchStartZoom = 1;
+  private roomRotateStartX = 0;
+  private roomRotateStartYaw = 0;
+  private roomPrimaryTouchId: number | null = null;
   private roomItems: Map<string, RoomItemState> = new Map();
   private roomCollected: string[] = [];
   private roomRequired: RoomRequiredGroup[] = [];
@@ -516,6 +561,7 @@ export class StorageStage extends Component {
     this.createLayers();
     this.loadBackground();
     this.loadAtlas();
+    this.loadRoomFrames();
     this.registerInput();
 
     void this.bootstrapPlatform();
@@ -742,6 +788,27 @@ export class StorageStage extends Component {
     else if (this.screen === 'room' && this.roomChecklistLayer && this.roomCollected.length === 0) this.buildRoomLayer();
   }
 
+  private loadRoomFrames(): void {
+    this.roomFrames = new Array(ROOM_P1_FRAME_COUNT).fill(null);
+    this.roomFramesLoaded = 0;
+    let settled = 0;
+    for (let i = 0; i < ROOM_P1_FRAME_COUNT; i++) {
+      const nn = String(i).padStart(2, '0');
+      resources.load(`art/room/room-p1-yaw-${nn}/spriteFrame`, SpriteFrame, (err, frame) => {
+        settled++;
+        if (!err && frame) {
+          this.roomFrames[i] = this.fullFrameFrom(frame, ROOM_P1_IMAGE_W, ROOM_P1_IMAGE_H);
+          this.roomFramesLoaded++;
+        } else if (err) {
+          console.error('[StorageStage] room frame load failed', nn, err);
+        }
+        if (settled === ROOM_P1_FRAME_COUNT && this.screen === 'room' && this.roomCollected.length === 0) {
+          this.buildRoomLayer();
+        }
+      });
+    }
+  }
+
   /** Yaw-orientation sprite frame for a prop (rotation in degrees; 90-degree steps). */
   private propFrame(spriteKey: string, rotationDeg: number): SpriteFrame | undefined {
     const rot = ((Math.round(rotationDeg / 90) % 4) + 4) % 4;
@@ -801,6 +868,10 @@ export class StorageStage extends Component {
   }
 
   private onTouchStart(event: EventTouch): void {
+    if (this.screen === 'room') {
+      this.onRoomTouchStart(event);
+      return;
+    }
     if (this.pointerActive) return;
     const point = this.toLocal(event);
     // Touching a block while the imbalance slide is still travelling stops it at the nearest
@@ -827,6 +898,10 @@ export class StorageStage extends Component {
   }
 
   private onTouchMove(event: EventTouch): void {
+    if (this.screen === 'room') {
+      this.onRoomTouchMove(event);
+      return;
+    }
     if (!this.pointerActive) return;
     const point = this.toLocal(event);
     this.pointer = point;
@@ -861,6 +936,10 @@ export class StorageStage extends Component {
   }
 
   private onTouchEnd(event: EventTouch): void {
+    if (this.screen === 'room') {
+      this.onRoomTouchEnd(event);
+      return;
+    }
     if (!this.pointerActive) return;
     this.pointerActive = false;
     const point = this.toLocal(event);
@@ -894,6 +973,10 @@ export class StorageStage extends Component {
   }
 
   private onTouchCancel(event: EventTouch): void {
+    if (this.screen === 'room') {
+      this.onRoomTouchCancel(event);
+      return;
+    }
     void event;
     if (!this.pointerActive) return;
     this.pointerActive = false;
@@ -1931,6 +2014,420 @@ export class StorageStage extends Component {
     this.analytics?.track('level_start', { level_id: level.id, attempt: this.attempt });
   }
 
+  // ------------------------------------------------------- room view controls
+
+  private roomFramePair(): { i0: number; i1: number; f0: RoomP1Frame; f1: RoomP1Frame; t: number } {
+    const raw = (this.roomYaw - ROOM_P1_YAW_MIN) / ROOM_P1_YAW_STEP;
+    const clamped = Math.max(0, Math.min(ROOM_P1_FRAME_COUNT - 1, raw));
+    const i0 = Math.floor(clamped);
+    const i1 = Math.min(ROOM_P1_FRAME_COUNT - 1, i0 + 1);
+    return { i0, i1, f0: ROOM_P1_FRAMES[i0]!, f1: ROOM_P1_FRAMES[i1]!, t: clamped - i0 };
+  }
+
+  private projectRoomLogical(f0: RoomP1Frame, f1: RoomP1Frame, t: number, x: number, y: number, z: number): { x: number; y: number } {
+    const l = (a: number, b: number): number => a + (b - a) * t;
+    const ox = l(f0.origin[0], f1.origin[0]);
+    const oy = l(f0.origin[1], f1.origin[1]);
+    const xvx = l(f0.xv[0], f1.xv[0]);
+    const xvy = l(f0.xv[1], f1.xv[1]);
+    const yvx = l(f0.yv[0], f1.yv[0]);
+    const yvy = l(f0.yv[1], f1.yv[1]);
+    const zvx = l(f0.zv[0], f1.zv[0]);
+    const zvy = l(f0.zv[1], f1.zv[1]);
+    return { x: ox + x * xvx + y * yvx + z * zvx, y: oy + x * xvy + y * yvy + z * zvy };
+  }
+
+  private roomItemSlotLocal(item: RoomItemState, pair = this.roomFramePair()): { x: number; y: number } {
+    if (item.slotIndex < 0) return item.initial;
+    const s0 = pair.f0.slots[item.slotIndex];
+    if (!s0) return item.initial;
+    const s1 = pair.f1.slots[item.slotIndex] ?? s0;
+    const x = s0.x + (s1.x - s0.x) * pair.t;
+    const surfaceY = s0.surfaceY + (s1.surfaceY - s0.surfaceY) * pair.t;
+    const size = s0.size + (s1.size - s0.size) * pair.t;
+    const bf = ROOM_P1_ITEM_BOTTOM_FRAC[item.spriteKey] ?? 0.27;
+    return { x: x - 360, y: 640 - (surfaceY - size * bf) };
+  }
+
+  private roomRugSlotLocal(index: number, total: number, pair = this.roomFramePair()): { x: number; y: number } {
+    const cols = Math.min(5, Math.max(1, total));
+    const rows = Math.max(1, Math.ceil(total / cols));
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const u = cols === 1 ? 0 : (col - (cols - 1) / 2) / (cols === 2 ? 1 : cols === 3 ? 1.2 : cols === 4 ? 1.5 : 1.72);
+    const v = rows === 1 ? 0 : (row - (rows - 1) / 2) / (rows === 2 ? 1.25 : 1.48);
+    const gx = ROOM_P1_RUG_GRID.cx + u * ROOM_P1_RUG_GRID.rx * 0.72;
+    const gy = ROOM_P1_RUG_GRID.cy + v * ROOM_P1_RUG_GRID.ry * 0.72;
+    const p = this.projectRoomLogical(pair.f0, pair.f1, pair.t, gx, gy, 0.012);
+    return { x: p.x - 360, y: 640 - p.y };
+  }
+
+  private currentRoomRugSlotLocal(index: number, total: number): { x: number; y: number } {
+    return this.roomRugSlotLocal(index, total);
+  }
+
+  private pointInPolygon(px: number, py: number, pts: ReadonlyArray<{ x: number; y: number }>): boolean {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i]!;
+      const b = pts[j]!;
+      const intersect = a.y > py !== b.y > py && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  private isOverRoomRugViewLocal(x: number, y: number): boolean {
+    return this.roomRugLocalOutline.length >= 3 && this.pointInPolygon(x, y, this.roomRugLocalOutline);
+  }
+
+  private roomStageToView(x: number, y: number): { x: number; y: number } {
+    if (!this.roomView) return { x, y };
+    const pos = this.roomView.position;
+    const z = this.roomZoom || 1;
+    return { x: (x - pos.x) / z, y: (y - pos.y) / z };
+  }
+
+  private applyRoomView(): void {
+    if (!this.roomView) return;
+    const z = this.roomZoom;
+    this.roomView.setScale(z, z, 1);
+    this.roomView.setPosition(ROOM_VIEW_PIVOT_LOCAL_X * (1 - z), ROOM_VIEW_PIVOT_LOCAL_Y * (1 - z), 0);
+    this.refreshRoomViewContent();
+    this.updateRoomControllerUi();
+  }
+
+  private refreshRoomViewContent(): void {
+    if (!this.roomView) return;
+    const pair = this.roomFramePair();
+    // Use the nearest yaw keyframe (crisp cut) instead of blending two 5°-apart renders,
+    // which would show double edges while the room turns; item/rug positions still interpolate.
+    const frameIdx = pair.t >= 0.5 ? pair.i1 : pair.i0;
+    const frame = this.roomFrames[frameIdx] ?? this.roomFrames[6] ?? null;
+    if (this.roomBgSpriteA) {
+      this.roomBgSpriteA.spriteFrame = frame;
+      this.roomBgSpriteA.node.active = Boolean(frame);
+    }
+    if (this.roomBgSpriteB && this.roomBgOpacityB) {
+      this.roomBgSpriteB.node.active = false;
+      this.roomBgOpacityB.opacity = 0;
+    }
+    for (const item of Array.from(this.roomItems.values())) {
+      if (item.collected || !item.node) continue;
+      const pos = this.roomItemSlotLocal(item, pair);
+      item.initial = pos;
+      if (!(this.roomDrag && this.roomDrag.itemId === item.itemId)) {
+        item.node.setPosition(pos.x, pos.y, 0);
+      }
+    }
+    this.roomCollected.forEach((id, index) => {
+      const item = this.roomItems.get(id);
+      if (!item?.node) return;
+      const target = this.roomRugSlotLocal(index, this.roomItems.size, pair);
+      item.node.setPosition(target.x, target.y, 0);
+      item.node.setScale(0.88, 0.88, 1);
+    });
+    const outline: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < pair.f0.rugOutline.length; i++) {
+      const a = pair.f0.rugOutline[i]!;
+      const b = pair.f1.rugOutline[i] ?? a;
+      const px = a[0] + (b[0] - a[0]) * pair.t;
+      const py = a[1] + (b[1] - a[1]) * pair.t;
+      outline.push({ x: px - 360, y: 640 - py });
+    }
+    this.roomRugLocalOutline = outline;
+    const c0 = pair.f0.rugCenter;
+    const c1 = pair.f1.rugCenter;
+    const cx = c0[0] + (c1[0] - c0[0]) * pair.t;
+    const cy = c0[1] + (c1[1] - c0[1]) * pair.t;
+    this.roomRugCenterLocal = { x: cx - 360, y: 640 - cy };
+    const glowG = this.roomRugGlow?.getComponent(Graphics);
+    if (glowG && outline.length >= 3) {
+      glowG.clear();
+      const center = this.roomRugCenterLocal;
+      const scaled = outline.map((pt) => ({
+        x: center.x + (pt.x - center.x) * 1.03,
+        y: center.y + (pt.y - center.y) * 1.03,
+      }));
+      glowG.fillColor = hexColor('#FFE9A8', 52);
+      glowG.moveTo(scaled[0]!.x, scaled[0]!.y);
+      for (let i = 1; i < scaled.length; i++) glowG.lineTo(scaled[i]!.x, scaled[i]!.y);
+      glowG.close();
+      glowG.fill();
+      glowG.lineWidth = 6;
+      glowG.strokeColor = hexColor('#FFD45A', 255);
+      glowG.moveTo(scaled[0]!.x, scaled[0]!.y);
+      for (let i = 1; i < scaled.length; i++) glowG.lineTo(scaled[i]!.x, scaled[i]!.y);
+      glowG.close();
+      glowG.stroke();
+    }
+    if (this.roomHintNode && this.roomHintItemId) {
+      const item = this.roomItems.get(this.roomHintItemId);
+      if (item?.node) this.roomHintNode.setPosition(item.node.position.x, item.node.position.y, 0);
+    }
+  }
+
+  private setRoomYaw(yaw: number): void {
+    const clamped = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, yaw));
+    if (Math.abs(clamped - this.roomYaw) < 0.001) return;
+    this.roomYaw = clamped;
+    this.applyRoomView();
+  }
+
+  private setRoomZoom(zoom: number): void {
+    const clamped = Math.max(ROOM_P1_ZOOM_MIN, Math.min(ROOM_P1_ZOOM_MAX, zoom));
+    if (Math.abs(clamped - this.roomZoom) < 0.001) return;
+    this.roomZoom = clamped;
+    this.applyRoomView();
+  }
+
+  private buildRoomController(): void {
+    if (!this.roomLayer) return;
+    const ctrl = makeNode('RoomViewController', this.roomLayer, ROOM_CTRL_HALF_W * 2, ROOM_CTRL_HALF_H * 2, ROOM_CTRL_CENTER_X, ROOM_CTRL_CENTER_Y);
+    this.roomControllerNode = ctrl;
+    const g = ctrl.addComponent(Graphics);
+    drawRoundRect(g, -69, -99 - 5, 138, 198, 22, '#C9A97A', 255);
+    drawRoundRect(g, -69, -99, 138, 198, 22, PALETTE.cream, 255, '#E6D2B4', 255, 2.5);
+    drawRoundRect(g, -53, 86, 106, 5, 2.5, '#FFFFFF', 150);
+    g.fillColor = hexColor('#FFF4E1', 255);
+    g.circle(52, 80, 12);
+    g.fill();
+    g.lineWidth = 1.5;
+    g.strokeColor = hexColor('#E6D2B4', 255);
+    g.circle(52, 80, 12);
+    g.stroke();
+    addLabel(ctrl, 'RoomViewTitle', '视角', 17, PALETTE.ink, 60, 24, -44, 80, { bold: true, align: 'left' });
+    addLabel(ctrl, 'RoomViewReset', '↺', 16, PALETTE.inkSoft, 24, 24, 52, 80, { bold: true });
+    addLabel(ctrl, 'RoomYawLabel', '旋转', 13, PALETTE.brown, 52, 20, -43, 58, { bold: true, align: 'left' });
+    this.roomYawValueLabel = addLabel(ctrl, 'RoomYawValue', '0°', 15, PALETTE.orange, 46, 22, 37, 58, { bold: true, align: 'right' });
+    addLabel(ctrl, 'RoomZoomLabel', '缩放', 13, PALETTE.brown, 52, 20, -43, 8, { bold: true, align: 'left' });
+    this.roomZoomValueLabel = addLabel(ctrl, 'RoomZoomValue', '1.00×', 15, PALETTE.orange, 46, 22, 37, 8, { bold: true, align: 'right' });
+    drawRoundRect(g, -55, 41, 110, 6, 3, '#F0E2CC', 255);
+    drawRoundRect(g, -1, 38, 2, 12, 1, '#D9C7AD', 255);
+    drawRoundRect(g, -55, -11, 110, 6, 3, '#F0E2CC', 255);
+    addLabel(ctrl, 'RoomYawMin', '-30°', 11, PALETTE.inkSoft, 40, 14, -40, 27, { bold: true, align: 'left' });
+    addLabel(ctrl, 'RoomYawMax', '+30°', 11, PALETTE.inkSoft, 40, 14, 40, 27, { bold: true, align: 'right' });
+    addLabel(ctrl, 'RoomZoomMin', '1.0×', 11, PALETTE.inkSoft, 40, 14, -40, -25, { bold: true, align: 'left' });
+    addLabel(ctrl, 'RoomZoomMax', '2.4×', 11, PALETTE.inkSoft, 40, 14, 40, -25, { bold: true, align: 'right' });
+    g.lineWidth = 1.5;
+    g.strokeColor = hexColor('#F0E2CC', 255);
+    g.moveTo(-55, -39);
+    g.lineTo(55, -39);
+    g.stroke();
+    addLabel(ctrl, 'RoomViewHint1', '拖动房间也可调整', 10.5, PALETTE.inkSoft, 110, 14, 0, -55, { bold: true });
+    addLabel(ctrl, 'RoomViewHint2', '双指缩放 · 左右旋转', 10.5, PALETTE.inkSoft, 110, 14, 0, -71, { bold: true });
+    const makeKnob = (name: string): Node => {
+      const knob = makeNode(name, ctrl, 20, 20, 0, 0);
+      const kg = knob.addComponent(Graphics);
+      kg.fillColor = hexColor('#C45512', 255);
+      kg.circle(0, -2, 8);
+      kg.fill();
+      kg.fillColor = hexColor('#FF7A2F', 255);
+      kg.circle(0, 0, 8);
+      kg.fill();
+      kg.lineWidth = 2.5;
+      kg.strokeColor = hexColor(PALETTE.cream, 255);
+      kg.circle(0, 0, 8);
+      kg.stroke();
+      return knob;
+    };
+    this.roomYawKnob = makeKnob('RoomYawKnob');
+    this.roomZoomKnob = makeKnob('RoomZoomKnob');
+    this.updateRoomControllerUi();
+  }
+
+  private updateRoomControllerUi(): void {
+    const yawT = (this.roomYaw - ROOM_P1_YAW_MIN) / (ROOM_P1_YAW_MAX - ROOM_P1_YAW_MIN);
+    if (this.roomYawKnob) this.roomYawKnob.setPosition(-55 + yawT * 110, 44, 0);
+    const zoomT = (this.roomZoom - ROOM_P1_ZOOM_MIN) / (ROOM_P1_ZOOM_MAX - ROOM_P1_ZOOM_MIN);
+    if (this.roomZoomKnob) this.roomZoomKnob.setPosition(-55 + zoomT * 110, -8, 0);
+    if (this.roomYawValueLabel) this.roomYawValueLabel.string = `${Math.round(this.roomYaw)}°`;
+    if (this.roomZoomValueLabel) this.roomZoomValueLabel.string = `${this.roomZoom.toFixed(2)}×`;
+  }
+
+  private roomControllerLocal(x: number, y: number): { x: number; y: number } {
+    return { x: x - ROOM_CTRL_CENTER_X, y: y - ROOM_CTRL_CENTER_Y };
+  }
+
+  private isInsideRoomController(x: number, y: number): boolean {
+    const l = this.roomControllerLocal(x, y);
+    return Math.abs(l.x) <= ROOM_CTRL_HALF_W && Math.abs(l.y) <= ROOM_CTRL_HALF_H;
+  }
+
+  private hitRoomControllerSlider(x: number, y: number): 'yaw' | 'zoom' | 'reset' | null {
+    const l = this.roomControllerLocal(x, y);
+    if (Math.abs(l.x) > ROOM_CTRL_HALF_W || Math.abs(l.y) > ROOM_CTRL_HALF_H) return null;
+    if (Math.hypot(l.x - 52, l.y - 80) <= 20) return 'reset';
+    if (Math.abs(l.x) <= 62 && l.y >= 34 && l.y <= 62) return 'yaw';
+    if (Math.abs(l.x) <= 62 && l.y >= -20 && l.y <= 8) return 'zoom';
+    return null;
+  }
+
+  private updateRoomControllerDrag(p: { x: number; y: number }): void {
+    const l = this.roomControllerLocal(p.x, p.y);
+    const t = Math.max(0, Math.min(1, (l.x + 55) / 110));
+    if (this.roomControllerTouch === 'yaw') {
+      this.setRoomYaw(ROOM_P1_YAW_MIN + t * (ROOM_P1_YAW_MAX - ROOM_P1_YAW_MIN));
+    } else if (this.roomControllerTouch === 'zoom') {
+      this.setRoomZoom(ROOM_P1_ZOOM_MIN + t * (ROOM_P1_ZOOM_MAX - ROOM_P1_ZOOM_MIN));
+    }
+  }
+
+  private touchToLocal(touch: Touch): { x: number; y: number } {
+    const loc = touch.getUILocation();
+    const local = this.canvasTransform.convertToNodeSpaceAR(new Vec3(loc.x, loc.y, 0));
+    return { x: local.x, y: local.y };
+  }
+
+  private onRoomTouchStart(event: EventTouch): void {
+    const touch = event.touch;
+    if (!touch) return;
+    const id = touch.getID();
+    const p = this.touchToLocal(touch);
+    this.roomTouches.set(id, p);
+    if (this.roomTouches.size === 1) {
+      this.roomPrimaryTouchId = id;
+      this.startRoomGesture(id, p);
+    } else if (this.roomTouches.size === 2) {
+      this.cancelRoomSingleGesture();
+      const pts = Array.from(this.roomTouches.values());
+      this.roomPinchStartDist = Math.max(1, Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y));
+      this.roomPinchStartZoom = this.roomZoom;
+      this.roomTouchMode = 'pinch';
+      this.roomControllerTouch = null;
+    }
+  }
+
+  private startRoomGesture(id: number, p: { x: number; y: number }): void {
+    void id;
+    const slider = this.hitRoomControllerSlider(p.x, p.y);
+    if (slider) {
+      this.roomTouchMode = 'controller';
+      this.roomControllerTouch = slider;
+      if (slider === 'reset') {
+        this.setRoomYaw(0);
+        this.setRoomZoom(1);
+        this.sfx.play('button', 0.6);
+      } else {
+        this.updateRoomControllerDrag(p);
+      }
+      return;
+    }
+    if (this.isInsideRoomController(p.x, p.y)) {
+      this.roomTouchMode = 'controller';
+      this.roomControllerTouch = null;
+      return;
+    }
+    const button = this.hitButton(this.roomButtons, p.x, p.y);
+    if (button) {
+      this.pressedButton = button;
+      button.setPressed(true);
+      this.roomTouchMode = 'button';
+      return;
+    }
+    const viewPoint = this.roomStageToView(p.x, p.y);
+    const drag = this.beginRoomDrag(viewPoint.x, viewPoint.y);
+    if (drag) {
+      this.roomDrag = drag;
+      this.roomTouchMode = 'item';
+      return;
+    }
+    this.roomTouchMode = 'rotate';
+    this.roomRotateStartX = p.x;
+    this.roomRotateStartYaw = this.roomYaw;
+  }
+
+  private cancelRoomSingleGesture(): void {
+    if (this.pressedButton) {
+      this.pressedButton.setPressed(false);
+      this.pressedButton = null;
+    }
+    if (this.roomDrag) {
+      this.cancelRoomDrag();
+      this.roomDrag = null;
+    }
+    this.roomControllerTouch = null;
+    this.roomTouchMode = 'none';
+  }
+
+  private onRoomTouchMove(event: EventTouch): void {
+    const touch = event.touch;
+    if (!touch) return;
+    const id = touch.getID();
+    const p = this.touchToLocal(touch);
+    if (!this.roomTouches.has(id)) return;
+    this.roomTouches.set(id, p);
+    if (this.roomTouchMode === 'pinch' && this.roomTouches.size >= 2) {
+      const pts = Array.from(this.roomTouches.values());
+      const dist = Math.max(1, Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y));
+      this.setRoomZoom(this.roomPinchStartZoom * (dist / this.roomPinchStartDist));
+      return;
+    }
+    if (id !== this.roomPrimaryTouchId) return;
+    if (this.roomTouchMode === 'controller') {
+      this.updateRoomControllerDrag(p);
+    } else if (this.roomTouchMode === 'button') {
+      if (this.pressedButton) this.pressedButton.setPressed(this.pressedButton.contains(p.x, p.y));
+    } else if (this.roomTouchMode === 'item') {
+      if (this.roomDrag) {
+        const vp = this.roomStageToView(p.x, p.y);
+        this.updateRoomDrag(vp.x, vp.y);
+      }
+    } else if (this.roomTouchMode === 'rotate') {
+      const dx = p.x - this.roomRotateStartX;
+      this.setRoomYaw(this.roomRotateStartYaw + dx * ROOM_YAW_PER_PX);
+    }
+  }
+
+  private onRoomTouchEnd(event: EventTouch): void {
+    const touch = event.touch;
+    if (!touch) return;
+    const id = touch.getID();
+    const p = this.touchToLocal(touch);
+    this.roomTouches.delete(id);
+    if (this.roomTouchMode === 'pinch') {
+      if (this.roomTouches.size < 2) {
+        this.roomTouchMode = 'none';
+        this.roomControllerTouch = null;
+        this.roomPrimaryTouchId = null;
+      }
+      return;
+    }
+    if (id !== this.roomPrimaryTouchId) return;
+    const mode = this.roomTouchMode;
+    this.roomTouchMode = 'none';
+    this.roomControllerTouch = null;
+    this.roomPrimaryTouchId = null;
+    if (mode === 'button') {
+      const pressed = this.pressedButton;
+      this.pressedButton = null;
+      if (pressed) {
+        pressed.setPressed(false);
+        if (pressed.contains(p.x, p.y) && pressed.enabled) {
+          this.sfx.play('button', 0.7);
+          pressed.onTap();
+        }
+      }
+      return;
+    }
+    if (mode === 'item') {
+      const rd = this.roomDrag;
+      this.roomDrag = null;
+      if (rd) {
+        const vp = this.roomStageToView(p.x, p.y);
+        this.finishRoomDrag(rd, vp.x, vp.y);
+      }
+    }
+  }
+
+  private onRoomTouchCancel(event: EventTouch): void {
+    const touch = event.touch;
+    if (touch) this.roomTouches.delete(touch.getID());
+    this.roomTouches.clear();
+    this.cancelRoomSingleGesture();
+    this.roomPrimaryTouchId = null;
+  }
+
   private buildRoomLayer(): void {
     if (!this.level || !this.config || !this.roomLayer) return;
     this.roomRunToken++;
@@ -1940,17 +2437,36 @@ export class StorageStage extends Component {
     this.roomRequired = [];
     this.roomDrag = null;
     this.roomHintNode = null;
+    this.roomHintItemId = null;
     this.roomRugGlow = null;
     this.roomSuitcaseNode = null;
     this.roomNextBanner = null;
     this.roomUndoButton = null;
     this.roomRestartButton = null;
     this.roomHintButton = null;
+    this.roomControllerNode = null;
+    this.roomYawValueLabel = null;
+    this.roomZoomValueLabel = null;
+    this.roomYawKnob = null;
+    this.roomZoomKnob = null;
+    this.roomView = null;
+    this.roomBackdrop = null;
+    this.roomBgSpriteA = null;
+    this.roomBgSpriteB = null;
+    this.roomBgOpacityB = null;
+    this.roomTouches.clear();
+    this.roomTouchMode = 'none';
+    this.roomControllerTouch = null;
+    this.roomPrimaryTouchId = null;
+    this.pressedButton = null;
+    this.roomYaw = 0;
+    this.roomZoom = 1;
+    this.roomRugLocalOutline = [];
+    this.roomRugCenterLocal = { x: 0, y: 0 };
     clearLayer(this.roomLayer);
     this.roomItemsLayer = null;
     this.roomChecklistLayer = null;
 
-    const style = (this.roomStyle = roomStyleFor(this.levelIndex));
     const levelItems = this.config.items;
 
     // 1) Required checklist groups (by item sprite type).
@@ -1966,82 +2482,97 @@ export class StorageStage extends Component {
     }
     this.roomRequired = order.map((spriteKey) => ({ spriteKey, need: needMap.get(spriteKey) ?? 1 }));
 
-    // 2) Randomly distribute room items across furniture slots (seeded per level so it varies).
+    // 2) Randomly distribute room items across the 14 Blender-calibrated furniture slots.
     const rng = roomRandom(0x524f4f4d ^ Math.imul(this.levelIndex + 1, 2654435761));
-    const slots = roomHostSlots(style.variant);
-    const byHost = new Map<string, Array<{ x: number; y: number; size: number }>>();
+    const baseSlots = ROOM_P1_FRAMES[6]!.slots;
+    type SlotWithIndex = { host: string; x: number; surfaceY: number; size: number; index: number };
+    const slots: SlotWithIndex[] = baseSlots.map((slot, index) => ({
+      host: slot.host,
+      x: slot.x,
+      surfaceY: slot.surfaceY,
+      size: slot.size,
+      index,
+    }));
+    const byHost = new Map<string, SlotWithIndex[]>();
     for (const slot of slots) {
       const list = byHost.get(slot.host) ?? [];
-      list.push({ x: slot.x, y: slot.y, size: slot.size });
+      list.push(slot);
       byHost.set(slot.host, list);
     }
     for (const [key, list] of Array.from(byHost.entries())) byHost.set(key, shuffledRoom(list, rng));
-    const chosenSlots: Array<{ x: number; y: number; size: number }> = [];
+    const chosenSlots: SlotWithIndex[] = [];
     const usedHosts = new Map<string, number>();
     const hostKeys = shuffledRoom(Array.from(byHost.keys()), rng);
     if (levelItems.length >= hostKeys.length) {
       for (const key of hostKeys) {
         const list = byHost.get(key)!;
-        const slot = list[0]!;
+        chosenSlots.push(list[0]!);
         usedHosts.set(key, 1);
-        chosenSlots.push(slot);
       }
     }
-    const leftovers: Array<{ x: number; y: number; size: number }> = [];
+    const leftovers: SlotWithIndex[] = [];
     for (const key of hostKeys) {
       const list = byHost.get(key)!;
-      const start = usedHosts.get(key) ?? 0;
-      for (let i = start; i < list.length; i++) leftovers.push(list[i]!);
+      const startIndex = usedHosts.get(key) ?? 0;
+      for (let i = startIndex; i < list.length; i++) leftovers.push(list[i]!);
     }
     for (const slot of shuffledRoom(leftovers, rng)) {
       if (chosenSlots.length >= levelItems.length) break;
       chosenSlots.push(slot);
     }
     levelItems.forEach((item, index) => {
-      const slot = chosenSlots[index] ?? { x: -200 + (index % 5) * 80, y: 60, size: 52 };
+      const slot = chosenSlots[index];
+      const spriteKey = item.sprite ?? '';
+      const size = slot?.size ?? 52;
+      let initial = { x: -200 + (index % 5) * 80, y: 60 };
+      if (slot) {
+        const bf = ROOM_P1_ITEM_BOTTOM_FRAC[spriteKey] ?? 0.27;
+        initial = { x: slot.x - 360, y: 640 - (slot.surfaceY - size * bf) };
+      }
       this.roomItems.set(item.id, {
         itemId: item.id,
-        spriteKey: item.sprite ?? '',
-        initial: { x: slot.x, y: slot.y },
-        size: slot.size,
+        spriteKey,
+        initial,
+        size,
         node: null,
         collected: false,
+        slotIndex: slot?.index ?? -1,
       });
     });
 
-    // 3) Static cozy room backdrop (wallpaper / floor / window / door / rug / furniture).
-    const art = makeNode('RoomArt', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
-    const g = art.addComponent(Graphics);
-    drawRoomBackground(g, style);
+    // 3) Full-screen warm cream backdrop + transformed room view (frames / rug glow / items).
+    const backdrop = makeNode('RoomBackdrop', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
+    const bgG = backdrop.addComponent(Graphics);
+    bgG.fillColor = hexColor('#F7ECD9', 255);
+    bgG.rect(-this.canvasW / 2, -this.canvasH / 2, this.canvasW, this.canvasH);
+    bgG.fill();
+    this.roomBackdrop = backdrop;
 
-    // Rug highlight shown while dragging over the rug.
-    const glow = makeNode('RoomRugGlow', this.roomLayer, 0, 0, 0, 0);
-    const gg = glow.addComponent(Graphics);
-    const glowPts = roomRugOutlinePoints(1.03);
-    gg.fillColor = hexColor('#FFE9A8', 52);
-    gg.moveTo(glowPts[0]!.x, glowPts[0]!.y);
-    for (let i = 1; i < glowPts.length; i++) gg.lineTo(glowPts[i]!.x, glowPts[i]!.y);
-    gg.close();
-    gg.fill();
-    gg.lineWidth = 6;
-    gg.strokeColor = hexColor('#FFD45A', 255);
-    gg.moveTo(glowPts[0]!.x, glowPts[0]!.y);
-    for (let i = 1; i < glowPts.length; i++) gg.lineTo(glowPts[i]!.x, glowPts[i]!.y);
-    gg.close();
-    gg.stroke();
+    const view = makeNode('RoomView', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
+    this.roomView = view;
+    const bgA = makeNode('RoomBgA', view, ROOM_P1_DISPLAY_W, ROOM_P1_DISPLAY_H, 0, ROOM_FRAME_LOCAL_CENTER_Y);
+    const spriteA = bgA.addComponent(Sprite);
+    spriteA.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.roomBgSpriteA = spriteA;
+    const bgB = makeNode('RoomBgB', view, ROOM_P1_DISPLAY_W, ROOM_P1_DISPLAY_H, 0, ROOM_FRAME_LOCAL_CENTER_Y);
+    const spriteB = bgB.addComponent(Sprite);
+    spriteB.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.roomBgSpriteB = spriteB;
+    const opacityB = bgB.addComponent(UIOpacity);
+    opacityB.opacity = 0;
+    this.roomBgOpacityB = opacityB;
+
+    const glow = makeNode('RoomRugGlow', view, 0, 0, 0, 0);
+    glow.addComponent(Graphics);
     glow.active = false;
     this.roomRugGlow = glow;
-    // Suitcase is drawn directly in room-art as a flat isometric case lying beside the rug.
 
-    // 4) Draggable room items on furniture.
-    this.roomItemsLayer = makeNode('RoomItemsLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
+    this.roomItemsLayer = makeNode('RoomItemsLayer', view, this.canvasW, this.canvasH, 0, 0);
     for (const item of Array.from(this.roomItems.values())) {
       const size = item.size;
       const box = Math.max(60, size + 14);
       const node = makeNode(`RoomItem_${item.itemId}`, this.roomItemsLayer, box, box, item.initial.x, item.initial.y);
       const ig = node.addComponent(Graphics);
-      // Contact shadow sits at the base of the smaller/larger prop so it reads as resting on
-      // the shelf board / table surface right under the item, not on the cabinet front.
       drawSoftEllipse(ig, 0, -size * 0.42, size * 0.42, size * 0.15, '#2B211A', 38);
       drawSoftEllipse(ig, 0, -size * 0.33, size * 0.42, size * 0.15, '#FFFCF5', 135);
       const entry = this.itemById(item.itemId);
@@ -2050,16 +2581,12 @@ export class StorageStage extends Component {
       item.node = node;
     }
 
-    // 5) Checklist panel overlay.
+    // 4) Fixed UI overlays: checklist, header, bottom actions, next-level prompt, view controller.
     this.roomChecklistLayer = makeNode('RoomChecklistLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
     this.refreshRoomChecklist();
-
-    // 6) Header (level name + prev/next arrows) & bottom action bar (overview / undo / restart / hint).
     this.buildRoomHeader();
     this.buildRoomActions();
     this.refreshRoomActions();
-
-    // 7) "Next level" prompt when this level is already cleared.
     const nextExists = this.levelIndex + 1 < STORAGE_LEVELS.length;
     if (nextExists && (this.progress.stars[this.level.id] ?? 0) > 0) {
       const next = new GameButton({
@@ -2078,6 +2605,8 @@ export class StorageStage extends Component {
       this.roomNextBanner = next.node;
       this.roomButtons.push(next);
     }
+    this.buildRoomController();
+    this.applyRoomView();
   }
 
   private buildRoomHeader(): void {
@@ -2370,6 +2899,7 @@ export class StorageStage extends Component {
       this.roomHintNode.destroy();
     }
     this.roomHintNode = null;
+    this.roomHintItemId = null;
   }
 
   private beginRoomDrag(x: number, y: number): RoomDragState | null {
@@ -2406,14 +2936,14 @@ export class StorageStage extends Component {
     const item = this.roomItems.get(rd.itemId);
     if (!item?.node) return;
     item.node.setPosition(x + rd.offsetX, y + rd.offsetY, 0);
-    if (this.roomRugGlow) this.roomRugGlow.active = isOverRoomRug(x, y);
+    if (this.roomRugGlow) this.roomRugGlow.active = this.isOverRoomRugViewLocal(x, y);
   }
 
   private finishRoomDrag(rd: RoomDragState, x: number, y: number): void {
     const item = this.roomItems.get(rd.itemId);
     if (this.roomRugGlow) this.roomRugGlow.active = false;
     if (!item?.node) return;
-    if (isOverRoomRug(x, y)) {
+    if (this.isOverRoomRugViewLocal(x, y)) {
       this.collectRoomItem(item);
     } else {
       const node = item.node;
@@ -2442,7 +2972,7 @@ export class StorageStage extends Component {
     item.collected = true;
     this.roomCollected.push(item.itemId);
     this.clearRoomHint();
-    const target = roomRugSlot(this.roomCollected.length - 1, this.roomItems.size);
+    const target = this.currentRoomRugSlotLocal(this.roomCollected.length - 1, this.roomItems.size);
     const node = item.node;
     tween(node)
       .to(0.15, { position: new Vec3(target.x, target.y, 0), scale: new Vec3(0.88, 0.88, 1) }, { easing: 'backOut' })
@@ -2496,7 +3026,7 @@ export class StorageStage extends Component {
     const item = Array.from(this.roomItems.values()).find((entry) => !entry.collected && entry.node);
     if (!item || !item.node) return;
     this.clearRoomHint();
-    const ring = makeNode('RoomHintRing', this.roomLayer, 80, 80, item.initial.x, item.initial.y);
+    const ring = makeNode('RoomHintRing', this.roomView ?? this.roomLayer, 80, 80, item.node.position.x, item.node.position.y);
     const rg = ring.addComponent(Graphics);
     rg.lineWidth = 5;
     rg.strokeColor = hexColor(PALETTE.gold, 255);
@@ -2514,6 +3044,7 @@ export class StorageStage extends Component {
       )
       .start();
     this.roomHintNode = ring;
+    this.roomHintItemId = item.itemId;
     this.hintsUsed++;
     const name = SPRITE_NAME[item.spriteKey] ?? '物品';
     this.showToast(`把「${name}」拖到地毯上`);
@@ -4858,7 +5389,11 @@ export class StorageStage extends Component {
         initialY: item.initial.y,
         collected: item.collected,
       })),
-      roomRug: { x: ROOM_RUG.x, y: ROOM_RUG.y, rx: ROOM_RUG.rx, ry: ROOM_RUG.ry },
+      roomRug: { x: this.roomRugCenterLocal.x, y: this.roomRugCenterLocal.y, rx: 130, ry: 60 },
+      roomYaw: this.roomYaw,
+      roomZoom: this.roomZoom,
+      roomFramesLoaded: this.roomFramesLoaded,
+      roomControllerVisible: Boolean(this.roomControllerNode && this.roomControllerNode.isValid),
       roomNextVisible: Boolean(this.roomNextBanner && this.roomNextBanner.isValid),
       roomHintVisible: Boolean(this.roomHintNode && this.roomHintNode.isValid),
       status: state?.status ?? null,
