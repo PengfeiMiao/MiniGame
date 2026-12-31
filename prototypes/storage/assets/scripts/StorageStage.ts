@@ -438,6 +438,8 @@ export class StorageStage extends Component {
   private roomBgOpacityB: UIOpacity | null = null;
   private roomYaw = 0;
   private roomZoom = 1;
+  private roomYawTarget = 0;
+  private roomZoomTarget = 1;
   private roomRugLocalOutline: Array<{ x: number; y: number }> = [];
   private roomRugCenterLocal = { x: 0, y: 0 };
   private roomHintItemId: string | null = null;
@@ -578,6 +580,10 @@ export class StorageStage extends Component {
   }
 
   protected update(deltaTime: number): void {
+    if (this.screen === 'room') {
+      this.updateRoomViewSmoothing(deltaTime);
+      return;
+    }
     if (this.screen !== 'playing' || !this.game) return;
     this.updateBalanceMarkerPulse(deltaTime);
     if (this.slideAnimation) {
@@ -2097,20 +2103,50 @@ export class StorageStage extends Component {
     this.updateRoomControllerUi();
   }
 
+  private updateRoomViewSmoothing(deltaTime: number): void {
+    const dt = Math.min(Math.max(deltaTime, 0), 0.05);
+    if (dt <= 0) return;
+    const k = 1 - Math.exp(-dt * 24);
+    let changed = false;
+    const dy = this.roomYawTarget - this.roomYaw;
+    if (Math.abs(dy) > 0.008) {
+      this.roomYaw += dy * k;
+      changed = true;
+    } else if (this.roomYaw !== this.roomYawTarget) {
+      this.roomYaw = this.roomYawTarget;
+      changed = true;
+    }
+    const dz = this.roomZoomTarget - this.roomZoom;
+    if (Math.abs(dz) > 0.0004) {
+      this.roomZoom += dz * k;
+      changed = true;
+    } else if (this.roomZoom !== this.roomZoomTarget) {
+      this.roomZoom = this.roomZoomTarget;
+      changed = true;
+    }
+    if (changed) this.applyRoomView();
+  }
+
   private refreshRoomViewContent(): void {
     if (!this.roomView) return;
     const pair = this.roomFramePair();
-    // Use the nearest yaw keyframe (crisp cut) instead of blending two 5°-apart renders,
-    // which would show double edges while the room turns; item/rug positions still interpolate.
-    const frameIdx = pair.t >= 0.5 ? pair.i1 : pair.i0;
-    const frame = this.roomFrames[frameIdx] ?? this.roomFrames[6] ?? null;
+    // Crossfade the two adjacent 5° keyframes while items/rug positions interpolate between the
+    // same pair, so the furniture and the items move together instead of snapping every 2.5°.
+    const frameA = this.roomFrames[pair.i0] ?? this.roomFrames[6] ?? null;
+    const frameB = this.roomFrames[pair.i1] ?? this.roomFrames[6] ?? null;
     if (this.roomBgSpriteA) {
-      this.roomBgSpriteA.spriteFrame = frame;
-      this.roomBgSpriteA.node.active = Boolean(frame);
+      this.roomBgSpriteA.spriteFrame = frameA;
+      this.roomBgSpriteA.node.active = Boolean(frameA);
     }
     if (this.roomBgSpriteB && this.roomBgOpacityB) {
-      this.roomBgSpriteB.node.active = false;
-      this.roomBgOpacityB.opacity = 0;
+      if (pair.t > 0.002 && pair.i1 !== pair.i0 && frameB) {
+        this.roomBgSpriteB.spriteFrame = frameB;
+        this.roomBgSpriteB.node.active = true;
+        this.roomBgOpacityB.opacity = Math.round(pair.t * 255);
+      } else {
+        this.roomBgSpriteB.node.active = false;
+        this.roomBgOpacityB.opacity = 0;
+      }
     }
     for (const item of Array.from(this.roomItems.values())) {
       if (item.collected || !item.node) continue;
@@ -2127,20 +2163,23 @@ export class StorageStage extends Component {
       item.node.setPosition(target.x, target.y, 0);
       item.node.setScale(0.88, 0.88, 1);
     });
+    const rugGrid = ROOM_P1_RUG_GRID;
     const outline: Array<{ x: number; y: number }> = [];
-    for (let i = 0; i < pair.f0.rugOutline.length; i++) {
-      const a = pair.f0.rugOutline[i]!;
-      const b = pair.f1.rugOutline[i] ?? a;
-      const px = a[0] + (b[0] - a[0]) * pair.t;
-      const py = a[1] + (b[1] - a[1]) * pair.t;
-      outline.push({ x: px - 360, y: 640 - py });
+    for (let i = 0; i < 40; i++) {
+      const angle = (Math.PI * 2 * i) / 40;
+      const p = this.projectRoomLogical(
+        pair.f0,
+        pair.f1,
+        pair.t,
+        rugGrid.cx + Math.cos(angle) * rugGrid.rx,
+        rugGrid.cy + Math.sin(angle) * rugGrid.ry,
+        0.02,
+      );
+      outline.push({ x: p.x - 360, y: 640 - p.y });
     }
     this.roomRugLocalOutline = outline;
-    const c0 = pair.f0.rugCenter;
-    const c1 = pair.f1.rugCenter;
-    const cx = c0[0] + (c1[0] - c0[0]) * pair.t;
-    const cy = c0[1] + (c1[1] - c0[1]) * pair.t;
-    this.roomRugCenterLocal = { x: cx - 360, y: 640 - cy };
+    const centerP = this.projectRoomLogical(pair.f0, pair.f1, pair.t, rugGrid.cx, rugGrid.cy, 0.02);
+    this.roomRugCenterLocal = { x: centerP.x - 360, y: 640 - centerP.y };
     const glowG = this.roomRugGlow?.getComponent(Graphics);
     if (glowG && outline.length >= 3) {
       glowG.clear();
@@ -2167,18 +2206,37 @@ export class StorageStage extends Component {
     }
   }
 
-  private setRoomYaw(yaw: number): void {
+  private setRoomYaw(yaw: number, immediate = false): void {
     const clamped = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, yaw));
-    if (Math.abs(clamped - this.roomYaw) < 0.001) return;
-    this.roomYaw = clamped;
-    this.applyRoomView();
+    if (Math.abs(clamped - this.roomYawTarget) < 0.001 && !immediate) return;
+    this.roomYawTarget = clamped;
+    if (immediate) {
+      this.roomYaw = clamped;
+      this.applyRoomView();
+    } else {
+      this.updateRoomControllerUi();
+    }
   }
 
-  private setRoomZoom(zoom: number): void {
+  private setRoomZoom(zoom: number, immediate = false): void {
     const clamped = Math.max(ROOM_P1_ZOOM_MIN, Math.min(ROOM_P1_ZOOM_MAX, zoom));
-    if (Math.abs(clamped - this.roomZoom) < 0.001) return;
-    this.roomZoom = clamped;
-    this.applyRoomView();
+    if (Math.abs(clamped - this.roomZoomTarget) < 0.001 && !immediate) return;
+    this.roomZoomTarget = clamped;
+    if (immediate) {
+      this.roomZoom = clamped;
+      this.applyRoomView();
+    } else {
+      this.updateRoomControllerUi();
+    }
+  }
+
+  /** After a yaw gesture ends, ease to the nearest rendered keyframe so the room rests crisp (no crossfade ghost). */
+  private snapRoomYawTarget(): void {
+    const stepped = Math.round(this.roomYawTarget / ROOM_P1_YAW_STEP) * ROOM_P1_YAW_STEP;
+    const clamped = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, stepped));
+    if (Math.abs(clamped - this.roomYawTarget) < 0.001) return;
+    this.roomYawTarget = clamped;
+    this.updateRoomControllerUi();
   }
 
   private buildRoomController(): void {
@@ -2237,12 +2295,12 @@ export class StorageStage extends Component {
   }
 
   private updateRoomControllerUi(): void {
-    const yawT = (this.roomYaw - ROOM_P1_YAW_MIN) / (ROOM_P1_YAW_MAX - ROOM_P1_YAW_MIN);
+    const yawT = (this.roomYawTarget - ROOM_P1_YAW_MIN) / (ROOM_P1_YAW_MAX - ROOM_P1_YAW_MIN);
     if (this.roomYawKnob) this.roomYawKnob.setPosition(-55 + yawT * 110, 44, 0);
-    const zoomT = (this.roomZoom - ROOM_P1_ZOOM_MIN) / (ROOM_P1_ZOOM_MAX - ROOM_P1_ZOOM_MIN);
+    const zoomT = (this.roomZoomTarget - ROOM_P1_ZOOM_MIN) / (ROOM_P1_ZOOM_MAX - ROOM_P1_ZOOM_MIN);
     if (this.roomZoomKnob) this.roomZoomKnob.setPosition(-55 + zoomT * 110, -8, 0);
-    if (this.roomYawValueLabel) this.roomYawValueLabel.string = `${Math.round(this.roomYaw)}°`;
-    if (this.roomZoomValueLabel) this.roomZoomValueLabel.string = `${this.roomZoom.toFixed(2)}×`;
+    if (this.roomYawValueLabel) this.roomYawValueLabel.string = `${Math.round(this.roomYawTarget)}°`;
+    if (this.roomZoomValueLabel) this.roomZoomValueLabel.string = `${this.roomZoomTarget.toFixed(2)}×`;
   }
 
   private roomControllerLocal(x: number, y: number): { x: number; y: number } {
@@ -2292,7 +2350,7 @@ export class StorageStage extends Component {
       this.cancelRoomSingleGesture();
       const pts = Array.from(this.roomTouches.values());
       this.roomPinchStartDist = Math.max(1, Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y));
-      this.roomPinchStartZoom = this.roomZoom;
+      this.roomPinchStartZoom = this.roomZoomTarget;
       this.roomTouchMode = 'pinch';
       this.roomControllerTouch = null;
     }
@@ -2305,8 +2363,8 @@ export class StorageStage extends Component {
       this.roomTouchMode = 'controller';
       this.roomControllerTouch = slider;
       if (slider === 'reset') {
-        this.setRoomYaw(0);
-        this.setRoomZoom(1);
+        this.setRoomYaw(0, true);
+        this.setRoomZoom(1, true);
         this.sfx.play('button', 0.6);
       } else {
         this.updateRoomControllerDrag(p);
@@ -2334,10 +2392,13 @@ export class StorageStage extends Component {
     }
     this.roomTouchMode = 'rotate';
     this.roomRotateStartX = p.x;
-    this.roomRotateStartYaw = this.roomYaw;
+    this.roomRotateStartYaw = this.roomYawTarget;
   }
 
   private cancelRoomSingleGesture(): void {
+    const wasYawGesture =
+      this.roomTouchMode === 'rotate' ||
+      (this.roomTouchMode === 'controller' && this.roomControllerTouch === 'yaw');
     if (this.pressedButton) {
       this.pressedButton.setPressed(false);
       this.pressedButton = null;
@@ -2348,6 +2409,7 @@ export class StorageStage extends Component {
     }
     this.roomControllerTouch = null;
     this.roomTouchMode = 'none';
+    if (wasYawGesture) this.snapRoomYawTarget();
   }
 
   private onRoomTouchMove(event: EventTouch): void {
@@ -2395,9 +2457,13 @@ export class StorageStage extends Component {
     }
     if (id !== this.roomPrimaryTouchId) return;
     const mode = this.roomTouchMode;
+    const controllerTouch = this.roomControllerTouch;
     this.roomTouchMode = 'none';
     this.roomControllerTouch = null;
     this.roomPrimaryTouchId = null;
+    if (mode === 'rotate' || (mode === 'controller' && controllerTouch === 'yaw')) {
+      this.snapRoomYawTarget();
+    }
     if (mode === 'button') {
       const pressed = this.pressedButton;
       this.pressedButton = null;
@@ -2461,6 +2527,8 @@ export class StorageStage extends Component {
     this.pressedButton = null;
     this.roomYaw = 0;
     this.roomZoom = 1;
+    this.roomYawTarget = 0;
+    this.roomZoomTarget = 1;
     this.roomRugLocalOutline = [];
     this.roomRugCenterLocal = { x: 0, y: 0 };
     clearLayer(this.roomLayer);
@@ -5392,6 +5460,8 @@ export class StorageStage extends Component {
       roomRug: { x: this.roomRugCenterLocal.x, y: this.roomRugCenterLocal.y, rx: 130, ry: 60 },
       roomYaw: this.roomYaw,
       roomZoom: this.roomZoom,
+      roomYawTarget: this.roomYawTarget,
+      roomZoomTarget: this.roomZoomTarget,
       roomFramesLoaded: this.roomFramesLoaded,
       roomControllerVisible: Boolean(this.roomControllerNode && this.roomControllerNode.isValid),
       roomNextVisible: Boolean(this.roomNextBanner && this.roomNextBanner.isValid),
