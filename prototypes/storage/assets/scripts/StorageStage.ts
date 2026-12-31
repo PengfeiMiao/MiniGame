@@ -8,7 +8,6 @@ import {
   Label,
   MaskComponent,
   Node,
-  profiler,
   Rect,
   resources,
   Size,
@@ -563,11 +562,6 @@ export class StorageStage extends Component {
   private slideAnimation: SlideAnimState | null = null;
 
   start(): void {
-    try {
-      profiler.hideStats();
-    } catch {
-      // Profiler overlay is debug-only.
-    }
     this.canvasTransform = this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
     this.refreshCanvasSize();
     this.destroyLegacySceneLabels();

@@ -18,7 +18,7 @@
             "_value": false
           },
           "animation": {
-            "_value": true
+            "_value": false
           },
           "skeletal-animation": {
             "_value": false
@@ -48,7 +48,7 @@
             "_value": false
           },
           "affine-transform": {
-            "_value": true
+            "_value": false
           },
           "ui": {
             "_value": true
@@ -98,13 +98,13 @@
             "_value": false
           },
           "intersection-2d": {
-            "_value": true
+            "_value": false
           },
           "primitive": {
             "_value": false
           },
           "profiler": {
-            "_value": true
+            "_value": false
           },
           "occlusion-query": {
             "_value": false
@@ -192,16 +192,12 @@
         },
         "includeModules": [
           "2d",
-          "affine-transform",
-          "animation",
           "audio",
           "base",
           "custom-pipeline",
           "gfx-webgl",
           "gfx-webgl2",
           "graphics",
-          "intersection-2d",
-          "profiler",
           "tween",
           "ui"
         ],
