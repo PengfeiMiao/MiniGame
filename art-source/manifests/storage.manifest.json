@@ -14,9 +14,9 @@
     {
       "file": "storage_atlas_icons_01.png",
       "kind": "atlas",
-      "width": 1440,
-      "height": 1280,
-      "bytes": 780352
+      "width": 1008,
+      "height": 896,
+      "bytes": 430076
     }
   ],
   "sprites": [
@@ -53,8 +53,8 @@
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 170,
-        "h": 170
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -76,10 +76,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 170,
+        "x": 119,
         "y": 0,
-        "w": 170,
-        "h": 170
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -101,10 +101,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 340,
+        "x": 238,
         "y": 0,
-        "w": 170,
-        "h": 170
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -126,10 +126,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 510,
+        "x": 357,
         "y": 0,
-        "w": 170,
-        "h": 170
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -151,10 +151,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 680,
+        "x": 476,
         "y": 0,
-        "w": 170,
-        "h": 170
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -176,10 +176,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 850,
+        "x": 595,
         "y": 0,
-        "w": 170,
-        "h": 170
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -202,9 +202,9 @@
       "file": "storage_atlas_icons_01.png",
       "frame": {
         "x": 0,
-        "y": 170,
-        "w": 170,
-        "h": 170
+        "y": 119,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -226,10 +226,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 170,
-        "y": 170,
-        "w": 170,
-        "h": 170
+        "x": 119,
+        "y": 119,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -251,10 +251,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 340,
-        "y": 170,
-        "w": 170,
-        "h": 170
+        "x": 238,
+        "y": 119,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -276,10 +276,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 510,
-        "y": 170,
-        "w": 170,
-        "h": 170
+        "x": 357,
+        "y": 119,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -301,10 +301,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 680,
-        "y": 170,
-        "w": 170,
-        "h": 170
+        "x": 476,
+        "y": 119,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -326,10 +326,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 850,
-        "y": 170,
-        "w": 170,
-        "h": 170
+        "x": 595,
+        "y": 119,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -352,9 +352,9 @@
       "file": "storage_atlas_icons_01.png",
       "frame": {
         "x": 0,
-        "y": 340,
-        "w": 170,
-        "h": 170
+        "y": 238,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -376,10 +376,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 170,
-        "y": 340,
-        "w": 170,
-        "h": 170
+        "x": 119,
+        "y": 238,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -401,10 +401,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 340,
-        "y": 340,
-        "w": 170,
-        "h": 170
+        "x": 238,
+        "y": 238,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -426,10 +426,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 510,
-        "y": 340,
-        "w": 170,
-        "h": 170
+        "x": 357,
+        "y": 238,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -451,10 +451,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 680,
-        "y": 340,
-        "w": 170,
-        "h": 170
+        "x": 476,
+        "y": 238,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,
@@ -476,10 +476,10 @@
       "category": "icon",
       "file": "storage_atlas_icons_01.png",
       "frame": {
-        "x": 850,
-        "y": 340,
-        "w": 170,
-        "h": 170
+        "x": 595,
+        "y": 238,
+        "w": 119,
+        "h": 119
       },
       "logical_size": [
         48,

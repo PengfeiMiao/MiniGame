@@ -779,7 +779,7 @@ export class StorageStage extends Component {
     // prop's vertical centre axis), laid out as a 9-column x 8-row grid of 160px cells in a
     // 1440x1280 texture. Frame index = keyIndex * 4 + rotIndex.
     const keys = Object.keys(SPRITE_GLYPH);
-    const cell = 160;
+    const cell = 112;
     const cols = 9;
     keys.forEach((key, index) => {
       for (let rot = 0; rot < 4; rot++) {
