@@ -88,11 +88,11 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 运行时美术 payload（新） | ≤2.0 MB | 134,027 + 247,612 + 126,137 + 780,352 = **1,288,128 B（≈1.23 MB）**；另有未加载的旧 `props_01` 175.1 KB 仍在 `resources/art/atlases/` | ✅ |
 | Web 360×640@2x 流程 | 首页→第 7 关 8 步 3★→结算 | 通过；另测第 1 关 6×6（36 点）、第 15 关 8×8（64 点）平衡关、390×844 高屏、四边/四角边界放置与近侧遮挡；无脚本/引擎报错（仅 favicon 404） | ✅ |
 | 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
-| 微信 release 总体积（P1 v3 + 裁剪 + R1 + 遮挡层） | ≤4 MB（主包） | **4,062,295 B（3.87 MB / 3.87 MiB）**，`build Task Finished`（6 s） | ✅ |
-| 抖音 release 总体积（P1 v3 + 裁剪 + R1 + 遮挡层） | ≤20 MB（本次同时压到 <4 MiB） | **4,036,138 B（3.85 MB / 3.85 MiB）**，`build Task Finished`（6 s） | ✅ |
-| 微信预览包 | — | `cli preview` 成功，预览包 **4,033,687 B（3.8 MB）**，已生成新二维码 | ✅ |
-| 房间 49 帧 yaw（重标槽位后重渲 q22） | 672×760/帧 | 共 **873,406 B**（约 17–18 KB/帧，较旧 1,025,792 B 省 152,386 B） | ✅ |
-| 家具前景遮挡层（逐 yaw 多边形） | 零新增贴图 | `room-p1-occluders.ts` 49,153 B（Base64 43,912 B；49 帧 / 1,512 多边形 / 13,598 顶点）；运行时 2 个 `GRAPHICS_STENCIL` Mask 复用现有帧贴图，无新增资源加载 | ✅ |
+| 微信 release 总体积（P1 v3 + 裁剪 + R1 + 遮挡层） | ≤4 MB（主包） | **4,062,228 B（3.87 MB / 3.87 MiB）**，`build Task Finished`（6 s） | ✅ |
+| 抖音 release 总体积（P1 v3 + 裁剪 + R1 + 遮挡层） | ≤20 MB（本次同时压到 <4 MiB） | **4,036,071 B（3.85 MB / 3.85 MiB）**，`build Task Finished`（6 s） | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **4,033,614 B（3.8 MB）**，已生成新二维码 | ✅ |
+| 房间 49 帧 yaw（重标槽位 + 餐椅左移后重渲 q22） | 672×760/帧 | 共 **873,101 B**（约 17–18 KB/帧，较旧 1,025,792 B 省 152,691 B） | ✅ |
+| 家具前景遮挡层（逐 yaw 多边形） | 零新增贴图 | `room-p1-occluders.ts` 49,389 B（Base64 44,136 B；49 帧 / 1,511 多边形 / 13,705 顶点）；运行时 2 个 `GRAPHICS_STENCIL` Mask 复用现有帧贴图，无新增资源加载 | ✅ |
 | 抖音预览 | — | `douyinide create-preview-qrcode` 返回 `ok: true`，已生成新二维码 | ✅ |
 | 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
 

@@ -68,8 +68,10 @@ EXTERNAL_MODELS = {
     "dining-chair": {
         "file": "dining-chair.glb",
         "texture": "dining-chair-p1-basecolor.png",
-        "x0": 0.29,
-        "x1": 0.43,
+        # Shifted 0.08 toward the desk (x 0.29..0.43 -> 0.21..0.35) so the chair clears the
+        # bottom-left wardrobe compartment at yaw 0 and the chair seat slot is visible at all yaws.
+        "x0": 0.21,
+        "x1": 0.35,
         "y0": 0.45,
         "y1": 0.59,
         "raw_surface": 0.505,
@@ -859,7 +861,9 @@ def host_slots(bed_surface_z=None, chair_surface_z=None):
     for y in [0.41, 0.52, 0.63]:
         slots.append({"host": "desk", "x": 0.105, "y": y, "z": 0.33, "surfaceZ": 0.30, "size": 52})
     chair_z = chair_surface_z if chair_surface_z is not None else 0.236
-    slots.append({"host": "chair", "x": 0.235, "y": 0.555, "z": 0.26, "surfaceZ": chair_z, "size": 52})
+    # Seat top spans logical x 0.216..0.336, y 0.455..0.585 after the -0.08 chair shift; keep the
+    # slot inside the seat front-left quadrant (on the seat surface, in front of the backrest).
+    slots.append({"host": "chair", "x": 0.245, "y": 0.545, "z": 0.26, "surfaceZ": chair_z, "size": 52})
     for x, y in [(0.60, 0.21), (0.50, 0.29)]:
         bed_z = bed_surface_z if bed_surface_z is not None else (0.247 if x >= 0.565 else 0.225)
         slots.append({"host": "bed", "x": x, "y": y, "z": 0.22, "surfaceZ": bed_z, "size": 52})
