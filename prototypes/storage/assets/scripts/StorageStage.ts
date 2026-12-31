@@ -6,6 +6,7 @@ import {
   input,
   Input,
   Label,
+  MaskComponent,
   Node,
   profiler,
   Rect,
@@ -98,6 +99,7 @@ import {
   ROOM_P1_ZOOM_MIN,
   type RoomP1Frame,
 } from './game/room-p1-data';
+import { roomP1Occluders } from './game/room-p1-occluders';
 
 const { ccclass } = _decorator;
 
@@ -436,6 +438,17 @@ export class StorageStage extends Component {
   private roomBgSpriteA: Sprite | null = null;
   private roomBgSpriteB: Sprite | null = null;
   private roomBgOpacityB: UIOpacity | null = null;
+  // Furniture foreground occluders (stencil polygons + re-drawn room frame above item layer).
+  private roomFrontMaskA: Node | null = null;
+  private roomFrontMaskB: Node | null = null;
+  private roomFrontGraphicsA: Graphics | null = null;
+  private roomFrontGraphicsB: Graphics | null = null;
+  private roomFrontSpriteA: Sprite | null = null;
+  private roomFrontSpriteB: Sprite | null = null;
+  private roomFrontOpacityA: UIOpacity | null = null;
+  private roomFrontOpacityB: UIOpacity | null = null;
+  private roomFrontBuiltA = -1;
+  private roomFrontBuiltB = -1;
   private roomYaw = 0;
   private roomZoom = 1;
   private roomYawTarget = 0;
@@ -2204,6 +2217,63 @@ export class StorageStage extends Component {
       const item = this.roomItems.get(this.roomHintItemId);
       if (item?.node) this.roomHintNode.setPosition(item.node.position.x, item.node.position.y, 0);
     }
+    this.syncRoomFront();
+  }
+
+  /** Draw the per-yaw occlusion polygons into a stencil mask Graphics (frame-local coordinates). */
+  private drawRoomFrontMask(g: Graphics, frameIndex: number): void {
+    const frames = roomP1Occluders();
+    const polys = frames[frameIndex] ?? [];
+    g.clear();
+    const ox = ROOM_P1_DISPLAY_W / 2;
+    const oy = ROOM_P1_DISPLAY_H / 2;
+    for (const poly of polys) {
+      const n = poly.length / 2;
+      if (n < 3) continue;
+      g.moveTo(poly[0]! - ox, oy - poly[1]!);
+      for (let i = 1; i < n; i++) g.lineTo(poly[i * 2]! - ox, oy - poly[i * 2 + 1]!);
+      g.close();
+      g.fill();
+    }
+  }
+
+  /**
+   * Keep the furniture foreground layer in sync with the current frame pair / crossfade weight.
+   * Hidden while dragging an item so the held item never slides under the foreground mask.
+   */
+  private syncRoomFront(): void {
+    const pair = this.roomFramePair();
+    const frameA = this.roomFrames[pair.i0] ?? this.roomFrames[6] ?? null;
+    const frameB = this.roomFrames[pair.i1] ?? this.roomFrames[6] ?? null;
+    const show = !this.roomDrag;
+    const showB = show && pair.t > 0.002 && pair.i1 !== pair.i0 && Boolean(frameB);
+    if (this.roomFrontMaskA && this.roomFrontSpriteA && this.roomFrontGraphicsA) {
+      this.roomFrontMaskA.active = show;
+      if (show) {
+        this.roomFrontSpriteA.spriteFrame = frameA;
+        if (this.roomFrontBuiltA !== pair.i0) {
+          this.drawRoomFrontMask(this.roomFrontGraphicsA, pair.i0);
+          this.roomFrontBuiltA = pair.i0;
+        }
+        if (this.roomFrontOpacityA) this.roomFrontOpacityA.opacity = 255;
+      } else {
+        this.roomFrontBuiltA = -1;
+      }
+    }
+    if (this.roomFrontMaskB && this.roomFrontSpriteB && this.roomFrontGraphicsB && this.roomFrontOpacityB) {
+      this.roomFrontMaskB.active = showB;
+      if (showB) {
+        this.roomFrontSpriteB.spriteFrame = frameB;
+        if (this.roomFrontBuiltB !== pair.i1) {
+          this.drawRoomFrontMask(this.roomFrontGraphicsB, pair.i1);
+          this.roomFrontBuiltB = pair.i1;
+        }
+        this.roomFrontOpacityB.opacity = Math.round(pair.t * 255);
+      } else {
+        this.roomFrontOpacityB.opacity = 0;
+        this.roomFrontBuiltB = -1;
+      }
+    }
   }
 
   private setRoomYaw(yaw: number, immediate = false): void {
@@ -2520,6 +2590,16 @@ export class StorageStage extends Component {
     this.roomBgSpriteA = null;
     this.roomBgSpriteB = null;
     this.roomBgOpacityB = null;
+    this.roomFrontMaskA = null;
+    this.roomFrontMaskB = null;
+    this.roomFrontGraphicsA = null;
+    this.roomFrontGraphicsB = null;
+    this.roomFrontSpriteA = null;
+    this.roomFrontSpriteB = null;
+    this.roomFrontOpacityA = null;
+    this.roomFrontOpacityB = null;
+    this.roomFrontBuiltA = -1;
+    this.roomFrontBuiltB = -1;
     this.roomTouches.clear();
     this.roomTouchMode = 'none';
     this.roomControllerTouch = null;
@@ -2648,6 +2728,37 @@ export class StorageStage extends Component {
       this.createPropSprite(node, 0, 0, size, color, item.spriteKey, 0);
       item.node = node;
     }
+
+    // 3b) Furniture foreground occluder layer: the same room frame re-drawn above the items,
+    // clipped by per-yaw stencil polygons generated from the Blender occluder proxy passes, so
+    // shelf frames / chair back / bed headboard hide overlapping items (no see-through).
+    const createRoomFront = (name: string): { node: Node; g: Graphics; sprite: Sprite; op: UIOpacity } => {
+      const maskNode = makeNode(name, view, ROOM_P1_DISPLAY_W, ROOM_P1_DISPLAY_H, 0, ROOM_FRAME_LOCAL_CENTER_Y);
+      const g = maskNode.addComponent(Graphics);
+      g.lineWidth = 1;
+      g.fillColor = hexColor('#FFFFFF', 255);
+      const mask = maskNode.addComponent(MaskComponent);
+      mask.type = MaskComponent.Type.GRAPHICS_STENCIL;
+      const spriteNode = makeNode(`${name}Sprite`, maskNode, ROOM_P1_DISPLAY_W, ROOM_P1_DISPLAY_H, 0, 0);
+      const sprite = spriteNode.addComponent(Sprite);
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      const op = spriteNode.addComponent(UIOpacity);
+      op.opacity = 255;
+      return { node: maskNode, g, sprite, op };
+    };
+    const frontA = createRoomFront('RoomFrontA');
+    const frontB = createRoomFront('RoomFrontB');
+    this.roomFrontMaskA = frontA.node;
+    this.roomFrontGraphicsA = frontA.g;
+    this.roomFrontSpriteA = frontA.sprite;
+    this.roomFrontOpacityA = frontA.op;
+    this.roomFrontMaskB = frontB.node;
+    this.roomFrontGraphicsB = frontB.g;
+    this.roomFrontSpriteB = frontB.sprite;
+    this.roomFrontOpacityB = frontB.op;
+    this.roomFrontBuiltA = -1;
+    this.roomFrontBuiltB = -1;
+    frontB.node.active = false;
 
     // 4) Fixed UI overlays: checklist, header, bottom actions, next-level prompt, view controller.
     this.roomChecklistLayer = makeNode('RoomChecklistLayer', this.roomLayer, this.canvasW, this.canvasH, 0, 0);
@@ -2989,6 +3100,11 @@ export class StorageStage extends Component {
     tween(node).to(0.08, { scale: new Vec3(1.14, 1.14, 1) }, { easing: 'quadOut' }).start();
     this.sfx.play('pickup', 0.75);
     if (this.roomRugGlow) this.roomRugGlow.active = false;
+    // Hide the furniture foreground while an item is dragged so it stays on top of everything.
+    if (this.roomFrontMaskA) this.roomFrontMaskA.active = false;
+    if (this.roomFrontMaskB) this.roomFrontMaskB.active = false;
+    this.roomFrontBuiltA = -1;
+    this.roomFrontBuiltB = -1;
     return {
       itemId: best.itemId,
       offsetX: node.position.x - x,
@@ -3010,6 +3126,8 @@ export class StorageStage extends Component {
   private finishRoomDrag(rd: RoomDragState, x: number, y: number): void {
     const item = this.roomItems.get(rd.itemId);
     if (this.roomRugGlow) this.roomRugGlow.active = false;
+    this.roomDrag = null;
+    this.syncRoomFront();
     if (!item?.node) return;
     if (this.isOverRoomRugViewLocal(x, y)) {
       this.collectRoomItem(item);
@@ -3025,6 +3143,8 @@ export class StorageStage extends Component {
   private cancelRoomDrag(): void {
     const rd = this.roomDrag;
     if (this.roomRugGlow) this.roomRugGlow.active = false;
+    this.roomDrag = null;
+    this.syncRoomFront();
     if (!rd) return;
     const item = this.roomItems.get(rd.itemId);
     const node = item?.node;

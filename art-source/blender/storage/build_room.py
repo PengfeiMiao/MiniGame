@@ -848,17 +848,21 @@ def build_flat_suitcase(m, coll, root):
 
 
 def host_slots(bed_surface_z=None, chair_surface_z=None):
+    """Item slots calibrated so items stay visible on each furniture piece for the whole
+    yaw range (-30..+30 deg) as far as the furniture geometry allows: shelf items sit near
+    the front edge of the shelf boards, chair item on the seat front-left, bed items on the
+    visible blanket area in front of the headboard."""
     slots = []
     for row, top in enumerate(SHELF_TOPS):
-        for col, y in enumerate([0.123, 0.257]):
-            slots.append({"host": "wardrobe", "x": 0.125, "y": y, "z": top + 0.066, "surfaceZ": top, "size": 40})
+        for col, y in enumerate([0.119, 0.240]):
+            slots.append({"host": "wardrobe", "x": 0.172, "y": y, "z": top + 0.066, "surfaceZ": top, "size": 36})
     for y in [0.41, 0.52, 0.63]:
         slots.append({"host": "desk", "x": 0.105, "y": y, "z": 0.33, "surfaceZ": 0.30, "size": 52})
     chair_z = chair_surface_z if chair_surface_z is not None else 0.236
-    slots.append({"host": "chair", "x": 0.36, "y": 0.52, "z": 0.26, "surfaceZ": chair_z, "size": 52})
-    for x in [0.6, 0.76]:
+    slots.append({"host": "chair", "x": 0.235, "y": 0.555, "z": 0.26, "surfaceZ": chair_z, "size": 52})
+    for x, y in [(0.60, 0.21), (0.50, 0.29)]:
         bed_z = bed_surface_z if bed_surface_z is not None else (0.247 if x >= 0.565 else 0.225)
-        slots.append({"host": "bed", "x": x, "y": 0.21, "z": 0.22, "surfaceZ": bed_z, "size": 52})
+        slots.append({"host": "bed", "x": x, "y": y, "z": 0.22, "surfaceZ": bed_z, "size": 52})
     return slots
 
 
