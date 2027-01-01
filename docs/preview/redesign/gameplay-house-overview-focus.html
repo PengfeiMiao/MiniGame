@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 1520px; height: 1460px; overflow: hidden;
+    background: #F5EBDD; color: #2B211A;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .phones { position: relative; display: flex; gap: 32px; padding: 0 24px; width: 1520px; height: 1280px; }
+  .stage { position: relative; width: 720px; height: 1280px; overflow: hidden; background: #F7ECD9; flex: none; }
+  .bgGlow { position: absolute; left: 40px; top: 240px; width: 640px; height: 620px; border-radius: 50%; background: radial-gradient(circle, rgba(255,241,214,.95) 0%, rgba(255,241,214,0) 72%); }
+  .iconBtn {
+    position: absolute; top: 126px; width: 78px; height: 78px; border-radius: 50%;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 5px 0 #D9B98A;
+    z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #6B4C36;
+  }
+  .iconBtn.left { left: 22px; }
+  .iconBtn.right { right: 22px; }
+  .iconBtn .chev { width: 17px; height: 17px; border-left: 4px solid #6B4C36; border-bottom: 4px solid #6B4C36; transform: rotate(45deg); margin-left: 5px; border-radius: 2px; }
+  .iconBtn small { font-size: 12px; font-weight: 800; margin-top: 3px; letter-spacing: 1px; }
+  .iconBtn .floorTxt { font-size: 24px; line-height: 28px; font-weight: 800; color: #C45512; letter-spacing: .5px; }
+  .plaque {
+    position: absolute; top: 118px; left: 112px; width: 496px; height: 86px; z-index: 20;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; border-radius: 28px;
+    box-shadow: 0 6px 0 #C9A97A, inset 0 5px 0 rgba(255,255,255,.9);
+    text-align: center; padding-top: 8px;
+  }
+  .plaque h1 { margin: 0; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: 1px; color: #2B211A; }
+  .plaque p { margin: 1px 0 0; font-size: 15px; line-height: 19px; font-weight: 700; color: #8C7A6B; letter-spacing: 1px; }
+
+  .modePill {
+    position: absolute; z-index: 25; padding: 5px 16px; border-radius: 17px;
+    font-size: 16px; line-height: 22px; font-weight: 800; letter-spacing: 1px; color: #FFF9EF;
+    background: #FF7A2F; border: 2px solid #E86A20; box-shadow: 0 4px 0 #C45512, inset 0 3px 0 rgba(255,255,255,.28);
+  }
+  .modePill.overview { left: 24px; top: 218px; }
+  .modePill.focus { left: 24px; top: 218px; background: #4A3020; border-color: #3B2517; box-shadow: 0 4px 0 #2B1B10; }
+  .progressPill {
+    position: absolute; z-index: 25; right: 24px; top: 220px; padding: 5px 14px; border-radius: 16px;
+    background: rgba(255,252,245,.94); border: 2px solid #E6D2B4; box-shadow: 0 3px 0 rgba(201,169,122,.65);
+    font-size: 15px; line-height: 20px; font-weight: 800; color: #4A7160;
+  }
+  .progressPill b { color: #FF7A2F; }
+
+  #isoHouse { position: absolute; left: 0; top: 250px; width: 720px; height: 560px; z-index: 4; display: block; }
+  #isoStudy { position: absolute; left: 0; top: 232px; width: 720px; height: 620px; z-index: 4; display: block; }
+
+  .eyeSpot {
+    position: absolute; z-index: 26; width: 96px; margin-left: -48px; margin-top: -42px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none;
+  }
+  .eyeBtn {
+    width: 84px; height: 84px; border-radius: 50%;
+    background: #FFFCF5; border: 3px solid #E6D2B4;
+    box-shadow: 0 5px 0 #C9A97A, 0 8px 16px rgba(80,50,25,.20), inset 0 4px 0 rgba(255,255,255,.9);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .eyeBtn svg { width: 40px; height: 40px; display: block; }
+  .eyeLabel {
+    padding: 2px 11px; border-radius: 12px; background: rgba(255,252,245,.96);
+    border: 2px solid #E6D2B4; box-shadow: 0 2px 0 rgba(201,169,122,.7);
+    font-size: 15px; line-height: 20px; font-weight: 800; color: #5A3B28; white-space: nowrap;
+  }
+  .eyeLabel i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #6DBE73; margin-right: 4px; vertical-align: 1px; }
+
+  .bottomPanel {
+    position: absolute; left: 0; top: 870px; width: 720px; height: 410px; z-index: 30;
+    background: #FFF9EF; border-radius: 34px 34px 0 0; border-top: 3px solid #EADBC4;
+    box-shadow: 0 -5px 0 rgba(201,169,122,.35);
+  }
+  .panelHead { position: absolute; left: 30px; top: 16px; width: 660px; height: 36px; display: flex; align-items: center; gap: 10px; }
+  .panelHead h2 { margin: 0; font-size: 25px; line-height: 34px; font-weight: 800; color: #4A3020; letter-spacing: .5px; }
+  .panelHead .state { padding: 2px 11px; border-radius: 12px; font-size: 15px; line-height: 20px; font-weight: 800; background: #EAF5EC; border: 1.5px solid #B7DDBB; color: #3F7B4A; }
+  .panelHead .right { margin-left: auto; font-size: 16px; line-height: 22px; font-weight: 800; color: #8C7A6B; }
+
+  .infoCard {
+    position: absolute; left: 26px; top: 64px; width: 668px; height: 84px; border-radius: 22px;
+    background: #FFF1D9; border: 2px solid #F0C88D; box-shadow: inset 0 4px 0 rgba(255,255,255,.55);
+    display: flex; align-items: center; padding: 0 20px; gap: 14px;
+  }
+  .infoCard .big { font-size: 24px; line-height: 30px; font-weight: 800; color: #5A3B28; white-space: nowrap; }
+  .infoCard .desc { font-size: 15px; line-height: 21px; font-weight: 700; color: #7A5A3C; }
+  .infoCard .desc b { color: #C45512; }
+  .roomPips { display: flex; gap: 8px; margin-left: auto; }
+  .roomPips span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; line-height: 15px; font-weight: 800; color: #6B523D; white-space: nowrap; }
+  .roomPips i { width: 30px; height: 22px; border-radius: 7px; background: #6DBE73; box-shadow: 0 2px 0 #4A9350; display: block; position: relative; }
+  .roomPips i::after { content: ""; position: absolute; left: 10px; top: 5px; width: 9px; height: 5px; border-left: 2.5px solid #FFFCF5; border-bottom: 2.5px solid #FFFCF5; transform: rotate(-45deg); }
+
+  .hintBar {
+    position: absolute; left: 46px; top: 162px; width: 628px; height: 48px; border-radius: 24px;
+    background: #4A3020; color: #FFF9EF; box-shadow: 0 4px 0 rgba(43,33,26,.35);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 18px; line-height: 24px; font-weight: 800; white-space: nowrap;
+  }
+  .hintBar b { color: #FFC36B; }
+  .hintBar svg { width: 26px; height: 26px; flex: none; }
+
+  .actions { position: absolute; left: 24px; top: 224px; width: 672px; height: 96px; display: flex; gap: 14px; }
+  .actBtn {
+    position: relative; height: 88px; border-radius: 28px; flex: none;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 25px; font-weight: 800; letter-spacing: .5px;
+    background: #FFFCF5; color: #4A3020; border: 2.5px solid #E6D2B4;
+    box-shadow: 0 5px 0 #D9B98A, inset 0 5px 0 rgba(255,255,255,.9);
+  }
+  .actBtn.primary {
+    background: #FF7A2F; color: #FFF9EF; border-color: #E86A20;
+    box-shadow: 0 6px 0 #C45512, inset 0 5px 0 rgba(255,255,255,.30);
+  }
+  .actBtn.w220 { width: 220px; }
+  .actBtn.w438 { width: 438px; }
+  .actBtn.w242 { width: 242px; }
+  .actBtn.w416 { width: 416px; }
+  .actBtn svg { width: 30px; height: 30px; flex: none; }
+
+  .flowArrow {
+    position: absolute; left: 50%; top: 660px; transform: translate(-50%, -50%); z-index: 50;
+    width: 62px; height: 62px; border-radius: 50%; background: #FF7A2F; border: 3px solid #FFF9EF;
+    box-shadow: 0 5px 0 #C45512, 0 8px 18px rgba(60,30,10,.28);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .flowArrow::after { content: ""; width: 18px; height: 18px; border-top: 5px solid #FFF9EF; border-right: 5px solid #FFF9EF; transform: rotate(45deg); margin-left: -5px; }
+  .flowLabel {
+    position: absolute; left: 50%; top: 556px; transform: translateX(-50%); z-index: 50;
+    padding: 4px 12px; border-radius: 14px; background: #4A3020; color: #FFF9EF;
+    font-size: 14px; line-height: 19px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 3px 0 rgba(43,33,26,.28);
+  }
+
+  .footer { height: 180px; padding: 15px 26px 14px; background: #FFFCF5; border-top: 4px solid #E6D2B4; }
+  .footer .title { font-size: 24px; line-height: 33px; font-weight: 800; letter-spacing: .4px; }
+  .footer .desc { margin-top: 5px; font-size: 16px; line-height: 23px; color: #6B4C36; font-weight: 600; }
+  .footer .desc b { color: #C45512; }
+</style>
+</head>
+<body>
+<div class="phones">
+  <!-- LEFT: Overview mode -->
+  <div class="stage">
+    <div class="bgGlow"></div>
+    <div class="iconBtn left"><span class="chev"></span></div>
+    <div class="plaque">
+      <h1>草莓小屋 · 总览</h1>
+      <p>4 间已点亮 · 单层平层 1F</p>
+    </div>
+    <div class="iconBtn right"><span class="floorTxt">1F</span><small>单层</small></div>
+    <div class="modePill overview">总览模式</div>
+    <div class="progressPill">整屋已贯通 <b>4 / 4</b></div>
+
+    <svg id="isoHouse" xmlns="http://www.w3.org/2000/svg"></svg>
+
+    <!-- 4 eye buttons positioned by JS from projected room anchors -->
+    <div class="eyeSpot" data-room="bedroom">
+      <div class="eyeBtn"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#4A3020" stroke-width="2.8" fill="#FFF6E7"/><circle cx="18" cy="18" r="4.7" fill="#FF7A2F" stroke="#C45512" stroke-width="2.2"/></svg></div>
+      <div class="eyeLabel"><i></i>奶油卧室</div>
+    </div>
+    <div class="eyeSpot" data-room="study">
+      <div class="eyeBtn"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#4A3020" stroke-width="2.8" fill="#FFF6E7"/><circle cx="18" cy="18" r="4.7" fill="#FF7A2F" stroke="#C45512" stroke-width="2.2"/></svg></div>
+      <div class="eyeLabel"><i></i>奶油书房</div>
+    </div>
+    <div class="eyeSpot" data-room="living">
+      <div class="eyeBtn"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#4A3020" stroke-width="2.8" fill="#FFF6E7"/><circle cx="18" cy="18" r="4.7" fill="#FF7A2F" stroke="#C45512" stroke-width="2.2"/></svg></div>
+      <div class="eyeLabel"><i></i>奶油客厅</div>
+    </div>
+    <div class="eyeSpot" data-room="storage">
+      <div class="eyeBtn"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#4A3020" stroke-width="2.8" fill="#FFF6E7"/><circle cx="18" cy="18" r="4.7" fill="#FF7A2F" stroke="#C45512" stroke-width="2.2"/></svg></div>
+      <div class="eyeLabel"><i></i>打包间</div>
+    </div>
+
+    <div class="bottomPanel">
+      <div class="panelHead">
+        <h2>整屋总览</h2><span class="state">已贯通 · 4 / 4 间已点亮</span><span class="right">11.2 × 8.4m 单层</span>
+      </div>
+      <div class="infoCard">
+        <div class="big">完整平层</div>
+        <div class="desc">卧室 4.6×4.2 · 书房 3.2×3.4 · 客厅 L 形 · 打包间 3.2×4.0<br>由 <b>玄关走廊</b> 贯通，首屋无楼梯</div>
+        <div class="roomPips">
+          <span><i></i>卧室</span><span><i></i>书房</span><span><i></i>客厅</span><span><i></i>打包</span>
+        </div>
+      </div>
+      <div class="hintBar">
+        <svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#FFC36B" stroke-width="2.8" fill="rgba(255,195,107,.12)"/><circle cx="18" cy="18" r="4.7" fill="#FFC36B"/></svg>
+        点击任意房间的 <b>眼睛图标</b> → 聚焦只看这一间
+      </div>
+      <div class="actions">
+        <div class="actBtn w220">
+          <svg viewBox="0 0 32 32" fill="none" stroke="#4A3020" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 12a11 11 0 1 0 1 8"/><path d="M26 5v8h-8"/></svg>
+          回顾
+        </div>
+        <div class="actBtn primary w438">
+          下一屋 · 薄荷小屋
+          <svg viewBox="0 0 32 32" fill="none" stroke="#FFF9EF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16h16M17 8l8 8-8 8"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Focus mode -->
+  <div class="stage">
+    <div class="bgGlow" style="background: radial-gradient(circle, rgba(239,230,250,.95) 0%, rgba(239,230,250,0) 72%)"></div>
+    <div class="iconBtn left"><span class="chev"></span></div>
+    <div class="plaque">
+      <h1>奶油书房 · 聚焦</h1>
+      <p>草莓小屋 · 第 2 间 · 已点亮</p>
+    </div>
+    <div class="iconBtn right">
+      <div style="display:grid;grid-template-columns:13px 13px;gap:4px">
+        <i style="width:13px;height:13px;border-radius:4px;background:#6DBE73;display:block"></i><i style="width:13px;height:13px;border-radius:4px;background:#6DBE73;display:block"></i>
+        <i style="width:13px;height:13px;border-radius:4px;background:#FF7A2F;display:block"></i><i style="width:13px;height:13px;border-radius:4px;background:#D9C7AD;display:block"></i>
+      </div>
+      <small>总览</small>
+    </div>
+    <div class="modePill focus">聚焦模式</div>
+    <div class="progressPill" style="color:#3F7B4A">只看这一间 <b>1 / 1</b></div>
+
+    <svg id="isoStudy" xmlns="http://www.w3.org/2000/svg"></svg>
+
+    <div class="bottomPanel">
+      <div class="panelHead">
+        <h2>奶油书房</h2><span class="state">已点亮</span><span class="right">16 / 16 件归位</span>
+      </div>
+      <div class="infoCard">
+        <div class="big">3.2 × 3.4m</div>
+        <div class="desc">西墙门 → 玄关走廊 · 北墙窗<br>其他 3 间已隐藏，<b>视角只聚焦这一间</b></div>
+      </div>
+      <div class="hintBar" style="background:#5A3B28">
+        <svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#FFC36B" stroke-width="2.8" fill="rgba(255,195,107,.12)"/><circle cx="18" cy="18" r="4.7" fill="#FFC36B"/></svg>
+        聚焦模式：只看单独房间；左上角 <b>返回总览</b>
+      </div>
+      <div class="actions">
+        <div class="actBtn w242">
+          <svg viewBox="0 0 32 32" fill="none" stroke="#4A3020" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8 5 15l7 7"/><path d="M6 15h12a8 8 0 0 1 0 16h-3"/></svg>
+          返回总览
+        </div>
+        <div class="actBtn primary w416">
+          重新整理本间
+          <svg viewBox="0 0 32 32" fill="none" stroke="#FFF9EF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16h16M17 8l8 8-8 8"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="flowArrow"></div>
+</div>
+
+<div class="footer">
+  <div class="title">玩法改造预览 ⑥ · 总览模式 / 单间聚焦模式（点击房间上的眼睛图标切换）</div>
+  <div class="desc">
+    <b>总览模式（左）：</b>首屋 4 间全部点亮后，4 个不同形状房间 + 玄关走廊拼成完整平层总览；每间房上方悬浮眼睛图标按钮，点击即切换到只看该房间的聚焦模式。<br>
+    <b>聚焦模式（右）：</b>其他房间隐藏，镜头放大到选中房间（示例：奶油书房 3.2×3.4m）；左上角返回总览，可重新整理本间或切换其他房间。后续两层房屋总览增加 1F / 2F 切换与楼梯间。
+  </div>
+</div>
+
+<script src="./house-plan-preview.js"></script>
+<script>
+  (function () {
+    const svg = document.getElementById('isoHouse');
+    const anchors = window.HousePreview.drawIsoHouse(svg);
+    document.querySelectorAll('.eyeSpot').forEach((el) => {
+      const id = el.getAttribute('data-room');
+      const a = anchors[id];
+      if (!a) return;
+      el.style.left = a.x.toFixed(1) + 'px';
+      el.style.top = (250 + a.y - 18).toFixed(1) + 'px';
+    });
+    window.HousePreview.drawIsoStudyFocus(document.getElementById('isoStudy'));
+  })();
+</script>
+</body>
+</html>

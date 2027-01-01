@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 1520px; height: 1460px; overflow: hidden;
+    background: #F5EBDD; color: #2B211A;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .board { width: 1520px; height: 1280px; padding: 22px 24px 0; }
+  .head { height: 80px; padding: 0 4px; display: flex; align-items: flex-end; justify-content: space-between; }
+  .head h1 { margin: 0; font-size: 33px; line-height: 43px; font-weight: 800; letter-spacing: 1px; }
+  .head p { margin: 3px 0 0; font-size: 17px; line-height: 24px; font-weight: 700; color: #6B4C36; }
+  .legend { display: flex; gap: 10px; padding-bottom: 6px; }
+  .legend span { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 15px; background: #FFFCF5; border: 2px solid #E6D2B4; font-size: 14px; line-height: 19px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
+  .legend i { width: 14px; height: 14px; border-radius: 4px; display: block; }
+  .content { display: flex; gap: 24px; margin-top: 14px; height: 1142px; }
+  .left { width: 922px; flex: none; border-radius: 30px; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 6px 0 #D9B98A, inset 0 5px 0 rgba(255,255,255,.9); padding: 12px 12px 0; }
+  #planSvg { width: 898px; height: 659px; display: block; }
+  .roomTable { margin: 4px 2px 0; border-top: 2px solid #F0E2CC; padding-top: 8px; }
+  .tr { display: grid; grid-template-columns: 122px 270px 200px 1fr; gap: 6px; align-items: center; height: 47px; padding: 0 10px; border-radius: 14px; font-size: 15px; line-height: 20px; font-weight: 700; color: #5B4435; }
+  .tr.th { height: 34px; background: #FFF1D9; color: #8C5A2E; font-size: 14px; font-weight: 800; }
+  .tr:nth-child(even):not(.th) { background: #FBF4E9; }
+  .tr .name { display: flex; align-items: center; gap: 7px; font-weight: 800; color: #3F2C20; font-size: 16px; white-space: nowrap; }
+  .tr .name i { width: 13px; height: 13px; border-radius: 4px; display: block; flex: none; border: 1.5px solid rgba(100,70,40,.25); }
+  .tr .small { font-size: 13.5px; color: #7B6553; font-weight: 700; }
+  .right { width: 526px; flex: none; display: flex; flex-direction: column; gap: 18px; }
+  .card { border-radius: 28px; background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 6px 0 #D9B98A, inset 0 5px 0 rgba(255,255,255,.9); padding: 16px 18px; }
+  .card h2 { margin: 0; font-size: 23px; line-height: 31px; font-weight: 800; color: #3F2C20; letter-spacing: .5px; }
+  .card .sub { margin: 2px 0 0; font-size: 14.5px; line-height: 20px; font-weight: 700; color: #8C7A6B; }
+  .twoFloors { display: flex; gap: 12px; margin-top: 12px; }
+  .floorBox { flex: 1; border-radius: 20px; background: #FBF4E9; border: 2px solid #EADBC4; padding: 8px 8px 6px; }
+  .floorBox h3 { margin: 0 0 4px; text-align: center; font-size: 15px; line-height: 20px; font-weight: 800; color: #6B4C36; }
+  .floorBox svg { width: 100%; height: 210px; display: block; }
+  .floorBox p { margin: 2px 0 0; text-align: center; font-size: 12.5px; line-height: 17px; color: #8C7A6B; font-weight: 700; }
+  .stairNote { margin-top: 10px; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 16px; background: #FFF1D9; border: 1.5px solid #F0C88D; }
+  .stairNote .badge { width: 34px; height: 34px; border-radius: 11px; background: #FF7A2F; color: #FFF9EF; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; flex: none; }
+  .stairNote p { margin: 0; font-size: 13.5px; line-height: 19px; font-weight: 700; color: #6B4C36; }
+  .stairNote b { color: #C45512; }
+  .rules { margin: 8px 0 0; padding: 0; list-style: none; }
+  .rules li { position: relative; padding-left: 22px; margin-top: 9px; font-size: 15px; line-height: 21px; font-weight: 600; color: #5B4435; }
+  .rules li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #FFB25C; box-shadow: 0 0 0 3px rgba(255,178,92,.25); }
+  .rules b { color: #C45512; }
+  .footer { height: 180px; padding: 15px 26px 14px; background: #FFFCF5; border-top: 4px solid #E6D2B4; }
+  .footer .title { font-size: 24px; line-height: 33px; font-weight: 800; letter-spacing: .4px; }
+  .footer .desc { margin-top: 5px; font-size: 16px; line-height: 23px; color: #6B4C36; font-weight: 600; }
+  .footer .desc b { color: #C45512; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div>
+      <h1>房屋结构方案 · 首屋单层 4 房 + 后续两层楼梯间</h1>
+      <p>每间房拥有不同的开间、进深、形状与门窗位置，由 T 形玄关走廊贯通；首屋不做楼梯</p>
+    </div>
+    <div class="legend">
+      <span><i style="background:#F8DDE3"></i>卧室</span>
+      <span><i style="background:#EFE6FA"></i>书房</span>
+      <span><i style="background:#FBE3CF"></i>客厅</span>
+      <span><i style="background:#F4E6D3"></i>打包间</span>
+      <span><i style="background:#F7F0E5;border:1.5px solid #D9C5AC"></i>玄关走廊</span>
+      <span><i style="background:#BFE3F5"></i>窗</span>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="left">
+      <svg id="planSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="roomTable">
+        <div class="tr th"><span>房间</span><span>尺寸 / 形状</span><span>门的位置</span><span>窗的位置</span></div>
+        <div class="tr"><span class="name"><i style="background:#F8DDE3"></i>奶油卧室</span><span>4.6 × 4.2 m 矩形</span><span>东墙 → 玄关走廊</span><span class="small">北墙大窗 + 西墙侧窗</span></div>
+        <div class="tr"><span class="name"><i style="background:#F4E6D3"></i>打包间</span><span>3.2 × 4.0 m 窄长间</span><span>东墙 → 入户玄关</span><span class="small">南墙高窗（小窗）</span></div>
+        <div class="tr"><span class="name"><i style="background:#EFE6FA"></i>奶油书房</span><span>3.2 × 3.4 m 小方间</span><span>西墙 → 玄关走廊</span><span class="small">北墙窗</span></div>
+        <div class="tr"><span class="name"><i style="background:#FBE3CF"></i>奶油客厅</span><span>L 形：4.6 × 4.8 m + 东侧阅读角 1.4 × 3.4 m</span><span>西墙拱形门洞</span><span class="small">南墙大窗 + 东墙两窗</span></div>
+        <div class="tr"><span class="name"><i style="background:#F7F0E5"></i>玄关走廊</span><span>T / L 形：2.0 m 主廊 + 1.4 m 入户段</span><span>南向入口门</span><span class="small">走廊北端小窗</span></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <h2>后续两层楼：楼梯间 + 楼梯</h2>
+        <p class="sub">首屋单层不设置楼梯；第二屋起在玄关走廊北端嵌入固定楼梯间</p>
+        <div class="twoFloors">
+          <!-- 1F mini plan -->
+          <div class="floorBox">
+            <h3>1F · 首层平面</h3>
+            <svg viewBox="0 0 220 240" xmlns="http://www.w3.org/2000/svg">
+              <rect x="18" y="18" width="184" height="196" rx="8" fill="#FFF9EF" stroke="#6B4C36" stroke-width="7"/>
+              <!-- rooms -->
+              <rect x="24" y="25" width="75" height="96" fill="#F8DDE3"/>
+              <rect x="24" y="125" width="52" height="82" fill="#F4E6D3"/>
+              <rect x="106" y="25" width="88" height="58" fill="#EFE6FA"/>
+              <rect x="106" y="87" width="88" height="120" fill="#FBE3CF"/>
+              <!-- hall -->
+              <rect x="80" y="25" width="34" height="182" fill="#F7F0E5"/>
+              <rect x="61" y="125" width="19" height="82" fill="#F7F0E5"/>
+              <!-- stairwell -->
+              <rect x="80" y="24" width="34" height="52" fill="#FFE1C2" stroke="#FF7A2F" stroke-width="3.5"/>
+              <g stroke="#C45512" stroke-width="2.6" stroke-linecap="round">
+                <line x1="84" y1="34" x2="110" y2="34"/><line x1="84" y1="41" x2="110" y2="41"/>
+                <line x1="84" y1="48" x2="110" y2="48"/><line x1="84" y1="55" x2="110" y2="55"/>
+                <line x1="84" y1="62" x2="110" y2="62"/><line x1="84" y1="69" x2="110" y2="69"/>
+              </g>
+              <path d="M97 68 L97 31" stroke="#FF7A2F" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+              <path d="M91 37 L97 30 L103 37" stroke="#FF7A2F" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- labels -->
+              <text x="60" y="77" text-anchor="middle" font-size="11" font-weight="800" fill="#6B4C36">卧室</text>
+              <text x="50" y="169" text-anchor="middle" font-size="10" font-weight="800" fill="#8B6B48">打包</text>
+              <text x="152" y="58" text-anchor="middle" font-size="11" font-weight="800" fill="#6B4C36">书房</text>
+              <text x="158" y="151" text-anchor="middle" font-size="12" font-weight="800" fill="#6B4C36">客厅 L 形</text>
+              <text x="132" y="232" text-anchor="middle" font-size="10" font-weight="700" fill="#9A7B55">入口门在南侧</text>
+            </svg>
+            <p>走廊北端 2.0 × 2.2m 楼梯间<br>首屋保持畅通走廊，不加楼梯</p>
+          </div>
+          <!-- 2F mini plan -->
+          <div class="floorBox">
+            <h3>2F · 二层加建（后续房屋）</h3>
+            <svg viewBox="0 0 220 240" xmlns="http://www.w3.org/2000/svg">
+              <rect x="18" y="18" width="184" height="152" rx="8" fill="#FFF9EF" stroke="#6B4C36" stroke-width="7"/>
+              <!-- 2F rooms -->
+              <rect x="24" y="25" width="82" height="66" fill="#E8DDF8"/>
+              <rect x="112" y="25" width="82" height="66" fill="#F8DDE3"/>
+              <rect x="24" y="97" width="52" height="66" fill="#D9EEF8"/>
+              <rect x="82" y="97" width="112" height="66" fill="#FBE3CF"/>
+              <!-- stair landing -->
+              <rect x="80" y="52" width="34" height="46" fill="#FFE1C2" stroke="#FF7A2F" stroke-width="3.5"/>
+              <g stroke="#C45512" stroke-width="2.6" stroke-linecap="round">
+                <line x1="84" y1="60" x2="110" y2="60"/><line x1="84" y1="68" x2="110" y2="68"/>
+                <line x1="84" y1="76" x2="110" y2="76"/><line x1="84" y1="84" x2="110" y2="84"/>
+              </g>
+              <text x="65" y="62" text-anchor="middle" font-size="11" font-weight="800" fill="#6B4C36">主卧</text>
+              <text x="153" y="62" text-anchor="middle" font-size="11" font-weight="800" fill="#6B4C36">儿童房</text>
+              <text x="50" y="133" text-anchor="middle" font-size="10" font-weight="800" fill="#4C7588">卫浴</text>
+              <text x="138" y="133" text-anchor="middle" font-size="11" font-weight="800" fill="#6B4C36">阁楼打包</text>
+              <text x="97" y="114" text-anchor="middle" font-size="9" font-weight="800" fill="#C45512">楼梯厅</text>
+              <text x="110" y="220" text-anchor="middle" font-size="10" font-weight="700" fill="#9A7B55">楼梯贯通 1F 与 2F，不占整理房间</text>
+            </svg>
+            <p>二层由楼梯厅串联主卧 / 儿童房 / 卫浴 / 阁楼打包<br>后续可扩展为 3 层或挑空客厅</p>
+          </div>
+        </div>
+        <div class="stairNote">
+          <div class="badge">梯</div>
+          <p><b>楼梯间与楼梯规格：</b>玄关走廊北端固定 2.0×2.2m 楼梯间，U 形双跑 12 级踏步 + 扶手栏杆；总览模式下可切换 <b>1F / 2F</b> 或看整栋剖面。</p>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1">
+        <h2>结构与模式规则</h2>
+        <ul class="rules">
+          <li><b>不同形状/尺寸/门位：</b>4 套房型不再共用同一方形壳。卧室、书房、打包间、客厅（L 形）各自独立开间与进深，门分别开在东/西/东/西墙，窗位与家具布局随户型重排。</li>
+          <li><b>首屋单层贯通：</b>玄关走廊是公共区域，连接入户门与 4 间房；4 间全部点亮后，走廊 + 4 间房拼成 <b>11.2 × 8.4m 完整平层</b>，支持整屋总览。</li>
+          <li><b>未解锁状态：</b>总览中未完成房间显示为浅色蓝图轮廓 + 锁图标；已点亮房间显示真实家具；全部完成才显示完整贯通房屋。</li>
+          <li><b>后续上下楼：</b>第二屋起在走廊北端保留楼梯间（首屋无楼梯）；楼梯、楼梯厅与二层走廊是固定结构，不触发点击整理，楼层间可总览切换。</li>
+          <li><b>总览 / 聚焦：</b>总览时每个房间带眼睛图标按钮，点击切换到只看该房间的聚焦模式；聚焦模式左上角「返回总览」。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="title">玩法改造预览 ⑤ · 首屋单层户型结构（不同房间形状 / 尺寸 / 门位 + 后续两层楼梯规划）</div>
+  <div class="desc">
+    首屋「草莓小屋」为 <b>11.2 × 8.4m 单层平层</b>：卧室 4.6×4.2、书房 3.2×3.4、打包间 3.2×4.0、客厅为 L 形 4.6×4.8 + 东侧阅读角 1.4×3.4，由 T/L 形玄关走廊贯通，4 间门位分别开在东/西/东/西墙，不再全部是同一方形房间。<br>
+    后续多楼层房屋在玄关走廊北端嵌入 <b>2.0×2.2m 楼梯间 + U 形楼梯</b>，二层通过楼梯厅连接主卧/儿童房/卫浴/阁楼；首屋不设楼梯。本页为平面规划与结构示意，下一步再按新户型重出 3D 房间帧与槽位。
+  </div>
+</div>
+
+<script src="./house-plan-preview.js"></script>
+<script>
+  window.HousePreview.drawFloorPlan(document.getElementById('planSvg'));
+</script>
+</body>
+</html>
