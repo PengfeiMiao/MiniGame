@@ -88,6 +88,8 @@ import {
   ROOM_P1_FRAME_TOP,
   ROOM_P1_IMAGE_H,
   ROOM_P1_IMAGE_W,
+  ROOM_P1_LO_IMAGE_H,
+  ROOM_P1_LO_IMAGE_W,
   ROOM_P1_ITEM_BOTTOM_FRAC,
   ROOM_P1_PIVOT_X,
   ROOM_P1_PIVOT_Y,
@@ -167,11 +169,11 @@ const ROOM_YAW_PER_PX = 0.18;
 const ROOM_VIEW_PIVOT_LOCAL_X = ROOM_P1_PIVOT_X - 360;
 const ROOM_VIEW_PIVOT_LOCAL_Y = 640 - ROOM_P1_PIVOT_Y;
 const ROOM_FRAME_LOCAL_CENTER_Y = 640 - (ROOM_P1_FRAME_TOP + ROOM_P1_DISPLAY_H / 2);
-// Keep only a small yaw window of full-resolution room frames resident (6.2 MiB each as RGBA).
-// Target ±LOAD is decoded/prefetched; target ±KEEP (plus the two on-screen frames) is retained.
-const ROOM_FRAME_LOAD_RADIUS = 2;
-const ROOM_FRAME_KEEP_RADIUS = 2;
-const ROOM_FRAME_MAX_INFLIGHT = 4;
+// Two-tier room frames: 25 preloaded 672x760 LO frames (≈1.95 MiB each as RGBA) drive rotation,
+// while a single 1200x1357 HI frame (≈6.2 MiB) is swapped in once the view settles at a keyframe.
+// This avoids decoding/uploading 6.2 MiB textures mid-drag (the cause of multi-hundred-ms stalls).
+const ROOM_LO_FRAMES_PRELOAD = ROOM_P1_FRAME_COUNT;
+const ROOM_LO_MAX_INFLIGHT = 6;
 
 const TIER_STYLE: Record<string, { tab: string; border: string; lip: string; next: string }> = {
   tutorial: { tab: '#8EDFA4', border: '#CBE9D3', lip: '#66BB6A', next: '#66BB6A' },
@@ -436,18 +438,27 @@ export class StorageStage extends Component {
   private toastNode: Node | null = null;
 
   // New room hub + collection pre-phase (Blender p1 room frames + view controls).
-  // Windowed frame cache: full-resolution JPEG frames are decoded on demand and released once
-  // they leave the current yaw neighbourhood instead of keeping all 49 GPU textures (~304 MiB).
-  private roomFrames: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
-  private roomFrameBase: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
-  private roomFrameLoading = new Set<number>();
-  private roomFrameQueued: number[] = [];
+  // Two-tier frame cache (LO preloaded for rotation + one HI frame for the settled view).
+  private roomLoFrames: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
+  private roomLoBase: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
+  private roomLoLoading = 0;
+  private roomLoLoaded = 0;
+  private roomLoLoadsStarted = 0;
+  private roomLoReleases = 0;
+  private roomLoQueued: number[] = [];
+  private roomFrameLoadStarted = false;
   private roomFrameToken = 0;
-  private roomFramesLoaded = 0;
-  private roomFrameLoadsStarted = 0;
-  private roomFrameReleases = 0;
+  private roomHiFrame: SpriteFrame | null = null;
+  private roomHiBase: SpriteFrame | null = null;
+  private roomHiFrameIndex = -1;
+  private roomHiLoadingIndex = -1;
+  private roomHiRequestSeq = 0;
+  private roomHiLoadsStarted = 0;
+  private roomHiReleases = 0;
   private roomDisplayFrameIndexA = -1;
   private roomDisplayFrameIndexB = -1;
+  private roomDisplayT = 0;
+  private roomDisplayIsHi = false;
   private roomView: Node | null = null;
   private roomBackdrop: Node | null = null;
   private roomBgSpriteA: Sprite | null = null;
@@ -819,173 +830,164 @@ export class StorageStage extends Component {
   }
 
   private loadRoomFrames(): void {
-    // Bootstrap the yaw window around 0° (frame 24 ±2) instead of decoding all 49 frames up front.
-    this.releaseAllRoomFrames();
-    this.roomFrameLoadsStarted = 0;
-    this.roomFrameReleases = 0;
-    this.ensureRoomFrameWindow();
+    // Preload all 25 low-resolution (672x760) yaw frames once per room session; they are tiny
+    // JPEGs and make drag rotation free of on-demand decode/upload stalls.
+    if (this.roomFrameLoadStarted) return;
+    this.roomFrameLoadStarted = true;
+    const token = this.roomFrameToken;
+    const center = Math.floor(ROOM_P1_FRAME_COUNT / 2);
+    this.roomLoQueued = Array.from({ length: ROOM_LO_FRAMES_PRELOAD }, (_, i) => i).sort(
+      (a, b) => Math.abs(a - center) - Math.abs(b - center),
+    );
+    this.pumpRoomLoLoads(token);
   }
 
-  private roomFramePath(index: number): string {
+  private roomLoPath(index: number): string {
     const nn = String(index).padStart(2, '0');
-    return `art/room/room-p1-yaw-${nn}/spriteFrame`;
+    return `art/room/room-p1-lo-${nn}/spriteFrame`;
   }
 
-  private roomFrameIndexForYaw(yaw: number): number {
-    const raw = Math.round((yaw - ROOM_P1_YAW_MIN) / ROOM_P1_YAW_STEP);
-    return Math.max(0, Math.min(ROOM_P1_FRAME_COUNT - 1, raw));
+  private roomHiPath(index: number): string {
+    const nn = String(index).padStart(2, '0');
+    return `art/room/room-p1-hi-${nn}/spriteFrame`;
   }
 
-  /** Index of the nearest resident frame, or -1 when none are decoded yet. */
-  private nearestLoadedRoomFrameIndex(index: number): number {
-    if (this.roomFrames[index]) return index;
-    for (let d = 1; d < ROOM_P1_FRAME_COUNT; d++) {
-      const a = index - d;
-      const b = index + d;
-      if (a >= 0 && this.roomFrames[a]) return a;
-      if (b < ROOM_P1_FRAME_COUNT && this.roomFrames[b]) return b;
-    }
-    return -1;
+  private isRoomFrameTextureInUse(frame: SpriteFrame): boolean {
+    if (this.roomHiBase && this.roomHiBase.texture === frame.texture) return true;
+    return this.roomLoBase.some((base) => base && base.texture === frame.texture);
   }
 
-  /** Keep target ± KEEP (plus on-screen pair) resident; prefetch target ± LOAD around the yaw target. */
-  private ensureRoomFrameWindow(): void {
-    const pair = this.roomFramePair();
-    const targetIndex = this.roomFrameIndexForYaw(this.roomYawTarget);
-    const desired = new Set<number>();
-    for (let d = -ROOM_FRAME_LOAD_RADIUS; d <= ROOM_FRAME_LOAD_RADIUS; d++) {
-      const i = targetIndex + d;
-      if (i >= 0 && i < ROOM_P1_FRAME_COUNT) desired.add(i);
-    }
-    for (let i = pair.i0 - 1; i <= pair.i1 + 1; i++) {
-      if (i >= 0 && i < ROOM_P1_FRAME_COUNT) desired.add(i);
-    }
-    const isAvailable = (i: number): boolean => Boolean(this.roomFrames[i]) || this.roomFrameLoading.has(i);
-    this.roomFrameQueued = this.roomFrameQueued.filter((i) => desired.has(i) && !isAvailable(i));
-    const missing: number[] = [];
-    for (const i of Array.from(desired)) {
-      if (!isAvailable(i) && !this.roomFrameQueued.includes(i)) missing.push(i);
-    }
-    const dir = this.roomYawTarget >= this.roomYaw ? 1 : -1;
-    const priority = (i: number): number => {
-      if (i === pair.i0) return -2;
-      if (i === pair.i1) return -1;
-      const dist = Math.abs(i - targetIndex);
-      const lead = (i - targetIndex) * dir;
-      return dist * 2 + (lead >= 0 ? 0 : 1);
-    };
-    missing.sort((a, b) => priority(a) - priority(b));
-    this.roomFrameQueued.push(...missing);
-    this.pumpRoomFrameLoads();
-    this.pruneRoomFrameCache(pair, targetIndex);
-  }
-
-  private pumpRoomFrameLoads(): void {
-    while (this.roomFrameLoading.size < ROOM_FRAME_MAX_INFLIGHT && this.roomFrameQueued.length > 0) {
-      const i = this.roomFrameQueued.shift()!;
-      if (this.roomFrames[i] || this.roomFrameLoading.has(i)) continue;
-      const token = this.roomFrameToken;
-      this.roomFrameLoading.add(i);
-      this.roomFrameLoadsStarted++;
-      resources.load(this.roomFramePath(i), SpriteFrame, (err, frame) => {
+  private pumpRoomLoLoads(token: number): void {
+    while (this.roomLoLoading < ROOM_LO_MAX_INFLIGHT && this.roomLoQueued.length > 0) {
+      const i = this.roomLoQueued.shift()!;
+      if (token !== this.roomFrameToken) return;
+      if (this.roomLoFrames[i]) continue;
+      this.roomLoLoading++;
+      this.roomLoLoadsStarted++;
+      resources.load(this.roomLoPath(i), SpriteFrame, (err, frame) => {
         if (token !== this.roomFrameToken) {
-          // Left the room (or cache reset) while the JPEG was decoding: free it immediately,
-          // unless a newer load already put the same texture back into the cache.
-          if (frame && !this.roomFrameBase.some((base) => base && base.texture === frame.texture)) {
-            assetManager.releaseAsset(frame);
-          }
+          if (frame && !this.isRoomFrameTextureInUse(frame)) assetManager.releaseAsset(frame);
           return;
         }
-        this.roomFrameLoading.delete(i);
+        this.roomLoLoading = Math.max(0, this.roomLoLoading - 1);
         if (err || !frame) {
-          console.error('[StorageStage] room frame load failed', i, err);
-          this.pumpRoomFrameLoads();
+          console.error('[StorageStage] room lo frame load failed', i, err);
+          this.pumpRoomLoLoads(token);
           return;
         }
-        if (this.roomFrames[i]) {
-          if (this.roomFrameBase[i]?.texture !== frame.texture) assetManager.releaseAsset(frame);
-          this.pumpRoomFrameLoads();
+        if (this.roomLoFrames[i]) {
+          if (this.roomLoBase[i]?.texture !== frame.texture) assetManager.releaseAsset(frame);
+          this.pumpRoomLoLoads(token);
           return;
         }
-        this.roomFrameBase[i] = frame;
-        this.roomFrames[i] = this.fullFrameFrom(frame, ROOM_P1_IMAGE_W, ROOM_P1_IMAGE_H);
-        this.roomFramesLoaded++;
-        this.ensureRoomFrameWindow();
-        this.pumpRoomFrameLoads();
+        this.roomLoBase[i] = frame;
+        this.roomLoFrames[i] = this.fullFrameFrom(frame, ROOM_P1_LO_IMAGE_W, ROOM_P1_LO_IMAGE_H);
+        this.roomLoLoaded++;
+        this.pumpRoomLoLoads(token);
         if (this.screen === 'room' && this.roomView) this.refreshRoomViewContent();
       });
     }
   }
 
-  /** Release decoded frames outside the keep window; never release the two frames currently on screen. */
-  private pruneRoomFrameCache(
-    pair: { i0: number; i1: number },
-    targetIndex: number,
-  ): void {
-    const keep = new Set<number>();
-    for (let d = -ROOM_FRAME_KEEP_RADIUS; d <= ROOM_FRAME_KEEP_RADIUS; d++) {
-      const i = targetIndex + d;
-      if (i >= 0 && i < ROOM_P1_FRAME_COUNT) keep.add(i);
+  /** Index of the nearest loaded LO frame, or -1 when none are decoded yet. */
+  private nearestLoadedRoomFrameIndex(index: number): number {
+    if (this.roomLoFrames[index]) return index;
+    for (let d = 1; d < ROOM_P1_FRAME_COUNT; d++) {
+      const a = index - d;
+      const b = index + d;
+      if (a >= 0 && this.roomLoFrames[a]) return a;
+      if (b < ROOM_P1_FRAME_COUNT && this.roomLoFrames[b]) return b;
     }
-    for (let i = pair.i0; i <= pair.i1; i++) keep.add(i);
-    if (Math.abs(pair.i0 - targetIndex) <= ROOM_FRAME_KEEP_RADIUS) {
-      for (let i = pair.i0 - 1; i <= pair.i1 + 1; i++) {
-        if (i >= 0 && i < ROOM_P1_FRAME_COUNT) keep.add(i);
-      }
-    }
-    // While the exact on-screen frame is still decoding (fast drag / jump), keep one nearest
-    // resident frame as the visible fallback so the room never flashes blank.
-    for (const idx of [pair.i0, pair.i1]) {
-      if (!this.roomFrames[idx]) {
-        const fallback = this.nearestLoadedRoomFrameIndex(idx);
-        if (fallback >= 0) keep.add(fallback);
-      }
-    }
-    for (let i = 0; i < ROOM_P1_FRAME_COUNT; i++) {
-      if (keep.has(i)) continue;
-      if (this.roomFrames[i] || this.roomFrameBase[i]) this.releaseRoomFrameEntry(i);
-    }
+    return -1;
   }
 
-  private releaseRoomFrameEntry(index: number): void {
-    const wrapper = this.roomFrames[index];
-    const base = this.roomFrameBase[index];
+  /** Load the single high-resolution frame for the settled keyframe (replaces any previous HI frame). */
+  private requestRoomHiFrame(index: number): void {
+    if (index < 0 || index >= ROOM_P1_FRAME_COUNT) return;
+    if (this.roomHiFrameIndex === index && this.roomHiFrame) return;
+    if (this.roomHiLoadingIndex === index) return;
+    this.releaseRoomHiEntry();
+    const token = this.roomFrameToken;
+    const seq = ++this.roomHiRequestSeq;
+    this.roomHiLoadingIndex = index;
+    this.roomHiLoadsStarted++;
+    resources.load(this.roomHiPath(index), SpriteFrame, (err, frame) => {
+      if (token !== this.roomFrameToken || seq !== this.roomHiRequestSeq) {
+        if (frame && !this.isRoomFrameTextureInUse(frame)) assetManager.releaseAsset(frame);
+        return;
+      }
+      this.roomHiLoadingIndex = -1;
+      if (err || !frame) {
+        console.error('[StorageStage] room hi frame load failed', index, err);
+        return;
+      }
+      this.roomHiBase = frame;
+      this.roomHiFrame = this.fullFrameFrom(frame, ROOM_P1_IMAGE_W, ROOM_P1_IMAGE_H);
+      this.roomHiFrameIndex = index;
+      if (this.screen === 'room' && this.roomView) this.refreshRoomViewContent();
+    });
+  }
+
+  private releaseRoomLoEntry(index: number): void {
+    const wrapper = this.roomLoFrames[index];
+    const base = this.roomLoBase[index];
     if (!wrapper && !base) return;
     if (wrapper) {
-      // Detach from any sprite that still points at this frame before destroying its texture.
       if (this.roomBgSpriteA?.spriteFrame === wrapper) this.roomBgSpriteA.spriteFrame = null;
       if (this.roomBgSpriteB?.spriteFrame === wrapper) this.roomBgSpriteB.spriteFrame = null;
       if (this.roomFrontSpriteA?.spriteFrame === wrapper) this.roomFrontSpriteA.spriteFrame = null;
       if (this.roomFrontSpriteB?.spriteFrame === wrapper) this.roomFrontSpriteB.spriteFrame = null;
     }
-    this.roomFrames[index] = null;
-    this.roomFrameBase[index] = null;
+    this.roomLoFrames[index] = null;
+    this.roomLoBase[index] = null;
     if (wrapper) {
       wrapper.destroy();
-      this.roomFramesLoaded = Math.max(0, this.roomFramesLoaded - 1);
-      this.roomFrameReleases++;
+      this.roomLoLoaded = Math.max(0, this.roomLoLoaded - 1);
+      this.roomLoReleases++;
     }
-    // Releasing the base SpriteFrame releases its Texture2D / GPU texture via assetManager.
+    if (base) assetManager.releaseAsset(base);
+  }
+
+  private releaseRoomHiEntry(): void {
+    this.roomHiRequestSeq++;
+    this.roomHiLoadingIndex = -1;
+    const wrapper = this.roomHiFrame;
+    const base = this.roomHiBase;
+    this.roomHiFrame = null;
+    this.roomHiBase = null;
+    this.roomHiFrameIndex = -1;
+    if (wrapper) {
+      if (this.roomBgSpriteA?.spriteFrame === wrapper) this.roomBgSpriteA.spriteFrame = null;
+      if (this.roomBgSpriteB?.spriteFrame === wrapper) this.roomBgSpriteB.spriteFrame = null;
+      if (this.roomFrontSpriteA?.spriteFrame === wrapper) this.roomFrontSpriteA.spriteFrame = null;
+      if (this.roomFrontSpriteB?.spriteFrame === wrapper) this.roomFrontSpriteB.spriteFrame = null;
+      wrapper.destroy();
+      this.roomHiReleases++;
+    }
     if (base) assetManager.releaseAsset(base);
   }
 
   /** Release every decoded room frame (leaving a room / switching to the suitcase board). */
   private releaseAllRoomFrames(): void {
     this.roomFrameToken++;
-    this.roomFrameQueued = [];
-    this.roomFrameLoading.clear();
+    this.roomFrameLoadStarted = false;
+    this.roomLoQueued = [];
+    this.roomLoLoading = 0;
     if (this.roomBgSpriteA) this.roomBgSpriteA.spriteFrame = null;
     if (this.roomBgSpriteB) this.roomBgSpriteB.spriteFrame = null;
     if (this.roomFrontSpriteA) this.roomFrontSpriteA.spriteFrame = null;
     if (this.roomFrontSpriteB) this.roomFrontSpriteB.spriteFrame = null;
     for (let i = 0; i < ROOM_P1_FRAME_COUNT; i++) {
-      if (this.roomFrames[i] || this.roomFrameBase[i]) this.releaseRoomFrameEntry(i);
+      if (this.roomLoFrames[i] || this.roomLoBase[i]) this.releaseRoomLoEntry(i);
     }
-    this.roomFramesLoaded = 0;
+    this.releaseRoomHiEntry();
+    this.roomLoLoaded = 0;
     this.roomFrontBuiltA = -1;
     this.roomFrontBuiltB = -1;
     this.roomDisplayFrameIndexA = -1;
     this.roomDisplayFrameIndexB = -1;
+    this.roomDisplayT = 0;
+    this.roomDisplayIsHi = false;
   }
 
   /** Yaw-orientation sprite frame for a prop (rotation in degrees; 90-degree steps). */
@@ -2270,7 +2272,6 @@ export class StorageStage extends Component {
 
   private applyRoomView(): void {
     if (!this.roomView) return;
-    this.ensureRoomFrameWindow();
     const z = this.roomZoom;
     this.roomView.setScale(z, z, 1);
     this.roomView.setPosition(ROOM_VIEW_PIVOT_LOCAL_X * (1 - z), ROOM_VIEW_PIVOT_LOCAL_Y * (1 - z), 0);
@@ -2305,31 +2306,65 @@ export class StorageStage extends Component {
   private refreshRoomViewContent(): void {
     if (!this.roomView) return;
     const pair = this.roomFramePair();
-    // Crossfade the two adjacent 5° keyframes while items/rug positions interpolate between the
-    // same pair, so the furniture and the items move together instead of snapping every 2.5°.
-    const idxA = this.nearestLoadedRoomFrameIndex(pair.i0);
-    const idxB = this.nearestLoadedRoomFrameIndex(pair.i1);
+    const settled =
+      this.roomTouchMode === 'none' &&
+      Math.abs(this.roomYaw - this.roomYawTarget) < 0.001 &&
+      pair.t <= 0.002;
+    let idxA = -1;
+    let idxB = -1;
+    let frameA: SpriteFrame | null = null;
+    let frameB: SpriteFrame | null = null;
+    let displayT = 0;
+    let isHi = false;
+    if (settled) {
+      const settledIndex = pair.i0;
+      this.requestRoomHiFrame(settledIndex);
+      if (this.roomHiFrameIndex === settledIndex && this.roomHiFrame) {
+        idxA = settledIndex;
+        idxB = settledIndex;
+        frameA = this.roomHiFrame;
+        frameB = null;
+        displayT = 0;
+        isHi = true;
+      }
+    }
+    if (!isHi) {
+      // Rotation / settling uses the preloaded LO frames; items and rug interpolate between the
+      // exact frames that are actually on screen, so they can never drift from the furniture.
+      idxA = this.nearestLoadedRoomFrameIndex(pair.i0);
+      idxB = this.nearestLoadedRoomFrameIndex(pair.i1);
+      frameA = idxA >= 0 ? this.roomLoFrames[idxA]! : null;
+      frameB = idxB >= 0 ? this.roomLoFrames[idxB]! : null;
+      displayT = idxA === idxB ? 0 : pair.t;
+    }
     this.roomDisplayFrameIndexA = idxA;
     this.roomDisplayFrameIndexB = idxB;
-    const frameA = idxA >= 0 ? this.roomFrames[idxA]! : null;
-    const frameB = idxB >= 0 ? this.roomFrames[idxB]! : null;
+    this.roomDisplayT = displayT;
+    this.roomDisplayIsHi = isHi;
     if (this.roomBgSpriteA) {
       this.roomBgSpriteA.spriteFrame = frameA;
       this.roomBgSpriteA.node.active = Boolean(frameA);
     }
     if (this.roomBgSpriteB && this.roomBgOpacityB) {
-      if (pair.t > 0.002 && pair.i1 !== pair.i0 && frameB) {
+      if (displayT > 0.002 && idxB !== idxA && frameB) {
         this.roomBgSpriteB.spriteFrame = frameB;
         this.roomBgSpriteB.node.active = true;
-        this.roomBgOpacityB.opacity = Math.round(pair.t * 255);
+        this.roomBgOpacityB.opacity = Math.round(displayT * 255);
       } else {
         this.roomBgSpriteB.node.active = false;
         this.roomBgOpacityB.opacity = 0;
       }
     }
+    const displayPair = {
+      i0: idxA,
+      i1: idxB,
+      f0: idxA >= 0 ? ROOM_P1_FRAMES[idxA]! : pair.f0,
+      f1: idxB >= 0 ? ROOM_P1_FRAMES[idxB]! : idxA >= 0 ? ROOM_P1_FRAMES[idxA]! : pair.f0,
+      t: displayT,
+    };
     for (const item of Array.from(this.roomItems.values())) {
       if (item.collected || !item.node) continue;
-      const pos = this.roomItemSlotLocal(item, pair);
+      const pos = this.roomItemSlotLocal(item, displayPair);
       item.initial = pos;
       if (!(this.roomDrag && this.roomDrag.itemId === item.itemId)) {
         item.node.setPosition(pos.x, pos.y, 0);
@@ -2338,7 +2373,7 @@ export class StorageStage extends Component {
     this.roomCollected.forEach((id, index) => {
       const item = this.roomItems.get(id);
       if (!item?.node) return;
-      const target = this.roomRugSlotLocal(index, this.roomItems.size, pair);
+      const target = this.roomRugSlotLocal(index, this.roomItems.size, displayPair);
       item.node.setPosition(target.x, target.y, 0);
       item.node.setScale(0.88, 0.88, 1);
     });
@@ -2347,9 +2382,9 @@ export class StorageStage extends Component {
     for (let i = 0; i < 40; i++) {
       const angle = (Math.PI * 2 * i) / 40;
       const p = this.projectRoomLogical(
-        pair.f0,
-        pair.f1,
-        pair.t,
+        displayPair.f0,
+        displayPair.f1,
+        displayPair.t,
         rugGrid.cx + Math.cos(angle) * rugGrid.rx,
         rugGrid.cy + Math.sin(angle) * rugGrid.ry,
         0.02,
@@ -2357,7 +2392,7 @@ export class StorageStage extends Component {
       outline.push({ x: p.x - 360, y: 640 - p.y });
     }
     this.roomRugLocalOutline = outline;
-    const centerP = this.projectRoomLogical(pair.f0, pair.f1, pair.t, rugGrid.cx, rugGrid.cy, 0.02);
+    const centerP = this.projectRoomLogical(displayPair.f0, displayPair.f1, displayPair.t, rugGrid.cx, rugGrid.cy, 0.02);
     this.roomRugCenterLocal = { x: centerP.x - 360, y: 640 - centerP.y };
     const glowG = this.roomRugGlow?.getComponent(Graphics);
     if (glowG && outline.length >= 3) {
@@ -2389,7 +2424,10 @@ export class StorageStage extends Component {
   /** Draw the per-yaw occlusion polygons into a stencil mask Graphics (frame-local coordinates). */
   private drawRoomFrontMask(g: Graphics, frameIndex: number): void {
     const frames = roomP1Occluders();
-    const polys = frames[frameIndex] ?? [];
+    // Occluder data was extracted for the original 49 yaw frames (1.25° step); map the 25
+    // two-tier frames (2.5° step) onto their even occluder index.
+    const occIndex = Math.max(0, Math.min(frames.length - 1, frameIndex * 2));
+    const polys = frames[occIndex] ?? [];
     g.clear();
     const ox = ROOM_P1_DISPLAY_W / 2;
     const oy = ROOM_P1_DISPLAY_H / 2;
@@ -2408,16 +2446,18 @@ export class StorageStage extends Component {
    * Hidden while dragging an item so the held item never slides under the foreground mask.
    */
   private syncRoomFront(): void {
-    const pair = this.roomFramePair();
     // The foreground mask re-draws whichever frame the background is currently showing
-    // (including the nearest-frame fallback used while an exact frame is still decoding),
-    // so occlusion polygons always match the visible furniture.
+    // (HI settled frame or LO crossfade pair) so occlusion polygons always match the furniture.
     const idxA = this.roomDisplayFrameIndexA;
     const idxB = this.roomDisplayFrameIndexB;
-    const frameA = idxA >= 0 ? this.roomFrames[idxA] ?? null : null;
-    const frameB = idxB >= 0 ? this.roomFrames[idxB] ?? null : null;
+    const frameA = idxA >= 0
+      ? (this.roomDisplayIsHi && this.roomHiFrameIndex === idxA && this.roomHiFrame
+          ? this.roomHiFrame
+          : this.roomLoFrames[idxA] ?? null)
+      : null;
+    const frameB = idxB >= 0 ? this.roomLoFrames[idxB] ?? null : null;
     const showA = !this.roomDrag && Boolean(frameA);
-    const showB = !this.roomDrag && showA && pair.t > 0.002 && idxB !== idxA && Boolean(frameB);
+    const showB = !this.roomDrag && showA && this.roomDisplayT > 0.002 && idxB !== idxA && Boolean(frameB);
     if (this.roomFrontMaskA && this.roomFrontSpriteA && this.roomFrontGraphicsA) {
       this.roomFrontMaskA.active = showA;
       if (showA) {
@@ -2439,7 +2479,7 @@ export class StorageStage extends Component {
           this.drawRoomFrontMask(this.roomFrontGraphicsB, idxB);
           this.roomFrontBuiltB = idxB;
         }
-        this.roomFrontOpacityB.opacity = Math.round(pair.t * 255);
+        this.roomFrontOpacityB.opacity = Math.round(this.roomDisplayT * 255);
       } else {
         this.roomFrontOpacityB.opacity = 0;
         this.roomFrontBuiltB = -1;
@@ -2455,7 +2495,6 @@ export class StorageStage extends Component {
       this.roomYaw = clamped;
       this.applyRoomView();
     } else {
-      this.ensureRoomFrameWindow();
       this.updateRoomControllerUi();
     }
   }
@@ -2478,7 +2517,6 @@ export class StorageStage extends Component {
     const clamped = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, stepped));
     if (Math.abs(clamped - this.roomYawTarget) < 0.001) return;
     this.roomYawTarget = clamped;
-    this.ensureRoomFrameWindow();
     this.updateRoomControllerUi();
   }
 
@@ -2805,7 +2843,7 @@ export class StorageStage extends Component {
 
     // 2) Randomly distribute room items across the 14 Blender-calibrated furniture slots.
     const rng = roomRandom(0x524f4f4d ^ Math.imul(this.levelIndex + 1, 2654435761));
-    const baseSlots = ROOM_P1_FRAMES[6]!.slots;
+    const baseSlots = ROOM_P1_FRAMES[Math.floor(ROOM_P1_FRAME_COUNT / 2)]!.slots;
     type SlotWithIndex = { host: string; x: number; surfaceY: number; size: number; index: number };
     const slots: SlotWithIndex[] = baseSlots.map((slot, index) => ({
       host: slot.host,
@@ -2957,6 +2995,7 @@ export class StorageStage extends Component {
       this.roomNextBanner = next.node;
       this.roomButtons.push(next);
     }
+    this.loadRoomFrames();
     this.buildRoomController();
     this.applyRoomView();
   }
@@ -5756,21 +5795,28 @@ export class StorageStage extends Component {
       roomZoom: this.roomZoom,
       roomYawTarget: this.roomYawTarget,
       roomZoomTarget: this.roomZoomTarget,
-      roomFramesLoaded: this.roomFramesLoaded,
-      roomFrameCache: this.roomFrames.map((frame, index) => (frame ? index : -1)).filter((index) => index >= 0),
-      roomFrameLoading: Array.from(this.roomFrameLoading),
-      roomFrameQueued: [...this.roomFrameQueued],
-      roomFrameLoadsStarted: this.roomFrameLoadsStarted,
-      roomFrameReleases: this.roomFrameReleases,
+      roomFramesLoaded: this.roomLoLoaded,
+      roomFrameCache: this.roomLoFrames.map((frame, index) => (frame ? index : -1)).filter((index) => index >= 0),
+      roomFrameLoading: this.roomLoLoading,
+      roomFrameQueued: this.roomLoQueued.length,
+      roomLoLoadsStarted: this.roomLoLoadsStarted,
+      roomLoReleases: this.roomLoReleases,
+      roomHiFrameIndex: this.roomHiFrameIndex,
+      roomHiLoadingIndex: this.roomHiLoadingIndex,
+      roomHiReady: Boolean(this.roomHiFrame),
+      roomHiLoadsStarted: this.roomHiLoadsStarted,
+      roomHiReleases: this.roomHiReleases,
       roomDisplayFrames: [this.roomDisplayFrameIndexA, this.roomDisplayFrameIndexB],
+      roomDisplayT: this.roomDisplayT,
+      roomDisplayIsHi: this.roomDisplayIsHi,
       roomFramePair: (() => {
         const pair = this.roomFramePair();
         return {
           i0: pair.i0,
           i1: pair.i1,
           t: Number(pair.t.toFixed(3)),
-          aLoaded: Boolean(this.roomFrames[pair.i0]),
-          bLoaded: Boolean(this.roomFrames[pair.i1]),
+          aLoaded: Boolean(this.roomLoFrames[pair.i0]),
+          bLoaded: Boolean(this.roomLoFrames[pair.i1]),
         };
       })(),
       roomControllerVisible: Boolean(this.roomControllerNode && this.roomControllerNode.isValid),
