@@ -5,7 +5,7 @@ import build_room as br, build_room_variants as bv
 OUT = br.ROOT / 'art-source/renders/storage/room/packframes'
 OUT.mkdir(parents=True, exist_ok=True)
 bv.render_variant = lambda *a, **k: None
-YAWS = list(range(-30, 31, 5))
+YAWS = [-30.0 + i * 2.5 for i in range(25)]
 for room, fn, style in [('study', bv.build_study, 'p3'), ('living', bv.build_living, 'p2')]:
     for i, yaw in enumerate(YAWS):
         bv.CAMERA_YAW = float(yaw)

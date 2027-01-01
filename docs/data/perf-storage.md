@@ -126,3 +126,9 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 ## W13 书房旋转平滑修复（2027-01-02）
 
 - 旋转改为 A/B 双帧连续叠化 + 物品槽位插值 + 松手吸附关键帧；微信 release **4,177,499 B（3.98 MiB）**、抖音 **4,151,224 B（3.96 MiB）**、微信预览包 **4,174,066 B**；预览码 `{wechat,douyin}-preview-pack4-qr.png`。
+
+
+## W13 书房旋转 25 帧修复（2027-01-02）
+
+- 书房/客厅重渲 25 帧/2.5°（504×570 JPEG q0.35，共 751,050 B），删除未使用的 p1 HI 帧 25 张（694,932 B）；三房统一 25 帧叠化+槽位插值。
+- 微信 release：**3,898,159 B（3.72 MiB）**（余量 ≈296KB）；抖音 release：**3,871,884 B（3.69 MiB）**；微信预览包：**3,870,950 B（3.7 MB）**；预览码 `wechat-preview-pack5-qr.png` / `douyin-preview-pack5-qr.png`。

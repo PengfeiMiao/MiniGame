@@ -95,3 +95,5 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 - **2027-01-01 反馈迭代 3**：总览底部默认落地样式 A（信息卡+房间状态胶囊+双按钮），另附 B/C 样式预览（`docs/preview/redesign/overview-style-{a,b,c}.png`）；修正总览纵向拖动反向；书房/客厅加入 13 帧（5°）旋转帧并支持单指旋转/双指缩放；release 微信 **4,176,198 B（3.98MiB）**、抖音 **4,149,923 B（3.96MiB）**、微信预览包 **4,131,076 B**；预览码 `{wechat,douyin}-preview-pack3-qr.png`。
 
 - **2027-01-02 书房旋转抖动修复**：旋转帧改为 A/B 连续叠化（UIOpacity）+ 相邻槽位插值 + 松手吸附关键帧；书房/客厅与卧室一致按中心轴平滑旋转；截图 `pack-room-2-smooth-mid/settled.png`；预览码 `{wechat,douyin}-preview-pack4-qr.png`。
+
+- **2027-01-02 书房旋转 25 帧修复**：书房/客厅由 13 帧/5° 改为 25 帧/2.5°（504×570），与卧室同参数叠化+槽位插值；删除未用 p1 HI 帧；release 微信 **3,898,159 B（3.72MiB）**、抖音 **3,871,884 B（3.69MiB）**、微信预览包 **3,870,950 B**；预览码 `{wechat,douyin}-preview-pack5-qr.png`。

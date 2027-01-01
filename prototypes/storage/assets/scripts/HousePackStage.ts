@@ -610,9 +610,9 @@ export class HousePackStage extends Component {
   private loadPackRoomFrames(type: string): void {
     if (this.packFrames.has(type) || this.packFramesLoading.has(type)) return;
     this.packFramesLoading.add(type);
-    const frames: Array<SpriteFrame | null> = new Array(13).fill(null);
+    const frames: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
     this.packFrames.set(type, frames);
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < ROOM_P1_FRAME_COUNT; i++) {
       const nn = String(i).padStart(2, '0');
       resources.load(`art/room/room-pack-${type}-${nn}/spriteFrame`, SpriteFrame, (err, frame) => {
         if (err || !frame) return;
@@ -631,9 +631,9 @@ export class HousePackStage extends Component {
     const frames = this.packFrames.get(room.roomType ?? 'study');
     if (!frames) return null;
     if (frames[idx]) return frames[idx]!;
-    for (let d = 1; d < 13; d++) {
+    for (let d = 1; d < ROOM_P1_FRAME_COUNT; d++) {
       if (idx - d >= 0 && frames[idx - d]) return frames[idx - d]!;
-      if (idx + d < 13 && frames[idx + d]) return frames[idx + d]!;
+      if (idx + d < ROOM_P1_FRAME_COUNT && frames[idx + d]) return frames[idx + d]!;
     }
     return null;
   }
@@ -977,9 +977,9 @@ export class HousePackStage extends Component {
     this.roomPanY = 0;
     this.roomSupportsYaw = room.kind === 'sort';
     const isBedroom = (room.roomType ?? 'bedroom') === 'bedroom';
-    this.roomYawStep = isBedroom ? ROOM_P1_YAW_STEP : 5;
-    this.roomFrameCount = isBedroom ? ROOM_P1_FRAME_COUNT : 13;
-    this.roomSlotFrameMultiplier = isBedroom ? 1 : 2;
+    this.roomYawStep = ROOM_P1_YAW_STEP;
+    this.roomFrameCount = ROOM_P1_FRAME_COUNT;
+    this.roomSlotFrameMultiplier = 1;
     this.roomYawFrameIndex = Math.floor(this.roomFrameCount / 2);
     if (!isBedroom) this.loadPackRoomFrames(room.roomType ?? 'study');
     this.clearModal();
