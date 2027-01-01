@@ -5,3 +5,4 @@ export * from './solvers/arrow';
 export * from './solvers/storage';
 export * from './generators/storage';
 export * from './levels';
+export * from './rooms';

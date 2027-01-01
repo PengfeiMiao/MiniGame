@@ -68,6 +68,7 @@ import {
   spawnConfetti,
 } from './game/theme';
 import { StorageSfx } from './game/audio';
+import { HousePackStage } from './HousePackStage';
 import {
   drawBalanceMarker,
   drawBalanceZone,
@@ -589,18 +590,14 @@ export class StorageStage extends Component {
   private slideAnimation: SlideAnimState | null = null;
 
   start(): void {
+    // W13: the approved main flow (click-to-pack first house + overview/focus) lives in
+    // HousePackStage. The legacy single-suitcase flow below is kept in this file for the
+    // upcoming room-04 bridge and fallback reference.
     this.canvasTransform = this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
     this.refreshCanvasSize();
     this.destroyLegacySceneLabels();
-
-    this.sfx.attach(this.node);
-    this.createLayers();
-    this.loadBackground();
-    this.loadAtlas();
-    this.loadRoomFrames();
-    this.registerInput();
-
-    void this.bootstrapPlatform();
+    this.enabled = false;
+    this.node.addComponent(HousePackStage);
   }
 
   protected onDestroy(): void {

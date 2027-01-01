@@ -87,3 +87,5 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 - 启动流程：加载动画（约 1.9s，物品飞入行李箱动画 + 进度条）→ 房间主界面（单房间：墙纸/窗户/门/地板/地毯/衣柜/书桌/椅子/床/置物架，行李箱在门口）→ 待收纳清单收集（把清单要求的物品从家具拖到地毯，满足后自动进入现有收纳页）。
 - 顶部关卡名 + 左右箭头切换已解锁关卡；底部圆徽操作栏为 总览 / 撤销 / 重开 / 提示；通关后房间下方出现「下一关 · 第 N 关」。关卡总览不再默认展示（从总览可左上角返回房间）。
 - 调试钩子：`debugOpenRoom(n)` 打开房间；`debugCollectAllRoomItems()` 跳过收集阶段；`debugOpenLevel(n)` 仍直接进收纳页；详见 [W11 决策](../../docs/decisions/W11-装箱时刻房间前置玩法与完整流程重构.md)。
+
+- **2027-01-01 首屋点击整理竖切初版**：新增 `HousePackStage.ts` + `game/house-plan.ts` + `packages/core/src/roomSort.ts` + `packages/levels/data/storage/rooms.json`（3 间点击整理 + 第 4 间旧单箱占位）；总览/聚焦眼睛按钮、5 格托盘→广告 +2（mock）/不看失败、简单结算无星级、进度 `storage.progress.v3`；微信 release **4,038,533 B（3.85MiB）**、抖音 **4,012,258 B（3.83MiB）**、微信预览包 **4,011,369 B**；预览码 `{wechat,douyin}-preview-pack-qr.png`；截图 `docs/testing/screenshots/pack-*.png`；详见 W13 §11。

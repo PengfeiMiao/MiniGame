@@ -1,0 +1,140 @@
+{
+  "houses": [
+    {
+      "id": "house-01",
+      "name": "草莓小屋",
+      "theme": "p1",
+      "floors": 1,
+      "roomIds": ["room-01", "room-02", "room-03", "room-04"]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "room-01",
+      "houseId": "house-01",
+      "index": 0,
+      "title": "奶油卧室",
+      "kind": "sort",
+      "roomType": "bedroom",
+      "theme": "p1",
+      "trayCapacity": 5,
+      "trayAdBonus": 2,
+      "categories": [
+        { "id": "clothes", "name": "衣物", "sample": "socks", "color": "#F6C2A8" },
+        { "id": "daily", "name": "日用", "sample": "earphone", "color": "#BDE3D5" },
+        { "id": "snack", "name": "零食", "sample": "snack", "color": "#FFE1A3" }
+      ],
+      "lanes": [
+        { "boxes": [{ "cat": "clothes", "target": 4 }, { "cat": "snack", "target": 4 }] },
+        { "boxes": [{ "cat": "daily", "target": 4 }] }
+      ],
+      "items": [
+        { "id": "r1_socks", "cat": "clothes", "sprite": "socks", "slot": 0 },
+        { "id": "r1_hat", "cat": "clothes", "sprite": "hat", "slot": 2 },
+        { "id": "r1_scarf", "cat": "clothes", "sprite": "scarf", "slot": 4 },
+        { "id": "r1_towel", "cat": "clothes", "sprite": "towel", "slot": 6 },
+        { "id": "r1_sunglasses", "cat": "daily", "sprite": "sunglasses", "slot": 5 },
+        { "id": "r1_umbrella", "cat": "daily", "sprite": "umbrella", "slot": 11 },
+        { "id": "r1_earphone", "cat": "daily", "sprite": "earphone", "slot": 12 },
+        { "id": "r1_charger", "cat": "daily", "sprite": "charger", "slot": 13 },
+        { "id": "r1_cup", "cat": "snack", "sprite": "cup", "slot": 8 },
+        { "id": "r1_bottle", "cat": "snack", "sprite": "bottle", "slot": 9 },
+        { "id": "r1_snack_a", "cat": "snack", "sprite": "snack", "slot": 10 },
+        { "id": "r1_snack_b", "cat": "snack", "sprite": "snack", "slot": 1 }
+      ]
+    },
+    {
+      "id": "room-02",
+      "houseId": "house-01",
+      "index": 1,
+      "title": "奶油书房",
+      "kind": "sort",
+      "roomType": "study",
+      "theme": "p3",
+      "trayCapacity": 5,
+      "trayAdBonus": 2,
+      "categories": [
+        { "id": "clothes", "name": "衣物", "sample": "socks", "color": "#F6C2A8" },
+        { "id": "daily", "name": "日用", "sample": "earphone", "color": "#BDE3D5" },
+        { "id": "snack", "name": "零食", "sample": "snack", "color": "#FFE1A3" },
+        { "id": "misc", "name": "杂物", "sample": "book", "color": "#D8CCF5" }
+      ],
+      "lanes": [
+        { "boxes": [{ "cat": "clothes", "target": 4 }, { "cat": "snack", "target": 4 }] },
+        { "boxes": [{ "cat": "misc", "target": 4 }, { "cat": "daily", "target": 4 }] }
+      ],
+      "items": [
+        { "id": "r2_socks", "cat": "clothes", "sprite": "socks", "slot": 0 },
+        { "id": "r2_hat", "cat": "clothes", "sprite": "hat", "slot": 2 },
+        { "id": "r2_scarf", "cat": "clothes", "sprite": "scarf", "slot": 4 },
+        { "id": "r2_towel", "cat": "clothes", "sprite": "towel", "slot": 6 },
+        { "id": "r2_sunglasses", "cat": "daily", "sprite": "sunglasses", "slot": 5 },
+        { "id": "r2_umbrella", "cat": "daily", "sprite": "umbrella", "slot": 11 },
+        { "id": "r2_earphone", "cat": "daily", "sprite": "earphone", "slot": 12 },
+        { "id": "r2_charger", "cat": "daily", "sprite": "charger", "slot": 13 },
+        { "id": "r2_cup", "cat": "snack", "sprite": "cup", "slot": 8 },
+        { "id": "r2_bottle", "cat": "snack", "sprite": "bottle", "slot": 9 },
+        { "id": "r2_snack", "cat": "snack", "sprite": "snack", "slot": 10 },
+        { "id": "r2_snack_b", "cat": "snack", "sprite": "snack", "slot": 10, "dx": -12, "dy": 12, "blockedBy": ["r2_bottle"] },
+        { "id": "r2_book", "cat": "misc", "sprite": "book", "slot": 1 },
+        { "id": "r2_brush", "cat": "misc", "sprite": "brush", "slot": 3 },
+        { "id": "r2_wallet", "cat": "misc", "sprite": "wallet", "slot": 3, "dx": -10, "dy": 12, "blockedBy": ["r2_brush"] },
+        { "id": "r2_camera", "cat": "misc", "sprite": "camera", "slot": 8, "dx": -10, "dy": 12, "blockedBy": ["r2_cup"] }
+      ]
+    },
+    {
+      "id": "room-03",
+      "houseId": "house-01",
+      "index": 2,
+      "title": "奶油客厅",
+      "kind": "sort",
+      "roomType": "living",
+      "theme": "p2",
+      "trayCapacity": 5,
+      "trayAdBonus": 2,
+      "categories": [
+        { "id": "clothes", "name": "衣物", "sample": "socks", "color": "#F6C2A8" },
+        { "id": "daily", "name": "日用", "sample": "earphone", "color": "#BDE3D5" },
+        { "id": "snack", "name": "零食", "sample": "snack", "color": "#FFE1A3" },
+        { "id": "misc", "name": "杂物", "sample": "book", "color": "#D8CCF5" }
+      ],
+      "lanes": [
+        { "boxes": [{ "cat": "clothes", "target": 5 }, { "cat": "snack", "target": 4 }] },
+        { "boxes": [{ "cat": "daily", "target": 5 }, { "cat": "misc", "target": 4 }] }
+      ],
+      "items": [
+        { "id": "r3_socks_a", "cat": "clothes", "sprite": "socks", "slot": 0, "pairGroup": "socks-pair" },
+        { "id": "r3_socks_b", "cat": "clothes", "sprite": "socks", "slot": 2, "pairGroup": "socks-pair" },
+        { "id": "r3_hat", "cat": "clothes", "sprite": "hat", "slot": 4 },
+        { "id": "r3_scarf", "cat": "clothes", "sprite": "scarf", "slot": 6 },
+        { "id": "r3_towel", "cat": "clothes", "sprite": "towel", "slot": 5 },
+        { "id": "r3_sunglasses", "cat": "daily", "sprite": "sunglasses", "slot": 7 },
+        { "id": "r3_umbrella", "cat": "daily", "sprite": "umbrella", "slot": 11 },
+        { "id": "r3_earphone", "cat": "daily", "sprite": "earphone", "slot": 12 },
+        { "id": "r3_charger", "cat": "daily", "sprite": "charger", "slot": 13 },
+        { "id": "r3_hairdryer", "cat": "daily", "sprite": "hairdryer", "slot": 12, "dx": 10, "dy": 12 },
+        { "id": "r3_cup", "cat": "snack", "sprite": "cup", "slot": 8 },
+        { "id": "r3_bottle", "cat": "snack", "sprite": "bottle", "slot": 9 },
+        { "id": "r3_snack", "cat": "snack", "sprite": "snack", "slot": 10 },
+        { "id": "r3_snack_b", "cat": "snack", "sprite": "snack", "slot": 10, "dx": -12, "dy": 12 },
+        { "id": "r3_key", "cat": "misc", "sprite": "key", "slot": 1, "key": true },
+        { "id": "r3_wallet", "cat": "misc", "sprite": "wallet", "slot": 3, "requiresKey": "r3_key" },
+        { "id": "r3_book", "cat": "misc", "sprite": "book", "slot": 1, "dx": -10, "dy": 12 },
+        { "id": "r3_camera", "cat": "misc", "sprite": "camera", "slot": 7, "dx": -10, "dy": 12 }
+      ]
+    },
+    {
+      "id": "room-04",
+      "houseId": "house-01",
+      "index": 3,
+      "title": "打包间",
+      "kind": "suitcase",
+      "roomType": "storage",
+      "theme": "p1",
+      "legacyLevelIndex": 3,
+      "categories": [],
+      "lanes": [{ "boxes": [] }, { "boxes": [] }],
+      "items": []
+    }
+  ]
+}

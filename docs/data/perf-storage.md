@@ -101,3 +101,11 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 绘制批次 / 帧率 / 内存 / 首屏 / 安全区真机 | 60fps 目标 | 待真机扫码复测（新视觉含更多 Graphics 足迹节点） | ☐ 待实测 |
 
 > 说明：release 体积为 `build-release/<platform>/` 目录全部文件字节数合计，与开发者工具预览打包后的数字（压缩方式不同）略有差异。
+
+
+## W13 首屋点击整理竖切初版（2027-01-01）
+
+- 新增 `HousePackStage` / `house-plan.ts` / `roomSort.ts` / `rooms.json` 与 3 张静态占位房型图（room-pack-bedroom/study/living.jpg，共约 139KB）；旧 StorageStage 代码保留但启动时切换到新流程。
+- 微信 release：**4,038,533 B（3.85 MiB）**（余量 ≈155 KB，仍 ≤4 MiB）；抖音 release：**4,012,258 B（3.83 MiB）**；微信预览包：**4,011,369 B（3.8 MB）**；预览码：`wechat-preview-pack-qr.png` / `douyin-preview-pack-qr.png`。
+- `npm run check`：16 个测试文件 / 120 通过（1 skipped）。Web 验证首屋总览（空/1 间/全亮）、房间 1-3 点击整理、撤销/重开/提示、托盘满→看视频+2/失败模态、完成简单结算、第 4 间占位模态；截图 `docs/testing/screenshots/pack-*.png`。
+- 未完/后续：新房型 25 帧旋转集（方案 A 分包）、旋转/缩放接入新流程、第 4 间旧行李箱挑战接入、真实激励视频、真机验收；当前书房/客厅物品为 p1 槽位近似摆放。

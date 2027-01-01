@@ -216,3 +216,9 @@
 - 预览源文件与 PNG 均在 `docs/preview/redesign/`；界面元素可按 Cocos `Graphics` + `Label` + 现有图集复现；房间差异渲染源：`room-variant-{bedroom,study,living,attic}.{jpg,png}`，生成脚本 `art-source/blender/storage/build_room_variants.py`（仅静态预览，非运行时帧集）；户型/总览/聚焦预览由 `house-plan-preview.js` 绘制（仅设计示意，非最终 Blender 帧）。
 - 2027-01-01 追加：房间不能 4 间共用同一方形壳/门位；首屋为单层平层，后续两层房屋在玄关走廊北端加楼梯间与楼梯；总览点眼睛图标聚焦单间（W13 §10）。
 - 2027-01-01 用户确认：点击主交互 + 保留旋转/缩放通过；托盘满 5 格改为「看视频解锁更多暂存格，不看直接失败」；首屋 4 间节奏与 6×4 结构通过；不做星级/降星，结算保持简单；房间需差异化 → 见预览④ 与 W13 §9（包体方案 A 分包 / C 固定 2D 待选）。
+
+
+### 首屋竖切初版运行截图（2027-01-01）
+
+- Web 360×640@2x 实际运行截图见 `docs/testing/screenshots/pack-overview-empty.png`、`pack-overview-1done.png`、`pack-overview-complete.png`、`pack-room-1.png`、`pack-room-1-picked.png`、`pack-room-1-complete.png`、`pack-room-2.png`、`pack-room-3.png`、`pack-room-2-trayfull.png`、`pack-room-2-ad-unlocked.png`、`pack-room-4-suitcase.png`。
+- 当前运行时的单间背景仍是预览④的静态 672×760 房间图（非 §10 新户型的旋转帧集），第 4 间旧行李箱挑战为占位模态；详见 W13 §11.2。

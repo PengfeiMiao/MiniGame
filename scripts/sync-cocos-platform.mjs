@@ -86,11 +86,28 @@ function syncGameRuntime() {
 
   writeGenerated(targetDir, 'iso.ts', read('packages/core/src/iso.ts'), 'packages/core/src/iso.ts');
 
+  writeGenerated(targetDir, 'room-sort.ts', read('packages/core/src/roomSort.ts'), 'packages/core/src/roomSort.ts');
+
+  const roomsJson = JSON.parse(read('packages/levels/data/storage/rooms.json'));
+  const roomsData = [
+    "import type { RoomSortRoomDef } from './room-sort';",
+    '',
+    'export interface RoomSortHouseDef { id: string; name: string; theme: string; floors: number; roomIds: string[]; }',
+    '',
+    `export const STORAGE_HOUSES = ${JSON.stringify(roomsJson.houses)} as unknown as RoomSortHouseDef[];`,
+    `export const STORAGE_ROOMS = ${JSON.stringify(roomsJson.rooms)} as unknown as RoomSortRoomDef[];`,
+    '',
+  ].join('\n');
+  writeGenerated(targetDir, 'rooms-data.ts', roomsData, 'packages/levels/data/storage/rooms.json');
+
   const barrel = [
     "export * from './storage-game';",
     "export * from './iso';",
     "export { STORAGE_LEVELS } from './levels-runtime';",
     "export type { GridCell, LevelDefinition, LevelValidationIssue } from './levels-runtime';",
+    "export * from './room-sort';",
+    "export { STORAGE_HOUSES, STORAGE_ROOMS } from './rooms-data';",
+    "export type { RoomSortHouseDef } from './rooms-data';",
     "export type { Rotation } from './levels-runtime';",
     '',
   ].join('\n');

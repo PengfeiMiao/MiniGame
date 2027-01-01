@@ -6,3 +6,4 @@
  */
 export * from './storage';
 export * from './iso';
+export * from './roomSort';
