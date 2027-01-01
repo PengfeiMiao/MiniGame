@@ -90,7 +90,7 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 | 引擎模块裁剪 | 主包 ≤4 MiB | `engine.json` 移除 spine/dragon-bones/tiled-map/particle-2d/physics-2d/rich-text/mask/video/webview，cocos-js 由约 4.4 MB 降至约 2.9 MB | ✅ |
 | 微信 release 总体积（P1 v3 + 裁剪 + R1 + 遮挡层 + 分层帧 25 LO + 25 HI） | ≤4 MB（主包） | **3,839,643 B（3.66 MB / 3.66 MiB）**，`build Task Finished`（6 s）；余量 ≈346 KB | ✅ |
 | 抖音 release 总体积（P1 v3 + 裁剪 + R1 + 遮挡层 + 分层帧 25 LO + 25 HI） | ≤20 MB（本次同时压到 <4 MiB） | **3,813,368 B（3.64 MB / 3.64 MiB）**，`build Task Finished`（6 s） | ✅ |
-| 微信预览包 | — | `cli preview` 成功，预览包 **3,812,624 B（3.6 MB）**，已生成新二维码 `wechat-preview-tiers-qr.png` | ✅ |
+| 微信预览包 | — | `cli preview` 成功，预览包 **3,812,625 B（3.6 MB）**，已生成新二维码 `wechat-preview-tiers-qr.png` | ✅ |
 | 房间分层帧（Web 验证，2027-01-01） | 拖动零加载/零 HI 上传；零漂移 | 25 帧 LO 672×760 预加载（470,657 B）+ 25 帧 HI 1200×1357 静止按需（694,932 B），合计 1,165,589 B；全角度往返 198 采样 fallback 0 / 空白帧 0 / 拖动中 HI 0；物品与地毯按实际显示帧插值；离开房间 LO+HI 全释放，重进恢复；详见 W12 §9.5 | ✅（真机待测） |
 | 房间分层 yaw 帧：25 帧 LO 672×760 q0.24 + 25 帧 HI 1200×1357 q0.13 | 672×760 拖动 / 1200×1357 静止 | LO **470,657 B**（约 18.8 KB/帧，25 帧全部预加载）+ HI **694,932 B**（约 27.8 KB/帧，静止时单帧按需加载）= **1,165,589 B**，比原 49 帧高清 1,361,631 B 省 196,042 B；步进 2.5°（旧 1.25°） | ✅ |
 | 图标图集（量化重编 192 色 + 自适应 PNG 滤波） | ≤2048 | 1008×896，**265,597 B**（原 430,076 B，省 164,479 B；颜色观感与帧坐标不变） | ✅ |
