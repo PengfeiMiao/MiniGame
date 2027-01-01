@@ -511,6 +511,8 @@ export class StorageStage extends Component {
   private roomRunToken = 0;
   private roomNextBanner: Node | null = null;
   private loadingRunToken = 0;
+  private domWheelAttached = false;
+  private lastWheelHandledAt = -1;
 
   // Level runtime.
   private levelIndex = 0;
@@ -610,6 +612,7 @@ export class StorageStage extends Component {
     input.off(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     input.off(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
     input.off(Input.EventType.MOUSE_WHEEL, this.onMouseWheel, this);
+    this.detachDomWheelListener();
     for (const unsubscribe of this.unsubscribers) unsubscribe();
     this.unsubscribers = [];
     this.releaseAllRoomFrames();
@@ -1026,22 +1029,73 @@ export class StorageStage extends Component {
     input.on(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
     input.on(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     input.on(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
+    // Desktop / IDE-simulator wheel zoom: listen on both Cocos' input hub and (when available)
+    // a capture-phase DOM wheel listener; whichever the simulator delivers first wins, and the
+    // shared timestamp guard prevents double-zooming the same physical wheel notch.
     input.on(Input.EventType.MOUSE_WHEEL, this.onMouseWheel, this);
+    this.domWheelAttached = this.attachDomWheelListener();
   }
 
-  /** Desktop / IDE-simulator convenience: mouse wheel over the room acts like pinch zoom. */
+  private attachDomWheelListener(): boolean {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    if (typeof window.addEventListener !== 'function') return false;
+    try {
+      window.addEventListener('wheel', this.onDomWheel, { passive: false, capture: true });
+      window.addEventListener('mousewheel', this.onDomWheel, { passive: false, capture: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private detachDomWheelListener(): void {
+    if (!this.domWheelAttached) return;
+    try {
+      window.removeEventListener('wheel', this.onDomWheel, true);
+      window.removeEventListener('mousewheel', this.onDomWheel, true);
+    } catch {
+      // ignore
+    }
+    this.domWheelAttached = false;
+  }
+
+  /** DOM wheel path (web preview, Creator simulator, devtools simulator webviews). */
+  private onDomWheel = (event: Event): void => {
+    if (this.screen !== 'room' || !this.roomView) return;
+    const we = event as WheelEvent & { wheelDelta?: number };
+    const rawDelta = typeof we.deltaY === 'number' && we.deltaY !== 0
+      ? we.deltaY
+      : (typeof we.wheelDelta === 'number' ? -we.wheelDelta / 5 : 0);
+    if (!rawDelta) return;
+    if (this.consumeWheelHandled()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const unit = we.deltaMode === 1 ? 33 : we.deltaMode === 2 ? 400 : 1;
+    const dy = Math.max(-600, Math.min(600, rawDelta * unit));
+    // Wheel up (negative deltaY) zooms in, matching pinch-out; ≈10% per 100px notch.
+    this.applyWheelZoom(-dy * 0.001);
+  };
+
+  /** Cocos input path (native/mobile/mini-game simulator runtime). */
   private onMouseWheel(event: EventMouse): void {
     if (this.screen !== 'room' || !this.roomView) return;
     const scrollY = event.getScrollY();
     if (!scrollY) return;
-    const loc = event.getUILocation();
-    const local = this.canvasTransform.convertToNodeSpaceAR(new Vec3(loc.x, loc.y, 0));
-    const halfW = ROOM_P1_DISPLAY_W / 2;
-    const centerY = ROOM_FRAME_LOCAL_CENTER_Y;
-    if (Math.abs(local.x) > halfW || Math.abs(local.y - centerY) > ROOM_P1_DISPLAY_H / 2) return;
+    if (this.consumeWheelHandled()) return;
     const clampedScroll = Math.max(-600, Math.min(600, scrollY));
-    const factor = Math.exp(clampedScroll * 0.0002);
-    this.setRoomZoom(this.roomZoomTarget * factor);
+    this.applyWheelZoom(clampedScroll * 0.0002);
+  }
+
+  private consumeWheelHandled(): boolean {
+    const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    if (now - this.lastWheelHandledAt < 4) return true;
+    this.lastWheelHandledAt = now;
+    return false;
+  }
+
+  private applyWheelZoom(logFactor: number): void {
+    const clamped = Math.max(-0.55, Math.min(0.55, logFactor));
+    this.setRoomZoom(this.roomZoomTarget * Math.exp(clamped));
   }
 
   private toLocal(event: EventTouch): { x: number; y: number } {
