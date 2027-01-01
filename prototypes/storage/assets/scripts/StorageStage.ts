@@ -2,7 +2,6 @@ import {
   _decorator,
   assetManager,
   Component,
-  EventMouse,
   EventTouch,
   Graphics,
   input,
@@ -609,7 +608,6 @@ export class StorageStage extends Component {
     input.off(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
     input.off(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     input.off(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
-    input.off(Input.EventType.MOUSE_WHEEL, this.onMouseWheel, this);
     for (const unsubscribe of this.unsubscribers) unsubscribe();
     this.unsubscribers = [];
     this.releaseAllRoomFrames();
@@ -1026,22 +1024,6 @@ export class StorageStage extends Component {
     input.on(Input.EventType.TOUCH_MOVE, this.onTouchMove, this);
     input.on(Input.EventType.TOUCH_END, this.onTouchEnd, this);
     input.on(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
-    input.on(Input.EventType.MOUSE_WHEEL, this.onMouseWheel, this);
-  }
-
-  /** Desktop / IDE-simulator convenience: mouse wheel over the room acts like pinch zoom. */
-  private onMouseWheel(event: EventMouse): void {
-    if (this.screen !== 'room' || !this.roomView) return;
-    const scrollY = event.getScrollY();
-    if (!scrollY) return;
-    const loc = event.getUILocation();
-    const local = this.canvasTransform.convertToNodeSpaceAR(new Vec3(loc.x, loc.y, 0));
-    const halfW = ROOM_P1_DISPLAY_W / 2;
-    const centerY = ROOM_FRAME_LOCAL_CENTER_Y;
-    if (Math.abs(local.x) > halfW || Math.abs(local.y - centerY) > ROOM_P1_DISPLAY_H / 2) return;
-    const clampedScroll = Math.max(-600, Math.min(600, scrollY));
-    const factor = Math.exp(clampedScroll * 0.0002);
-    this.setRoomZoom(this.roomZoomTarget * factor);
   }
 
   private toLocal(event: EventTouch): { x: number; y: number } {
