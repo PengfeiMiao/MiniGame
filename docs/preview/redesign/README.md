@@ -208,7 +208,8 @@
 | --- | --- | --- |
 | ① 点击整理主界面 | 顶部 2 个常驻分类箱（衣物 1/4、日用 3/4）+ 下一箱队列（零食/杂物）；房间物品点击高亮；底部 5 格暂存托盘（2/5）+ 撤销/重开/提示；保留 3D 房间帧与视角入口 | [gameplay-room-pack-main.png](./gameplay-room-pack-main.png) / [.html](./gameplay-room-pack-main.html) |
 | ② 封箱 / 托盘警告 / 遮挡机制 | 衣物箱 4/4 已封箱、下一箱滑入；托盘 4/5 橙边警告 + 深咖提示条；封条锁、成对物品标签（机制示意） | [gameplay-room-pack-states.png](./gameplay-room-pack-states.png) / [.html](./gameplay-room-pack-states.html) |
-| ③ 房间点亮与整屋拼合 | 左：房间完成结算卡（★★★、房屋拼图 +1、星星 ×3）；右：草莓小屋户型图（房屋插画 2/4 窗点亮、2×2 房间卡、整屋奖励条） | [gameplay-room-pack-house-meta.png](./gameplay-room-pack-house-meta.png) / [.html](./gameplay-room-pack-house-meta.html) |
+| ③ 房间点亮与整屋拼合（简单结算） | 左：房间完成结算卡（本间归位 14/14、房屋拼图 +1、点亮下一间；已按反馈去掉星级/星星奖励）；右：草莓小屋户型图（4 间缩略图已换成不同房型 + 房屋插画 2/4 窗点亮 + 整屋奖励条） | [gameplay-room-pack-house-meta.png](./gameplay-room-pack-house-meta.png) / [.html](./gameplay-room-pack-house-meta.html) |
+| ④ 房间差异方案（首屋 4 间房型） | 4 套布局模板：奶油卧室（p1 现有）/ 奶油书房（p3，窗边阅读榻+圆边几+落地灯+壁挂搁板）/ 奶油客厅（p2，沙发+茶几+展示柜+盆栽）/ 阁楼打包（p1，纸箱堆+旧木箱+行李箱）；均为静态单帧 Blender 渲染 | [gameplay-room-pack-rooms.png](./gameplay-room-pack-rooms.png) / [.html](./gameplay-room-pack-rooms.html) |
 
-- 预览源文件与 PNG 均在 `docs/preview/redesign/`；均基于真实 p1 房间帧（`room-p1-hi-12.jpg`）与现有物品图标，界面元素可按 Cocos `Graphics` + `Label` + 现有图集复现。
-- 待确认项见 W13 §8：点击主交互、托盘满处理、首屋 4 间节奏与星级规则、6×4 结构、预览布局。
+- 预览源文件与 PNG 均在 `docs/preview/redesign/`；界面元素可按 Cocos `Graphics` + `Label` + 现有图集复现；房间差异渲染源：`room-variant-{bedroom,study,living,attic}.{jpg,png}`，生成脚本 `art-source/blender/storage/build_room_variants.py`（仅静态预览，非运行时帧集）。
+- 2027-01-01 用户确认：点击主交互 + 保留旋转/缩放通过；托盘满 5 格改为「看视频解锁更多暂存格，不看直接失败」；首屋 4 间节奏与 6×4 结构通过；不做星级/降星，结算保持简单；房间需差异化 → 见预览④ 与 W13 §9（包体方案 A 分包 / C 固定 2D 待选）。

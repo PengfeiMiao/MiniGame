@@ -65,6 +65,19 @@
   .starsText { text-align: left; margin-left: 4px; }
   .starsText b { display: block; font-size: 22px; line-height: 30px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
   .starsText span { display: block; font-size: 15px; line-height: 21px; font-weight: 700; color: #9A7B55; }
+  .summaryStrip {
+    margin: 18px auto 0; width: 430px; height: 108px; border-radius: 26px;
+    background: #FFF1D9; border: 2px solid #F0C88D;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    box-shadow: inset 0 4px 0 rgba(255,255,255,.65); padding: 0 22px;
+  }
+  .sumItem { text-align: left; }
+  .sumItem span { display: block; font-size: 15px; line-height: 21px; font-weight: 700; color: #9A7B55; }
+  .sumItem b { display: block; margin-top: 2px; font-size: 23px; line-height: 30px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
+  .sumDiv { width: 2px; height: 52px; background: #EAD0A4; border-radius: 1px; }
+  .sumPips { display: flex; gap: 6px; margin-left: 2px; }
+  .sumPips i { display: block; width: 18px; height: 18px; border-radius: 6px; background: #E7D2B2; }
+  .sumPips i.on { background: #FF7A2F; box-shadow: 0 2px 0 #C45512; }
   .rewardRow { display: flex; gap: 14px; margin-top: 18px; }
   .rewardTile {
     flex: 1; height: 100px; border-radius: 24px; background: #FFFCF5; border: 2.5px solid #E6D2B4;
@@ -180,17 +193,11 @@
       <div class="awardRibbon">房 间 整 理 完 成</div>
       <div class="awardTitle">奶油卧室 · <b>点亮！</b></div>
       <div class="awardSub">14 件物品全部归位，房间恢复整洁</div>
-      <div class="stars">
-        <div class="starBadge">
-          <svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFF9EF" stroke="#E0A527" stroke-width="2.4" stroke-linejoin="round"/></svg>
-        </div>
-        <div class="starBadge">
-          <svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFF9EF" stroke="#E0A527" stroke-width="2.4" stroke-linejoin="round"/></svg>
-        </div>
-        <div class="starBadge">
-          <svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFF9EF" stroke="#E0A527" stroke-width="2.4" stroke-linejoin="round"/></svg>
-        </div>
-        <div class="starsText"><b>一次点亮</b><span>无提示 · 无撤销</span></div>
+      <div class="summaryStrip">
+        <div class="sumItem"><span>本间归位</span><b>14 / 14 件</b></div>
+        <div class="sumDiv"></div>
+        <div class="sumItem"><span>房屋拼图</span><b>1 / 4 块</b></div>
+        <div class="sumPips"><i class="on"></i><i></i><i></i><i></i></div>
       </div>
       <div class="rewardRow">
         <div class="rewardTile">
@@ -198,8 +205,8 @@
           <div><b>房屋拼图 +1</b><span>草莓小屋 1 / 4 块</span></div>
         </div>
         <div class="rewardTile">
-          <div class="rewardIc" style="background:#FFF4D5;border-color:#EFD391"><svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFD45A" stroke="#D09B2E" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
-          <div><b>星星 ×3</b><span>本屋累计 6 颗</span></div>
+          <div class="rewardIc" style="background:#EAF5EC;border-color:#B7DDBB"><svg viewBox="0 0 48 48" fill="none"><path d="M8 40V21l16-12 16 12v19a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3Z" fill="#FFF3D8" stroke="#4A8A57" stroke-width="2.8" stroke-linejoin="round"/><path d="M19 43V29h10v14" fill="#F6A1A8" stroke="#B95E68" stroke-width="2.4"/><rect x="13" y="23" width="8" height="7" rx="2" fill="#FFD45A" stroke="#C98E22" stroke-width="1.8"/></svg></div>
+          <div><b>点亮下一间</b><span>奶油书房 · 待整理</span></div>
         </div>
       </div>
       <div class="awardBtn">查看整屋进度 <span class="arrow"></span></div>
@@ -270,36 +277,36 @@
     <div class="roomGrid">
       <div class="roomCard lit">
         <div class="roomThumb">
-          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+          <img src="file:///D:/MiniGame/docs/preview/redesign/room-variant-bedroom.jpg" alt="">
           <div class="veil"></div>
         </div>
         <div class="roomCheck"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5.5 5.5L20 6.5" stroke="#FFFCF5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <span class="statusTag done">已点亮</span>
-        <div class="roomNameRow"><span class="roomName">1 · 奶油卧室</span><span class="roomStars">★★★</span></div>
-        <div class="roomSub">一次点亮 · 14 / 14 件归位</div>
+        <div class="roomNameRow"><span class="roomName">1 · 奶油卧室</span></div>
+        <div class="roomSub">14 / 14 件归位</div>
       </div>
       <div class="roomCard lit">
         <div class="roomThumb">
-          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
-          <div class="veil" style="filter:hue-rotate(-18deg) saturate(.9)"></div>
+          <img src="file:///D:/MiniGame/docs/preview/redesign/room-variant-study.jpg" alt="">
+          <div class="veil"></div>
         </div>
         <div class="roomCheck"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5.5 5.5L20 6.5" stroke="#FFFCF5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
         <span class="statusTag done">已点亮</span>
-        <div class="roomNameRow"><span class="roomName">2 · 奶油书房</span><span class="roomStars">★★☆</span></div>
-        <div class="roomSub">16 / 16 件归位 · 用了 1 次提示</div>
+        <div class="roomNameRow"><span class="roomName">2 · 奶油书房</span></div>
+        <div class="roomSub">16 / 16 件归位</div>
       </div>
       <div class="roomCard current">
         <div class="roomThumb">
-          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="" style="filter:hue-rotate(14deg) saturate(.92) brightness(1.03)">
+          <img src="file:///D:/MiniGame/docs/preview/redesign/room-variant-living.jpg" alt="">
           <div class="veil"></div>
         </div>
         <span class="statusTag now">当前</span>
-        <div class="roomNameRow"><span class="roomName">3 · 奶油客厅</span><span class="roomStars" style="color:#C8B496">未点亮</span></div>
-        <div class="roomSub go">继续整理 → 16 件待收纳</div>
+        <div class="roomNameRow"><span class="roomName">3 · 奶油客厅</span></div>
+        <div class="roomSub go">继续整理 → 18 件待收纳</div>
       </div>
       <div class="roomCard locked">
         <div class="roomThumb">
-          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+          <img src="file:///D:/MiniGame/docs/preview/redesign/room-variant-attic.jpg" alt="">
           <div class="veil"></div>
         </div>
         <div class="roomLock"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="14" width="20" height="14" rx="4" fill="#FFD45A" stroke="#8A6A2E" stroke-width="2.4"/><path d="M10.5 14v-4a5.5 5.5 0 0 1 11 0v4" stroke="#8A6A2E" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="21" r="2.2" fill="#8A6A2E"/></svg></div>
@@ -321,9 +328,9 @@
 </div>
 
 <div class="footer">
-  <div class="title">玩法改造预览 ③ · 房间点亮与整屋拼合（元进度，参考 Tidelight Post 路线图册 + 方案 A 多箱）</div>
+  <div class="title">玩法改造预览 ③ · 房间点亮与整屋拼合（简单结算，不做星级/扣分）</div>
   <div class="desc">
-    全篇 <b>6 房屋 × 4 间 = 24 间</b>，每屋前 3 间为「点击整理」（分类箱 + 5 格托盘 + 封条/成对/样本等逐间加机制），第 4 间保留原 <b>行李箱网格终极挑战</b>；每完成 1 间点亮 1 块房屋拼图，4 间全亮 → 房屋合拢 + 解锁下一屋主题/新箱型（下一屋先做占位），旧单箱页不丢弃。
+    已按反馈更新：<b>房间完成只做「点亮 + 房屋拼图 +1」</b>，不保留三星评价/降星扣分；托盘满 5 格改为「看视频解锁更多暂存格，不看直接失败」。全篇 <b>6 房屋 × 4 间 = 24 间</b>：每屋前 3 间点击整理，第 4 间旧行李箱网格终极挑战；4 间全亮 → 房屋合拢 + 解锁下一屋主题/新箱型。四间缩略图已改为不同房型（见预览④）。
   </div>
 </div>
 </body>
