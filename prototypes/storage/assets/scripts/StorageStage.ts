@@ -106,12 +106,6 @@ import { roomP1Occluders } from './game/room-p1-occluders';
 
 const { ccclass } = _decorator;
 
-type WxWheelListener = (res: { deltaX?: number; deltaY?: number; deltaZ?: number; x?: number; y?: number }) => void;
-interface WxWheelApi {
-  onWheel?: (listener: WxWheelListener) => void;
-  offWheel?: (listener: WxWheelListener) => void;
-}
-
 // Z suitcase board render (560x520 @2x) calibration. The projected 7x7 dot grid
 // and lining corners are stored in
 // art-source/renders/storage/suitcase-studies/storage_suitcase_study_z@2x.json:
@@ -518,7 +512,6 @@ export class StorageStage extends Component {
   private roomNextBanner: Node | null = null;
   private loadingRunToken = 0;
   private domWheelAttached = false;
-  private wxWheelAttached = false;
   private lastWheelHandledAt = -1;
 
   // Level runtime.
@@ -620,7 +613,6 @@ export class StorageStage extends Component {
     input.off(Input.EventType.TOUCH_CANCEL, this.onTouchCancel, this);
     input.off(Input.EventType.MOUSE_WHEEL, this.onMouseWheel, this);
     this.detachDomWheelListener();
-    this.detachWxWheelListener();
     for (const unsubscribe of this.unsubscribers) unsubscribe();
     this.unsubscribers = [];
     this.releaseAllRoomFrames();
@@ -1042,46 +1034,7 @@ export class StorageStage extends Component {
     // shared timestamp guard prevents double-zooming the same physical wheel notch.
     input.on(Input.EventType.MOUSE_WHEEL, this.onMouseWheel, this);
     this.domWheelAttached = this.attachDomWheelListener();
-    this.wxWheelAttached = this.attachWxWheelListener();
   }
-
-  private wxWheelApi(): WxWheelApi | null {
-    const g = globalThis as unknown as { wx?: WxWheelApi };
-    return g.wx && typeof g.wx.onWheel === 'function' ? g.wx : null;
-  }
-
-  /** WeChat DevTools simulator / PC WeChat: wheel is delivered through wx.onWheel(). */
-  private attachWxWheelListener(): boolean {
-    const api = this.wxWheelApi();
-    if (!api?.onWheel) return false;
-    try {
-      api.onWheel(this.onWxWheel);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  private detachWxWheelListener(): void {
-    if (!this.wxWheelAttached) return;
-    const api = this.wxWheelApi();
-    try {
-      api?.offWheel?.(this.onWxWheel);
-    } catch {
-      // ignore
-    }
-    this.wxWheelAttached = false;
-  }
-
-  private onWxWheel = (res: { deltaX?: number; deltaY?: number; deltaZ?: number }): void => {
-    if (this.screen !== 'room' || !this.roomView) return;
-    const dy = Number(res?.deltaY ?? 0);
-    if (!dy) return;
-    if (this.consumeWheelHandled()) return;
-    // WeChat wheel deltas only reliably carry direction (magnitude may be px/line/page).
-    // Scroll up (negative deltaY) zooms in; use a fixed step per event.
-    this.applyWheelZoom(dy < 0 ? 0.10 : -0.10);
-  };
 
   private attachDomWheelListener(): boolean {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
@@ -1135,7 +1088,7 @@ export class StorageStage extends Component {
 
   private consumeWheelHandled(): boolean {
     const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
-    if (now - this.lastWheelHandledAt < 8) return true;
+    if (now - this.lastWheelHandledAt < 4) return true;
     this.lastWheelHandledAt = now;
     return false;
   }
