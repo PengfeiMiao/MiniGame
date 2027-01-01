@@ -202,7 +202,9 @@ export class HousePackStage extends Component {
   private roomYawStep = 2.5;
   private roomFrameCount = 25;
   private roomSlotFrameMultiplier = 1;
-  private roomBgSprite: Sprite | null = null;
+  private roomBgSpriteA: Sprite | null = null;
+  private roomBgSpriteB: Sprite | null = null;
+  private roomBgOpacityB: UIOpacity | null = null;
 
   private roomScene: Node | null = null;
   private itemsLayer: Node | null = null;
@@ -372,8 +374,14 @@ export class HousePackStage extends Component {
     if (this.touches.size === 0) {
       const wasTap = !this.gestureMoved && (this.singleMode === 'tap' || this.singleMode === 'overview-pan' || this.singleMode === 'room-pan' || this.singleMode === 'room-rotate');
       const moved = this.gestureMoved;
+      const mode = this.singleMode;
       this.gestureMoved = false;
       if (wasTap && !moved) this.handleTap(p.x, p.y);
+      if (moved && mode === 'room-rotate') {
+        const step = this.roomYawStep;
+        const snapped = Math.round(this.roomYawTarget / step) * step;
+        this.roomYawTarget = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, snapped));
+      }
     }
   }
 
@@ -446,10 +454,10 @@ export class HousePackStage extends Component {
     const dy = this.roomYawTarget - this.roomYaw;
     if (Math.abs(dy) > 0.02) {
       this.roomYaw += dy * k;
-      this.refreshRoomYawFrame();
+      this.applyRoomRotationFrame();
     } else if (this.roomYaw !== this.roomYawTarget) {
       this.roomYaw = this.roomYawTarget;
-      this.refreshRoomYawFrame();
+      this.applyRoomRotationFrame();
     }
   }
 
@@ -592,8 +600,8 @@ export class HousePackStage extends Component {
       resources.load(`art/room/room-p1-lo-${nn}/spriteFrame`, SpriteFrame, (err, frame) => {
         if (err || !frame) return;
         this.p1LoFrames[i] = frame;
-        if (this.screen === 'room' && this.roomSupportsYaw && this.roomYawFrameIndex === i && this.roomBgSprite) {
-          this.roomBgSprite.spriteFrame = frame;
+        if (this.screen === 'room' && this.roomDef?.roomType === 'bedroom' && this.roomSupportsYaw) {
+          this.applyRoomRotationFrame();
         }
       });
     }
@@ -609,14 +617,8 @@ export class HousePackStage extends Component {
       resources.load(`art/room/room-pack-${type}-${nn}/spriteFrame`, SpriteFrame, (err, frame) => {
         if (err || !frame) return;
         frames[i] = frame;
-        if (
-          this.screen === 'room' &&
-          this.roomDef?.roomType === type &&
-          this.roomSupportsYaw &&
-          this.roomYawFrameIndex === i &&
-          this.roomBgSprite
-        ) {
-          this.roomBgSprite.spriteFrame = frame;
+        if (this.screen === 'room' && this.roomDef?.roomType === type && this.roomSupportsYaw) {
+          this.applyRoomRotationFrame();
         }
       });
     }
@@ -1071,15 +1073,20 @@ export class HousePackStage extends Component {
   private buildRoomScene(room: RoomSortRoomDef): void {
     const scene = makeNode('RoomScene', this.screenLayer, DESIGN_W, DESIGN_H, this.roomPanX, ROOM_BASE_POS_Y + this.roomPanY);
     this.roomScene = scene;
-    const bg = this.mk('RoomBg', scene, 672, 760, 360, 660);
-    const sp = bg.addComponent(Sprite);
-    sp.sizeMode = Sprite.SizeMode.CUSTOM;
-    this.roomBgSprite = sp;
-    const frameIdx = Math.max(0, Math.min(this.roomFrameCount - 1, this.roomYawFrameIndex));
-    sp.spriteFrame = this.roomFrameSpriteFor(room, frameIdx);
+    const bgA = this.mk('RoomBgA', scene, 672, 760, 360, 660);
+    const spA = bgA.addComponent(Sprite);
+    spA.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.roomBgSpriteA = spA;
+    const bgB = this.mk('RoomBgB', scene, 672, 760, 360, 660);
+    const spB = bgB.addComponent(Sprite);
+    spB.sizeMode = Sprite.SizeMode.CUSTOM;
+    this.roomBgSpriteB = spB;
+    const opB = bgB.addComponent(UIOpacity);
+    opB.opacity = 0;
+    this.roomBgOpacityB = opB;
     this.itemsLayer = this.mk('RoomItems', scene, DESIGN_W, DESIGN_H, 360, 640);
-    this.computeItemPositions(room, Math.min(ROOM_P1_FRAME_COUNT - 1, frameIdx * this.roomSlotFrameMultiplier));
     this.applyRoomTransform();
+    this.applyRoomRotationFrame();
   }
 
   private computeItemPositions(room: RoomSortRoomDef, frameIndex: number): void {
@@ -1096,24 +1103,70 @@ export class HousePackStage extends Component {
     });
   }
 
-  private refreshRoomYawFrame(): void {
-    if (!this.roomDef || !this.roomSupportsYaw) return;
-    const idx = Math.max(
-      0,
-      Math.min(this.roomFrameCount - 1, Math.round((this.roomYaw - ROOM_P1_YAW_MIN) / this.roomYawStep)),
-    );
-    if (idx === this.roomYawFrameIndex) return;
-    this.roomYawFrameIndex = idx;
-    if (this.roomBgSprite) {
-      this.roomBgSprite.spriteFrame = this.roomFrameSpriteFor(this.roomDef, idx);
+  private applyRoomRotationFrame(): void {
+    const def = this.roomDef;
+    if (!def || !this.roomBgSpriteA || !this.roomBgSpriteB) return;
+    if (!this.roomSupportsYaw) return;
+    const min = ROOM_P1_YAW_MIN;
+    const step = this.roomYawStep;
+    const count = this.roomFrameCount;
+    const raw = Math.max(0, Math.min(count - 1, (this.roomYaw - min) / step));
+    const i0 = Math.floor(raw);
+    const i1 = Math.min(count - 1, i0 + 1);
+    const t = raw - i0;
+    const frame0 = this.roomFrameSpriteFor(def, i0);
+    const frame1 = this.roomFrameSpriteFor(def, i1);
+    this.roomBgSpriteA.spriteFrame = frame0;
+    if (this.roomBgSpriteB && this.roomBgOpacityB) {
+      if (i1 !== i0 && t > 0.002 && frame1) {
+        this.roomBgSpriteB.spriteFrame = frame1;
+        this.roomBgSpriteB.node.active = true;
+        this.roomBgOpacityB.opacity = Math.round(t * 255);
+      } else {
+        this.roomBgSpriteB.node.active = false;
+        this.roomBgOpacityB.opacity = 0;
+      }
     }
-    this.computeItemPositions(this.roomDef, Math.min(ROOM_P1_FRAME_COUNT - 1, idx * this.roomSlotFrameMultiplier));
-    for (const item of this.roomDef.items) {
+    // Items interpolate between the two adjacent 2.5-degree p1 slot frames.
+    const p1Raw = (this.roomYaw - min) / ROOM_P1_YAW_STEP;
+    const p1Max = ROOM_P1_FRAMES.length - 1;
+    const j0 = Math.max(0, Math.min(p1Max, Math.floor(p1Raw)));
+    const j1 = Math.max(0, Math.min(p1Max, j0 + 1));
+    const tj = p1Raw - Math.floor(p1Raw);
+    this.computeItemPositionsInterpolated(def, j0, j1, tj);
+    for (const item of def.items) {
       const node = this.itemNodes.get(item.id);
       const pos = this.itemPositions.get(item.id);
       if (node && node.isValid && pos) node.setPosition(pos.x - 360, 640 - pos.y, 0);
     }
-    this.updateHintRing();
+    if (this.hintRing && this.hintRing.isValid && this.hintItemId) {
+      const pos = this.itemPositions.get(this.hintItemId);
+      if (pos) {
+        this.hintRing.setPosition(pos.x - 360, 640 - pos.y, 0);
+      }
+    }
+  }
+
+  private computeItemPositionsInterpolated(room: RoomSortRoomDef, j0: number, j1: number, t: number): void {
+    const f0 = ROOM_P1_FRAMES[j0] ?? ROOM_P1_FRAMES[Math.floor(ROOM_P1_FRAMES.length / 2)];
+    const f1 = ROOM_P1_FRAMES[j1] ?? f0;
+    const slots0 = f0?.slots ?? [];
+    const slots1 = f1?.slots ?? slots0;
+    const fallbackSlot = { host: 'desk', x: 360, surfaceY: 640, size: 52 };
+    room.items.forEach((item, index) => {
+      const si = item.slot ?? index % Math.max(1, slots0.length);
+      const s0 = slots0[si] ?? fallbackSlot;
+      const s1 = slots1[si] ?? s0;
+      const bf = ROOM_P1_ITEM_BOTTOM_FRAC[item.sprite] ?? 0.27;
+      const size = s0.size < 40 ? 44 : 56;
+      const x0 = s0.x;
+      const y0 = s0.surfaceY - s0.size * bf;
+      const x1 = s1.x;
+      const y1 = s1.surfaceY - s1.size * bf;
+      const x = x0 + (x1 - x0) * t + (item.dx ?? 0);
+      const y = y0 + (y1 - y0) * t + (item.dy ?? 0);
+      this.itemPositions.set(item.id, { x, y, size });
+    });
   }
 
   private refreshRoomView(rebuildItems: boolean): void {

@@ -121,3 +121,8 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 
 - 总览面板默认落地样式 A（另有 B/C 预览待选）；修正总览纵向拖动方向；书房/客厅新增 13 帧/房旋转帧（共 26 张 448×507 JPEG ≈334KB），移除 3 张旧静态房图、旧背景/箱体资源约 336KB，总览图改 q0.8（77KB）。
 - 微信 release：**4,176,198 B（3.98 MiB）**（余量 ≈18KB）；抖音 release：**4,149,923 B（3.96 MiB）**；微信预览包：**4,131,076 B（3.9 MB）**；预览码 `wechat-preview-pack3-qr.png` / `douyin-preview-pack3-qr.png`。
+
+
+## W13 书房旋转平滑修复（2027-01-02）
+
+- 旋转改为 A/B 双帧连续叠化 + 物品槽位插值 + 松手吸附关键帧；微信 release **4,177,499 B（3.98 MiB）**、抖音 **4,151,224 B（3.96 MiB）**、微信预览包 **4,174,066 B**；预览码 `{wechat,douyin}-preview-pack4-qr.png`。
