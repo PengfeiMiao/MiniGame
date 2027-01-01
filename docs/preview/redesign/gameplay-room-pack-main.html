@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 720px; height: 1460px; overflow: hidden;
+    background: #F5EBDD; color: #2B211A;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .stage { position: relative; width: 720px; height: 1280px; overflow: hidden; background: #F7ECD9; }
+  .roomScene {
+    position: absolute; inset: 0; z-index: 1;
+    transform-origin: 360px 660px;
+    transform: translateY(-58px) scale(1.08);
+  }
+  .roomBg { position: absolute; left: 24px; top: 280px; width: 672px; height: 760px; display: block; }
+  .roomItem { position: absolute; display: block; filter: drop-shadow(0 3px 2px rgba(64,38,18,.22)); }
+  .roomShadow {
+    position: absolute; border-radius: 50%;
+    background: rgba(43,33,26,.20);
+    filter: blur(1.5px);
+  }
+  .pickRing {
+    position: absolute; width: 78px; height: 78px; margin: -39px 0 0 -39px;
+    border-radius: 50%; border: 4px solid #FFD45A;
+    box-shadow: 0 0 0 6px rgba(255,212,90,.25), inset 0 0 0 2px rgba(255,255,255,.55);
+    z-index: 5;
+  }
+  .pickRing::before {
+    content: ""; position: absolute; inset: -13px; border-radius: 50%;
+    border: 2px dashed rgba(255,122,47,.65);
+  }
+  .pickBadge {
+    position: absolute; z-index: 6; margin-top: -60px; margin-left: 14px;
+    padding: 4px 12px; border-radius: 14px; background: #FF7A2F; color: #FFF9EF;
+    font-size: 15px; font-weight: 800; letter-spacing: 1px;
+    box-shadow: 0 3px 0 #C45512; white-space: nowrap;
+  }
+  .topShade {
+    position: absolute; left: 0; top: 0; width: 720px; height: 380px; z-index: 2;
+    background: linear-gradient(180deg, #F7ECD9 0%, #F7ECD9 24%, rgba(247,236,217,.78) 58%, rgba(247,236,217,0) 100%);
+    pointer-events: none;
+  }
+  .iconBtn {
+    position: absolute; top: 126px; width: 78px; height: 78px; border-radius: 50%;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 5px 0 #D9B98A;
+    z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #6B4C36;
+  }
+  .iconBtn.left { left: 22px; }
+  .iconBtn.right { right: 22px; }
+  .iconBtn .chev {
+    width: 17px; height: 17px; border-left: 4px solid #6B4C36; border-bottom: 4px solid #6B4C36;
+    transform: rotate(45deg); margin-left: 5px; border-radius: 2px;
+  }
+  .mapIcon { display: grid; grid-template-columns: 14px 14px; gap: 4px; margin-top: 2px; }
+  .mapIcon i { width: 14px; height: 14px; border-radius: 4px; background: #B9A58F; display: block; }
+  .mapIcon i.on { background: #FF7A2F; }
+  .iconBtn small { font-size: 12px; font-weight: 800; margin-top: 4px; letter-spacing: 1px; }
+  .plaque {
+    position: absolute; top: 118px; left: 112px; width: 496px; height: 86px; z-index: 20;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; border-radius: 28px;
+    box-shadow: 0 6px 0 #C9A97A, inset 0 5px 0 rgba(255,255,255,.9);
+    text-align: center; padding-top: 8px;
+  }
+  .plaque h1 { margin: 0; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: 1px; color: #2B211A; }
+  .plaque p { margin: 1px 0 0; font-size: 15px; line-height: 18px; font-weight: 700; color: #8C7A6B; letter-spacing: 1px; }
+
+  .boxRow { position: absolute; top: 216px; left: 20px; width: 680px; height: 124px; z-index: 20; display: flex; gap: 12px; }
+  .boxCard {
+    position: relative; width: 270px; height: 124px; flex: none;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; border-radius: 24px;
+    box-shadow: 0 5px 0 #D9B98A, inset 0 4px 0 rgba(255,255,255,.9);
+  }
+  .boxIcon {
+    position: absolute; left: 12px; top: 20px; width: 82px; height: 82px; border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid rgba(120,84,54,.18);
+    box-shadow: inset 0 4px 0 rgba(255,255,255,.42), 0 3px 0 rgba(150,116,84,.22);
+  }
+  .boxIcon img { width: 62px; height: 62px; object-fit: contain; filter: drop-shadow(0 2px 1px rgba(70,42,20,.22)); }
+  .boxIcon .tag { position: absolute; left: -5px; top: -9px; padding: 1px 7px; border-radius: 9px; background: #FFFCF5; border: 1.5px solid #D9B98A; font-size: 11px; font-weight: 800; color: #8C5A35; }
+  .boxInfo { position: absolute; left: 104px; top: 14px; width: 154px; }
+  .boxTitleRow { display: flex; align-items: baseline; justify-content: space-between; }
+  .boxName { font-size: 23px; line-height: 28px; font-weight: 800; color: #4A3020; letter-spacing: .5px; }
+  .boxCount { font-size: 22px; line-height: 28px; font-weight: 800; color: #FF7A2F; }
+  .boxSub { margin-top: 1px; font-size: 13px; line-height: 17px; font-weight: 700; color: #8C7A6B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { position: relative; margin-top: 8px; width: 154px; height: 11px; border-radius: 6px; background: #F0E2CC; overflow: hidden; }
+  .bar > i { position: absolute; left: 0; top: 0; height: 11px; border-radius: 6px; display: block; }
+  .bar > i::after { content: ""; position: absolute; left: 2px; right: 2px; top: 2px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.45); }
+  .boxHint { margin-top: 4px; font-size: 13px; line-height: 16px; font-weight: 700; color: #8C7A6B; white-space: nowrap; }
+  .boxHint b { color: #C45512; }
+  .queueCard {
+    width: 116px; height: 124px; flex: none; border-radius: 20px;
+    background: rgba(255,252,245,.80); border: 2px dashed #D0B28C;
+    box-shadow: inset 0 0 0 4px rgba(255,255,255,.28);
+    text-align: center; padding-top: 8px;
+  }
+  .queueCard .qTitle { font-size: 13px; line-height: 16px; font-weight: 800; color: #8C7A6B; letter-spacing: 1px; }
+  .qItems { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-top: 5px; }
+  .qItem { width: 100px; height: 42px; display: flex; align-items: center; gap: 4px; }
+  .qTile { width: 38px; height: 38px; flex: none; border-radius: 11px; display: flex; align-items: center; justify-content: center; border: 1.5px solid rgba(120,84,54,.14); }
+  .qTile img { width: 31px; height: 31px; object-fit: contain; }
+  .qItem span { display: block; font-size: 12.5px; line-height: 16px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
+
+  .roomTip {
+    position: absolute; left: 84px; top: 806px; width: 552px; height: 46px; z-index: 22;
+    border-radius: 23px; background: rgba(255,250,241,.95); border: 2px solid #E6D2B4;
+    box-shadow: 0 4px 0 rgba(201,169,122,.75);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 18px; font-weight: 800; color: #6B4C36; white-space: nowrap;
+  }
+  .roomTip b { color: #FF7A2F; }
+  .roomTip .dot { width: 10px; height: 10px; border-radius: 50%; background: #FFD45A; box-shadow: 0 0 0 4px rgba(255,212,90,.3); }
+
+  .bottomPanel {
+    position: absolute; left: 0; top: 860px; width: 720px; height: 420px; z-index: 30;
+    background: #FFF9EF; border-radius: 34px 34px 0 0;
+    border-top: 3px solid #EADBC4;
+    box-shadow: 0 -5px 0 rgba(201,169,122,.35);
+  }
+  .trayHead { position: absolute; left: 30px; top: 14px; width: 660px; height: 34px; display: flex; align-items: center; }
+  .trayHead .label { font-size: 24px; font-weight: 800; color: #4A3020; letter-spacing: .5px; }
+  .trayHead .pill { margin-left: 10px; padding: 2px 11px; border-radius: 12px; background: #FFEBD6; border: 1.5px solid #F3C99E; font-size: 16px; font-weight: 800; color: #C45512; }
+  .trayHead .spacer { flex: 1; }
+  .trayHead .packed { font-size: 16px; font-weight: 800; color: #8C7A6B; margin-right: 8px; }
+  .trayHead .bar { width: 120px; height: 9px; margin: 0; }
+  .trayHead .bar > i { height: 9px; background: #7FB99B; }
+  .trayHead .packedNum { margin-left: 8px; font-size: 16px; font-weight: 800; color: #4A7160; }
+
+  .trayRow { position: absolute; left: 61px; top: 58px; width: 598px; height: 112px; display: flex; gap: 12px; }
+  .traySlot {
+    position: relative; width: 110px; height: 108px; flex: none; border-radius: 20px;
+    background: #F6ECDF; border: 2px solid #DCC8B4;
+    box-shadow: inset 0 3px 0 rgba(160,128,98,.10);
+  }
+  .traySlot::after {
+    content: ""; position: absolute; inset: 6px; border-radius: 14px;
+    border: 1.5px dashed #E2D0BD; pointer-events: none;
+  }
+  .traySlot.filled { background: #FFFDF8; border-color: #D9C2A7; }
+  .traySlot.filled::after { border-color: transparent; }
+  .traySlot img { position: absolute; left: 17px; top: 6px; width: 76px; height: 76px; object-fit: contain; filter: drop-shadow(0 3px 2px rgba(64,38,18,.20)); }
+  .traySlot .catTag {
+    position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+    padding: 2px 9px; border-radius: 9px; font-size: 13px; line-height: 16px; font-weight: 800;
+    border: 1.5px solid rgba(110,76,48,.22); white-space: nowrap;
+    box-shadow: 0 2px 0 rgba(120,84,54,.14);
+  }
+  .traySlot.empty { display: flex; align-items: center; justify-content: center; }
+  .traySlot.empty .plus { width: 30px; height: 30px; border-radius: 50%; background: #EFE1D0; color: #C3AE97; font-size: 25px; line-height: 28px; font-weight: 700; text-align: center; z-index: 1; }
+  .trayNote {
+    position: absolute; left: 0; top: 178px; width: 720px; text-align: center;
+    font-size: 14.5px; line-height: 19px; font-weight: 700; color: #8C7A6B; letter-spacing: .4px;
+  }
+
+  .actions { position: absolute; left: 24px; top: 206px; width: 672px; height: 96px; display: flex; gap: 14px; }
+  .actBtn {
+    position: relative; height: 88px; margin-top: 4px; border-radius: 28px; flex: none;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-size: 25px; font-weight: 800; letter-spacing: 1px;
+    background: #FFFCF5; color: #4A3020; border: 2.5px solid #E6D2B4;
+    box-shadow: 0 5px 0 #D9B98A, inset 0 5px 0 rgba(255,255,255,.9);
+  }
+  .actBtn.w196 { width: 196px; }
+  .actBtn.w252 { width: 252px; }
+  .actBtn.primary {
+    background: #FF7A2F; color: #FFF9EF; border-color: #E86A20;
+    box-shadow: 0 6px 0 #C45512, inset 0 5px 0 rgba(255,255,255,.30);
+  }
+  .actBtn svg { width: 30px; height: 30px; flex: none; }
+  .actBtn.disabled { color: #B9A58F; border-color: #EADBC4; box-shadow: 0 5px 0 #E3D2BC, inset 0 5px 0 rgba(255,255,255,.6); background: #FBF4EA; }
+
+  .footer { height: 180px; padding: 15px 26px 14px; background: #FFFCF5; border-top: 4px solid #E6D2B4; }
+  .footer .title { font-size: 23px; line-height: 32px; font-weight: 800; color: #2B211A; letter-spacing: .4px; }
+  .footer .desc { margin-top: 5px; font-size: 16px; line-height: 23px; color: #6B4C36; font-weight: 600; }
+  .footer .desc b { color: #C45512; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="roomScene">
+    <img class="roomBg" src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+    <!-- remaining room items: towel, brush, scarf, wallet, hat, cup, snack, umbrella -->
+    <div class="roomShadow" style="left:351px;top:438px;width:56px;height:15px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_towel_r0@2x.png" style="left:353.9px;top:434.4px;width:44px;height:44px">
+    <div class="roomShadow" style="left:323px;top:473px;width:42px;height:11px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_brush_r0@2x.png" style="left:317.6px;top:459.4px;width:44px;height:44px">
+    <div class="roomShadow" style="left:345px;top:512px;width:62px;height:16px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_scarf_r0@2x.png" style="left:353.9px;top:502.1px;width:44px;height:44px">
+    <div class="roomShadow" style="left:312px;top:603px;width:42px;height:11px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_wallet_r0@2x.png" style="left:317.6px;top:591.8px;width:44px;height:44px">
+    <div class="roomShadow" style="left:226px;top:612px;width:68px;height:18px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_cup_r0@2x.png" style="left:240.3px;top:591.2px;width:56px;height:56px">
+    <div class="roomShadow" style="left:158px;top:654px;width:70px;height:19px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_snack_r0@2x.png" style="left:174.2px;top:629px;width:56px;height:56px">
+    <div class="roomShadow" style="left:228px;top:684px;width:72px;height:19px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_umbrella_r0@2x.png" style="left:241.8px;top:658.6px;width:56px;height:56px">
+    <!-- highlighted clothes item: hat -->
+    <div class="pickRing" style="left:375.9px;top:592.4px"></div>
+    <div class="pickBadge" style="left:394px;top:603px">点一下</div>
+    <div class="roomShadow" style="left:342px;top:574px;width:56px;height:15px"></div>
+    <img class="roomItem" src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_hat_r0@2x.png" style="left:353.9px;top:570.4px;width:44px;height:44px">
+  </div>
+  <div class="topShade"></div>
+
+  <!-- Header -->
+  <div class="iconBtn left"><span class="chev"></span></div>
+  <div class="plaque">
+    <h1>第 2 间 · 奶油卧室</h1>
+    <p>草莓小屋 · 2 / 4 已点亮</p>
+  </div>
+  <div class="iconBtn right">
+    <div class="mapIcon"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+    <small>户型</small>
+  </div>
+
+  <!-- Active boxes + queue -->
+  <div class="boxRow">
+    <div class="boxCard">
+      <div class="boxIcon" style="background:#F6C2A8">
+        <span class="tag">衣物</span>
+        <img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_socks_r0@2x.png" alt="">
+      </div>
+      <div class="boxInfo">
+        <div class="boxTitleRow"><span class="boxName">衣物箱</span><span class="boxCount">1 / 4</span></div>
+        <div class="boxSub">袜子 帽子 围巾 毛巾</div>
+        <div class="bar"><i style="width:25%;background:#F08A5C"></i></div>
+        <div class="boxHint">再放 <b>3 件</b> 装满</div>
+      </div>
+    </div>
+    <div class="boxCard">
+      <div class="boxIcon" style="background:#BDE3D5">
+        <span class="tag">日用</span>
+        <img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_earphone_r0@2x.png" alt="">
+      </div>
+      <div class="boxInfo">
+        <div class="boxTitleRow"><span class="boxName">日用箱</span><span class="boxCount">3 / 4</span></div>
+        <div class="boxSub">耳机 墨镜 雨伞 充电器</div>
+        <div class="bar"><i style="width:75%;background:#5FB59E"></i></div>
+        <div class="boxHint">再放 <b>1 件</b> 就装满</div>
+      </div>
+    </div>
+    <div class="queueCard">
+      <div class="qTitle">下一箱</div>
+      <div class="qItems">
+        <div class="qItem">
+          <div class="qTile" style="background:#FFE1A3"><img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_snack_r0@2x.png" alt=""></div>
+          <span>零食 ×3</span>
+        </div>
+        <div class="qItem">
+          <div class="qTile" style="background:#D8CCF5"><img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_book_r0@2x.png" alt=""></div>
+          <span>杂物 ×3</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- tip -->
+  <div class="roomTip"><span class="dot"></span>点击「帽子」→ 自动飞入 <b>衣物箱 2 / 4</b></div>
+
+  <!-- Bottom tray + actions -->
+  <div class="bottomPanel">
+    <div class="trayHead">
+      <span class="label">暂存托盘</span><span class="pill">2 / 5</span>
+      <span class="spacer"></span>
+      <span class="packed">已整理</span>
+      <div class="bar"><i style="width:28.6%"></i></div>
+      <span class="packedNum">4 / 14</span>
+    </div>
+    <div class="trayRow">
+      <div class="traySlot filled">
+        <img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_bottle_r0@2x.png" alt="">
+        <span class="catTag" style="background:#FFE1A3;color:#7A5318">零食 · 等箱</span>
+      </div>
+      <div class="traySlot filled">
+        <img src="file:///D:/MiniGame/art-source/renders/storage/icons/storage_icon_book_r0@2x.png" alt="">
+        <span class="catTag" style="background:#D8CCF5;color:#56458C">杂物 · 等箱</span>
+      </div>
+      <div class="traySlot empty"><div class="plus">+</div></div>
+      <div class="traySlot empty"><div class="plus">+</div></div>
+      <div class="traySlot empty"><div class="plus">+</div></div>
+    </div>
+    <div class="trayNote">暂存满 5 件且无法入箱就会失败；新箱出现时，托盘里的同类会自动飞入</div>
+    <div class="actions">
+      <div class="actBtn w196">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#B9A58F" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8 5 15l7 7"/><path d="M6 15h12a8 8 0 0 1 0 16h-3"/></svg>
+        撤销
+      </div>
+      <div class="actBtn w196">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#4A3020" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 12a11 11 0 1 0 1 8"/><path d="M26 5v8h-8"/></svg>
+        重开
+      </div>
+      <div class="actBtn primary w252">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#FFF9EF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4a8 8 0 0 0-5 14.3V23h10v-4.7A8 8 0 0 0 16 4Z"/><path d="M12 27h8"/></svg>
+        提示
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="title">玩法改造预览 ① · 点击整理主界面</div>
+  <div class="desc">
+    参考 Tidelight Post，保留 3D 可旋转房间与 720×1280 竖屏骨架：<b>顶部 2 个常驻分类箱 + 下一箱队列</b>；点击房间里可见的物品，同类直接飞入箱中计数，不同类进入底部 <b>5 格暂存托盘</b>；箱满自动封箱并滑入下一箱，托盘同类自动归位；托盘满 5 件即失败。
+  </div>
+</div>
+</body>
+</html>

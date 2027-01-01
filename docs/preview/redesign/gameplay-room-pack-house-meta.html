@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 1520px; height: 1460px; overflow: hidden;
+    background: #F5EBDD; color: #2B211A;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .phones { display: flex; gap: 32px; padding: 0 24px; width: 1520px; height: 1280px; }
+  .stage { position: relative; width: 720px; height: 1280px; overflow: hidden; background: #F7ECD9; flex: none; }
+
+  .roomFull { position: absolute; left: 24px; top: 236px; width: 672px; height: 760px; }
+  .dim { position: absolute; inset: 0; background: rgba(43,33,26,.36); }
+  .glow { position: absolute; left: 90px; top: 330px; width: 540px; height: 540px; border-radius: 50%; background: radial-gradient(circle, rgba(255,212,90,.55) 0%, rgba(255,212,90,0) 70%); }
+  .conf { position: absolute; width: 12px; height: 20px; border-radius: 4px; z-index: 7; }
+
+  .iconBtn {
+    position: absolute; top: 126px; width: 78px; height: 78px; border-radius: 50%;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 5px 0 #D9B98A;
+    z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #6B4C36;
+  }
+  .iconBtn.left { left: 22px; }
+  .iconBtn.right { right: 22px; }
+  .iconBtn .chev { width: 17px; height: 17px; border-left: 4px solid #6B4C36; border-bottom: 4px solid #6B4C36; transform: rotate(45deg); margin-left: 5px; border-radius: 2px; }
+  .iconBtn small { font-size: 13px; font-weight: 800; margin-top: 4px; letter-spacing: 1px; }
+  .giftIc { width: 30px; height: 30px; }
+  .plaque {
+    position: absolute; top: 118px; left: 112px; width: 496px; height: 86px; z-index: 20;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; border-radius: 28px;
+    box-shadow: 0 6px 0 #C9A97A, inset 0 5px 0 rgba(255,255,255,.9);
+    text-align: center; padding-top: 8px;
+  }
+  .plaque h1 { margin: 0; font-size: 30px; line-height: 38px; font-weight: 800; letter-spacing: 1px; color: #2B211A; }
+  .plaque p { margin: 1px 0 0; font-size: 15px; line-height: 19px; font-weight: 700; color: #8C7A6B; letter-spacing: 1px; }
+
+  /* left: room complete award */
+  .awardCard {
+    position: absolute; left: 62px; top: 296px; width: 596px; height: 648px; z-index: 12;
+    background: #FFF9EF; border: 3px solid #E6D2B4; border-radius: 38px;
+    box-shadow: 0 12px 0 #C9A97A, 0 28px 50px rgba(43,33,26,.38), inset 0 8px 0 rgba(255,255,255,.9);
+    text-align: center; padding: 22px 34px 0;
+  }
+  .awardRibbon {
+    display: inline-block; padding: 5px 22px; border-radius: 17px;
+    background: #FF7A2F; color: #FFF9EF; font-size: 19px; line-height: 26px; font-weight: 800; letter-spacing: 2px;
+    box-shadow: 0 4px 0 #C45512, inset 0 3px 0 rgba(255,255,255,.25);
+  }
+  .awardTitle { margin-top: 14px; font-size: 44px; line-height: 56px; font-weight: 800; color: #2B211A; letter-spacing: 1px; }
+  .awardTitle b { color: #FF7A2F; }
+  .awardSub { margin-top: 4px; font-size: 21px; line-height: 28px; font-weight: 700; color: #6B4C36; }
+  .stars {
+    margin: 18px auto 0; width: 430px; height: 108px; border-radius: 26px;
+    background: #FFF1D9; border: 2px solid #F0C88D;
+    display: flex; align-items: center; justify-content: center; gap: 20px;
+    box-shadow: inset 0 4px 0 rgba(255,255,255,.65);
+  }
+  .starBadge { position: relative; width: 76px; height: 76px; border-radius: 50%; background: #FFD45A; border: 3px solid #FFF9EF; box-shadow: 0 4px 0 #D9A53A; display: flex; align-items: center; justify-content: center; }
+  .starBadge svg { width: 46px; height: 46px; }
+  .starBadge.dim { background: #EADBC4; box-shadow: 0 4px 0 #CBB692; }
+  .starBadge.dim svg path { fill: #D4C1A5; stroke: #BBA486; }
+  .starsText { text-align: left; margin-left: 4px; }
+  .starsText b { display: block; font-size: 22px; line-height: 30px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
+  .starsText span { display: block; font-size: 15px; line-height: 21px; font-weight: 700; color: #9A7B55; }
+  .rewardRow { display: flex; gap: 14px; margin-top: 18px; }
+  .rewardTile {
+    flex: 1; height: 100px; border-radius: 24px; background: #FFFCF5; border: 2.5px solid #E6D2B4;
+    box-shadow: 0 4px 0 #D9B98A; display: flex; align-items: center; gap: 10px; padding: 0 16px; text-align: left;
+  }
+  .rewardIc { width: 62px; height: 62px; border-radius: 18px; display: flex; align-items: center; justify-content: center; flex: none; background: #FFE7D1; border: 1.5px solid #F1C39C; }
+  .rewardIc svg { width: 40px; height: 40px; }
+  .rewardTile b { display: block; font-size: 21px; line-height: 27px; font-weight: 800; color: #4A3020; }
+  .rewardTile span { display: block; font-size: 14px; line-height: 19px; font-weight: 700; color: #8C7A6B; margin-top: 1px; }
+  .awardBtn {
+    margin: 24px auto 0; width: 488px; height: 88px; border-radius: 28px;
+    background: #FF7A2F; border: 2.5px solid #E86A20; color: #FFF9EF;
+    box-shadow: 0 6px 0 #C45512, inset 0 5px 0 rgba(255,255,255,.30);
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-size: 28px; font-weight: 800; letter-spacing: 1px;
+  }
+  .awardBtn .arrow { width: 16px; height: 16px; border-top: 4px solid #FFF9EF; border-right: 4px solid #FFF9EF; transform: rotate(45deg); border-radius: 2px; }
+  .awardSecond { margin-top: 14px; font-size: 18px; line-height: 26px; font-weight: 800; color: #9A7B55; }
+
+  /* right: house map */
+  .houseBanner {
+    position: absolute; left: 24px; top: 218px; width: 672px; height: 312px; border-radius: 30px;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4; box-shadow: 0 6px 0 #D9B98A, inset 0 5px 0 rgba(255,255,255,.9);
+    overflow: hidden;
+  }
+  .houseArt { position: absolute; left: 50%; top: 14px; width: 292px; height: 214px; transform: translateX(-50%); }
+  .houseProgress { position: absolute; left: 70px; top: 244px; width: 532px; height: 44px; display: flex; align-items: center; gap: 12px; }
+  .houseProgress span { font-size: 17px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
+  .houseProgress .bar { position: relative; flex: 1; height: 16px; border-radius: 8px; background: #F0E2CC; overflow: hidden; }
+  .houseProgress .bar i { position: absolute; left: 0; top: 0; height: 16px; width: 50%; border-radius: 8px; background: linear-gradient(90deg,#FFB25C,#FFD45A); }
+  .houseProgress .bar i::after { content: ""; position: absolute; left: 3px; right: 3px; top: 3px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.45); }
+  .houseProgress b { font-size: 20px; font-weight: 800; color: #FF7A2F; }
+
+  .roomGrid { position: absolute; left: 24px; top: 548px; width: 672px; height: 456px; display: grid; grid-template-columns: 324px 324px; grid-template-rows: 220px 220px; gap: 16px; }
+  .roomCard {
+    position: relative; border-radius: 24px; background: #FFFCF5; border: 2.5px solid #E6D2B4;
+    box-shadow: 0 5px 0 #D9B98A, inset 0 4px 0 rgba(255,255,255,.9); overflow: hidden;
+  }
+  .roomThumb { position: absolute; left: 9px; top: 9px; width: 301px; height: 118px; border-radius: 17px; overflow: hidden; background: #EADBC4; }
+  .roomThumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; transform: scale(1.25); }
+  .roomThumb .veil { position: absolute; inset: 0; }
+  .roomCard.lit .roomThumb .veil { background: linear-gradient(180deg, rgba(255,213,120,.06), rgba(255,183,77,.26)); }
+  .roomCard.current { border-color: #FF9A52; box-shadow: 0 5px 0 #E07630, 0 0 0 5px rgba(255,122,47,.12), inset 0 4px 0 rgba(255,255,255,.9); }
+  .roomCard.current .roomThumb .veil { background: linear-gradient(180deg, rgba(255,250,240,.05), rgba(255,122,47,.14)); }
+  .roomCard.locked .roomThumb img { filter: grayscale(.55) brightness(.88); }
+  .roomCard.locked .roomThumb .veil { background: rgba(67,49,37,.38); }
+  .statusTag {
+    position: absolute; right: 18px; top: 17px; z-index: 2; padding: 3px 11px; border-radius: 13px;
+    font-size: 14px; line-height: 19px; font-weight: 800; white-space: nowrap; border: 2px solid #FFFCF5; box-shadow: 0 3px 0 rgba(40,24,12,.16);
+  }
+  .statusTag.done { background: #6DBE73; color: #FFFCF5; }
+  .statusTag.now { background: #FF7A2F; color: #FFF9EF; }
+  .statusTag.lock { background: #6B5A4C; color: #FFF3DE; }
+  .roomNameRow { position: absolute; left: 16px; top: 136px; width: 292px; display: flex; align-items: baseline; justify-content: space-between; }
+  .roomName { font-size: 23px; line-height: 30px; font-weight: 800; color: #4A3020; letter-spacing: .5px; }
+  .roomStars { font-size: 17px; color: #E6A422; letter-spacing: 2px; font-weight: 800; }
+  .roomSub { position: absolute; left: 16px; top: 170px; width: 292px; font-size: 15px; line-height: 21px; font-weight: 700; color: #8C7A6B; }
+  .roomSub.go { color: #C45512; }
+  .roomSub.lock { color: #7B695B; }
+  .roomCheck {
+    position: absolute; left: 20px; top: 18px; z-index: 2; width: 38px; height: 38px; border-radius: 50%;
+    background: #6DBE73; border: 2.5px solid #FFFCF5; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 0 rgba(40,24,12,.16);
+  }
+  .roomCheck svg { width: 22px; height: 22px; }
+  .roomLock {
+    position: absolute; left: 50%; top: 56px; z-index: 2; width: 62px; height: 62px; margin-left: -31px; border-radius: 50%;
+    background: rgba(255,247,232,.94); border: 2.5px solid #E6D2B4; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 0 rgba(40,24,12,.24);
+  }
+  .roomLock svg { width: 32px; height: 32px; }
+
+  .houseReward {
+    position: absolute; left: 24px; top: 1032px; width: 672px; height: 116px; border-radius: 26px;
+    background: #FFF1D9; border: 2.5px solid #F0C88D; box-shadow: 0 5px 0 #DFC08D, inset 0 4px 0 rgba(255,255,255,.6);
+    display: flex; align-items: center; gap: 14px; padding: 0 18px;
+  }
+  .giftTile { width: 78px; height: 78px; border-radius: 20px; background: #FFD45A; border: 2px solid #E8B53F; display: flex; align-items: center; justify-content: center; flex: none; box-shadow: 0 3px 0 #D2A038; }
+  .giftTile svg { width: 48px; height: 48px; }
+  .rewardInfo { flex: 1; }
+  .rewardInfo b { display: block; font-size: 22px; line-height: 29px; font-weight: 800; color: #5A3B28; }
+  .rewardInfo span { display: block; margin-top: 2px; font-size: 15px; line-height: 21px; font-weight: 700; color: #8C6A45; }
+  .rewardCount { width: 70px; height: 70px; border-radius: 50%; background: #FFFCF5; border: 2.5px solid #E6C89A; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; box-shadow: 0 3px 0 #D9B98A; }
+  .rewardCount b { font-size: 23px; line-height: 25px; font-weight: 800; color: #FF7A2F; }
+  .rewardCount span { font-size: 12px; line-height: 15px; font-weight: 800; color: #8C7A6B; }
+
+  .footer { height: 180px; padding: 15px 26px 14px; background: #FFFCF5; border-top: 4px solid #E6D2B4; }
+  .footer .title { font-size: 25px; line-height: 34px; font-weight: 800; color: #2B211A; letter-spacing: .4px; }
+  .footer .desc { margin-top: 6px; font-size: 17px; line-height: 25px; color: #6B4C36; font-weight: 600; }
+  .footer .desc b { color: #C45512; }
+</style>
+</head>
+<body>
+<div class="phones">
+  <!-- LEFT: Room complete -->
+  <div class="stage">
+    <img class="roomFull" src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+    <div class="dim"></div>
+    <div class="glow"></div>
+    <div class="conf" style="left:82px;top:246px;background:#FFD45A;transform:rotate(24deg)"></div>
+    <div class="conf" style="left:628px;top:260px;background:#F6A1A8;transform:rotate(-18deg)"></div>
+    <div class="conf" style="left:136px;top:972px;background:#7DCBAD;transform:rotate(-30deg)"></div>
+    <div class="conf" style="left:588px;top:956px;background:#FFB56B;transform:rotate(32deg)"></div>
+    <div class="conf" style="left:40px;top:610px;background:#F6A1A8;transform:rotate(60deg)"></div>
+    <div class="conf" style="left:672px;top:640px;background:#FFD45A;transform:rotate(-44deg)"></div>
+
+    <div class="plaque">
+      <h1>第 1 间 · 奶油卧室</h1>
+      <p>草莓小屋 · 1 / 4 已点亮</p>
+    </div>
+
+    <div class="awardCard">
+      <div class="awardRibbon">房 间 整 理 完 成</div>
+      <div class="awardTitle">奶油卧室 · <b>点亮！</b></div>
+      <div class="awardSub">14 件物品全部归位，房间恢复整洁</div>
+      <div class="stars">
+        <div class="starBadge">
+          <svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFF9EF" stroke="#E0A527" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="starBadge">
+          <svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFF9EF" stroke="#E0A527" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="starBadge">
+          <svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFF9EF" stroke="#E0A527" stroke-width="2.4" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="starsText"><b>一次点亮</b><span>无提示 · 无撤销</span></div>
+      </div>
+      <div class="rewardRow">
+        <div class="rewardTile">
+          <div class="rewardIc"><svg viewBox="0 0 48 48"><path d="M6 18h36v24a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V18Z" fill="#FF9A52" stroke="#C45512" stroke-width="2.4"/><path d="M4 11h40v9H4z" fill="#FFD45A" stroke="#D09B2E" stroke-width="2.4"/><path d="M24 11v34" stroke="#C45512" stroke-width="2.4"/><path d="M24 11c-4-8-13-6-11 0h11Zm0 0c4-8 13-6 11 0H24Z" fill="#FFF3D8" stroke="#C45512" stroke-width="2.2"/></svg></div>
+          <div><b>房屋拼图 +1</b><span>草莓小屋 1 / 4 块</span></div>
+        </div>
+        <div class="rewardTile">
+          <div class="rewardIc" style="background:#FFF4D5;border-color:#EFD391"><svg viewBox="0 0 48 48"><path d="M24 5l5.6 11.6L42 18.3l-9 8.8 2.1 12.6L24 33.7l-11.1 6 2.1-12.6-9-8.8 12.4-1.7L24 5Z" fill="#FFD45A" stroke="#D09B2E" stroke-width="2.4" stroke-linejoin="round"/></svg></div>
+          <div><b>星星 ×3</b><span>本屋累计 6 颗</span></div>
+        </div>
+      </div>
+      <div class="awardBtn">查看整屋进度 <span class="arrow"></span></div>
+      <div class="awardSecond">继续下一间 · 奶油书房</div>
+    </div>
+  </div>
+
+  <!-- RIGHT: House map -->
+  <div class="stage">
+    <div class="iconBtn left"><span class="chev"></span></div>
+    <div class="plaque">
+      <h1>草莓小屋 · 户型图</h1>
+      <p>4 间房拼成整屋 · 已点亮 2 / 4</p>
+    </div>
+    <div class="iconBtn right">
+      <svg class="giftIc" viewBox="0 0 40 40" fill="none"><rect x="6" y="16" width="28" height="19" rx="4" fill="#FFB56B" stroke="#C45512" stroke-width="2.2"/><rect x="4" y="11" width="32" height="8" rx="3" fill="#FFD45A" stroke="#C98E22" stroke-width="2.2"/><path d="M20 11v24" stroke="#C45512" stroke-width="2.2"/><path d="M20 11c-3-7-11-5-9 0h9Zm0 0c3-7 11-5 9 0h-9Z" fill="#FFF3D8" stroke="#C45512" stroke-width="2"/></svg>
+      <small>奖励</small>
+    </div>
+
+    <div class="houseBanner">
+      <svg class="houseArt" viewBox="0 0 292 214">
+        <!-- roof -->
+        <path d="M146 8 14 92h264L146 8Z" fill="#F6A1A8" stroke="#B95E68" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M146 8 42 79" stroke="#FFD1D5" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+        <!-- chimney -->
+        <rect x="202" y="34" width="28" height="46" rx="5" fill="#E9B38E" stroke="#B95E68" stroke-width="3.5"/>
+        <rect x="197" y="28" width="38" height="12" rx="5" fill="#F6A1A8" stroke="#B95E68" stroke-width="3.5"/>
+        <!-- walls -->
+        <rect x="36" y="90" width="220" height="116" rx="10" fill="#FFF4E4" stroke="#B95E68" stroke-width="4"/>
+        <!-- windows 2x2 -->
+        <g>
+          <rect x="56" y="106" width="76" height="40" rx="8" fill="#FFD45A" stroke="#C98E22" stroke-width="3.2"/>
+          <path d="M94 106v40M56 126h76" stroke="#FFF3D8" stroke-width="3"/>
+          <circle cx="112" cy="118" r="6" fill="#FF9A52"/>
+        </g>
+        <g>
+          <rect x="160" y="106" width="76" height="40" rx="8" fill="#FFD45A" stroke="#C98E22" stroke-width="3.2"/>
+          <path d="M198 106v40M160 126h76" stroke="#FFF3D8" stroke-width="3"/>
+          <circle cx="216" cy="118" r="6" fill="#FF9A52"/>
+        </g>
+        <g>
+          <rect x="56" y="156" width="76" height="42" rx="8" fill="#FFB56B" stroke="#E07630" stroke-width="3.2"/>
+          <path d="M94 156v42M56 177h76" stroke="#FFF3D8" stroke-width="3"/>
+          <circle cx="112" cy="168" r="6" fill="#FFF3D8"/>
+        </g>
+        <!-- sealed 4th room -->
+        <g>
+          <rect x="160" y="156" width="76" height="42" rx="8" fill="#CBB9A8" stroke="#8D7A6A" stroke-width="3.2" stroke-dasharray="6 5"/>
+          <circle cx="198" cy="177" r="14" fill="#FFF7EA" stroke="#8D7A6A" stroke-width="3"/>
+          <rect x="192" y="176" width="12" height="10" rx="2.5" fill="#8D7A6A"/>
+          <path d="M195 176v-3a3 3 0 0 1 6 0v3" stroke="#8D7A6A" stroke-width="2.4" fill="none"/>
+        </g>
+        <!-- door -->
+        <rect x="132" y="160" width="28" height="46" rx="5" fill="#E9B38E" stroke="#B95E68" stroke-width="3.2"/>
+        <circle cx="153" cy="184" r="2.6" fill="#B95E68"/>
+        <!-- ground -->
+        <path d="M18 208h256" stroke="#D9B98A" stroke-width="5" stroke-linecap="round"/>
+        <!-- sparkles on lit windows -->
+        <g fill="#FFD45A"><path d="M124 90l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7Z"/><path d="M238 84l2.5 5.5 5.5 2.5-5.5 2.5-2.5 5.5-2.5-5.5-5.5-2.5 5.5-2.5 2.5-5.5Z"/></g>
+      </svg>
+      <div class="houseProgress">
+        <span>整屋拼合</span>
+        <div class="bar"><i></i></div>
+        <b>2 / 4</b>
+      </div>
+    </div>
+
+    <div class="roomGrid">
+      <div class="roomCard lit">
+        <div class="roomThumb">
+          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+          <div class="veil"></div>
+        </div>
+        <div class="roomCheck"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5.5 5.5L20 6.5" stroke="#FFFCF5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <span class="statusTag done">已点亮</span>
+        <div class="roomNameRow"><span class="roomName">1 · 奶油卧室</span><span class="roomStars">★★★</span></div>
+        <div class="roomSub">一次点亮 · 14 / 14 件归位</div>
+      </div>
+      <div class="roomCard lit">
+        <div class="roomThumb">
+          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+          <div class="veil" style="filter:hue-rotate(-18deg) saturate(.9)"></div>
+        </div>
+        <div class="roomCheck"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5.5 5.5L20 6.5" stroke="#FFFCF5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <span class="statusTag done">已点亮</span>
+        <div class="roomNameRow"><span class="roomName">2 · 奶油书房</span><span class="roomStars">★★☆</span></div>
+        <div class="roomSub">16 / 16 件归位 · 用了 1 次提示</div>
+      </div>
+      <div class="roomCard current">
+        <div class="roomThumb">
+          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="" style="filter:hue-rotate(14deg) saturate(.92) brightness(1.03)">
+          <div class="veil"></div>
+        </div>
+        <span class="statusTag now">当前</span>
+        <div class="roomNameRow"><span class="roomName">3 · 奶油客厅</span><span class="roomStars" style="color:#C8B496">未点亮</span></div>
+        <div class="roomSub go">继续整理 → 16 件待收纳</div>
+      </div>
+      <div class="roomCard locked">
+        <div class="roomThumb">
+          <img src="file:///D:/MiniGame/prototypes/storage/assets/resources/art/room/room-p1-hi-12.jpg" alt="">
+          <div class="veil"></div>
+        </div>
+        <div class="roomLock"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="14" width="20" height="14" rx="4" fill="#FFD45A" stroke="#8A6A2E" stroke-width="2.4"/><path d="M10.5 14v-4a5.5 5.5 0 0 1 11 0v4" stroke="#8A6A2E" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="21" r="2.2" fill="#8A6A2E"/></svg></div>
+        <span class="statusTag lock">终极挑战</span>
+        <div class="roomNameRow"><span class="roomName">4 · 阁楼打包</span></div>
+        <div class="roomSub lock">点亮前 3 间解锁 · 行李箱大件装箱</div>
+      </div>
+    </div>
+
+    <div class="houseReward">
+      <div class="giftTile"><svg viewBox="0 0 48 48" fill="none"><rect x="7" y="19" width="34" height="22" rx="5" fill="#FF9A52" stroke="#C45512" stroke-width="2.6"/><rect x="5" y="13" width="38" height="9" rx="3.5" fill="#FFF9EF" stroke="#C45512" stroke-width="2.6"/><path d="M24 13v28" stroke="#C45512" stroke-width="2.6"/><path d="M24 13c-4-8-13-6-11 0h11Zm0 0c4-8 13-6 11 0H24Z" fill="#FFF9EF" stroke="#C45512" stroke-width="2.4"/></svg></div>
+      <div class="rewardInfo">
+        <b>整屋奖励 · 点亮 4 间解锁「薄荷小屋」</b>
+        <span>新配色房间 + 新箱型「薄荷衣物箱」+ 下一间大件挑战</span>
+      </div>
+      <div class="rewardCount"><b>2 / 4</b><span>已拼合</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <div class="title">玩法改造预览 ③ · 房间点亮与整屋拼合（元进度，参考 Tidelight Post 路线图册 + 方案 A 多箱）</div>
+  <div class="desc">
+    全篇 <b>6 房屋 × 4 间 = 24 间</b>，每屋前 3 间为「点击整理」（分类箱 + 5 格托盘 + 封条/成对/样本等逐间加机制），第 4 间保留原 <b>行李箱网格终极挑战</b>；每完成 1 间点亮 1 块房屋拼图，4 间全亮 → 房屋合拢 + 解锁下一屋主题/新箱型（下一屋先做占位），旧单箱页不丢弃。
+  </div>
+</div>
+</body>
+</html>
