@@ -222,3 +222,5 @@
 
 - Web 360×640@2x 实际运行截图见 `docs/testing/screenshots/pack-overview-empty.png`、`pack-overview-1done.png`、`pack-overview-complete.png`、`pack-room-1.png`、`pack-room-1-picked.png`、`pack-room-1-complete.png`、`pack-room-2.png`、`pack-room-3.png`、`pack-room-2-trayfull.png`、`pack-room-2-ad-unlocked.png`、`pack-room-4-suitcase.png`。
 - 当前运行时的单间背景仍是预览④的静态 672×760 房间图（非 §10 新户型的旋转帧集），第 4 间旧行李箱挑战为占位模态；详见 W13 §11.2。
+
+- 2027-01-01 反馈迭代 2：总览运行图改为 Blender 整屋渲染（源 `docs/preview/redesign/house-overview-p1.jpg`，脚本 `art-source/blender/storage/build_house_overview.py`），总览可平移/缩放不可旋转；运行截图更新为 `pack-overview-empty/zoomed/complete.png`、`pack-room-1/rotated/zoomed/complete.png`、`pack-room-2/trayfull/3/4-suitcase.png`。

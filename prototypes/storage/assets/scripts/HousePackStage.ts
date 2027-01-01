@@ -5,6 +5,7 @@ import {
   Graphics,
   input,
   Input,
+  MaskComponent,
   Label,
   Node,
   Rect,
@@ -50,8 +51,14 @@ import {
   spawnConfetti,
 } from './game/theme';
 import { StorageSfx } from './game/audio';
-import { ROOM_P1_FRAMES, ROOM_P1_ITEM_BOTTOM_FRAC } from './game/room-p1-data';
-import { drawHouseOverview, type HouseRoomId, type RoomOverviewStatus } from './game/house-plan';
+import {
+  ROOM_P1_FRAMES,
+  ROOM_P1_FRAME_COUNT,
+  ROOM_P1_ITEM_BOTTOM_FRAC,
+  ROOM_P1_YAW_MAX,
+  ROOM_P1_YAW_MIN,
+  ROOM_P1_YAW_STEP,
+} from './game/room-p1-data';
 
 const { ccclass } = _decorator;
 
@@ -63,6 +70,19 @@ const ROOM_TYPE_TO_PLAN: Record<string, HouseRoomId> = {
   study: 'study',
   living: 'living',
   storage: 'storage',
+};
+const ROOM_BASE_SCALE = 1.12;
+const ROOM_BASE_POS_Y = 30;
+const ROOM_VIEW_TOP = 300;
+const ROOM_VIEW_BOTTOM = 942;
+const OVERVIEW_VIEW = { cx: 360, cy: 553, w: 720, h: 614 };
+const OVERVIEW_IMG_W = 720;
+const OVERVIEW_IMG_H = 511;
+const OVERVIEW_ANCHORS: Record<string, { x: number; y: number }> = {
+  bedroom: { x: 0.4387, y: 0.3235 },
+  study: { x: 0.7374, y: 0.5393 },
+  living: { x: 0.5572, y: 0.7354 },
+  storage: { x: 0.2065, y: 0.4608 },
 };
 const ROOM_ICON_PATH: Record<string, string> = {
   bedroom: 'art/room/room-pack-bedroom/spriteFrame',
@@ -97,11 +117,24 @@ interface ItemPos {
   size: number;
 }
 
-interface ActiveTouch {
+interface TouchPoint {
   id: number;
   x: number;
   y: number;
-  moved: boolean;
+  startX: number;
+  startY: number;
+}
+interface OverviewSpot {
+  room: RoomSortRoomDef;
+  node: Node;
+  locked: boolean;
+}
+interface SpotHit {
+  cx: number;
+  cy: number;
+  hw: number;
+  hh: number;
+  fn: () => void;
 }
 
 function unionTap(x: number, y: number, w: number, h: number, fn: () => void): TapRegion {
@@ -123,6 +156,9 @@ export class HousePackStage extends Component {
   private readonly rooms: RoomSortRoomDef[] = STORAGE_ROOMS;
   private iconFrames = new Map<string, SpriteFrame>();
   private roomFrames = new Map<string, SpriteFrame>();
+  private overviewFrame: SpriteFrame | null = null;
+  private p1LoFrames: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
+  private p1LoLoading = false;
   private assetsReady = false;
   private loadToken = 0;
   private progress: PackProgress = { rooms: {} };
@@ -134,7 +170,34 @@ export class HousePackStage extends Component {
 
   private tapRegions: TapRegion[] = [];
   private modalRegions: TapRegion[] = [];
-  private touch: ActiveTouch | null = null;
+  private touches = new Map<number, TouchPoint>();
+  private gestureMoved = false;
+  private singleMode: 'tap' | 'overview-pan' | 'room-rotate' | 'room-pan' = 'tap';
+  private singleStartPanX = 0;
+  private singleStartPanY = 0;
+  private singleStartYaw = 0;
+  private pinchStartDist = 1;
+  private pinchStartZoom = 1;
+  private pinchStartPanX = 0;
+  private pinchStartPanY = 0;
+  private pinchMidX = 0;
+  private pinchMidY = 0;
+
+  private overviewWorld: Node | null = null;
+  private overviewZoom = 1;
+  private overviewPanX = 0;
+  private overviewPanY = 0;
+  private overviewSpots: OverviewSpot[] = [];
+  private overviewSpotHits: SpotHit[] = [];
+
+  private roomYaw = 0;
+  private roomYawTarget = 0;
+  private roomYawFrameIndex = Math.floor(ROOM_P1_FRAME_COUNT / 2);
+  private roomZoom = 1;
+  private roomPanX = 0;
+  private roomPanY = 0;
+  private roomSupportsYaw = false;
+  private roomBgSprite: Sprite | null = null;
 
   private roomScene: Node | null = null;
   private itemsLayer: Node | null = null;
@@ -144,7 +207,6 @@ export class HousePackStage extends Component {
   private toastNode: Node | null = null;
   private itemPositions = new Map<string, ItemPos>();
   private itemNodes = new Map<string, Node>();
-  private overviewAnchors: Partial<Record<HouseRoomId, { x: number; y: number }>> = {};
 
   protected onLoad(): void {
     this.canvasTransform = this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
@@ -199,29 +261,191 @@ export class HousePackStage extends Component {
     return { x: local.x + 360, y: 640 - local.y };
   }
 
+  private touchId(event: EventTouch): number {
+    const t = event.touch;
+    return t ? t.getID() : 0;
+  }
+
+  private insideOverviewView(x: number, y: number): boolean {
+    return x >= 0 && x <= 720 && y >= OVERVIEW_VIEW.cy - OVERVIEW_VIEW.h / 2 && y <= OVERVIEW_VIEW.cy + OVERVIEW_VIEW.h / 2;
+  }
+
+  private insideRoomView(x: number, y: number): boolean {
+    return x >= 0 && x <= 720 && y >= ROOM_VIEW_TOP && y <= ROOM_VIEW_BOTTOM;
+  }
+
   private onTouchStart(event: EventTouch): void {
     const p = this.touchDesign(event);
-    const touch = event.touch;
-    this.touch = { id: touch ? touch.getID() : 0, x: p.x, y: p.y, moved: false };
+    const id = this.touchId(event);
+    this.touches.set(id, { id, x: p.x, y: p.y, startX: p.x, startY: p.y });
+    if (this.touches.size === 1) {
+      this.gestureMoved = false;
+      if (this.modal !== 'none') {
+        this.singleMode = 'tap';
+      } else if (this.screen === 'overview' && this.insideOverviewView(p.x, p.y)) {
+        this.singleMode = 'overview-pan';
+        this.singleStartPanX = this.overviewPanX;
+        this.singleStartPanY = this.overviewPanY;
+      } else if (this.screen === 'room' && this.insideRoomView(p.x, p.y)) {
+        if (this.roomSupportsYaw) {
+          this.singleMode = 'room-rotate';
+          this.singleStartYaw = this.roomYawTarget;
+        } else {
+          this.singleMode = 'room-pan';
+          this.singleStartPanX = this.roomPanX;
+          this.singleStartPanY = this.roomPanY;
+        }
+      } else {
+        this.singleMode = 'tap';
+      }
+    } else if (this.touches.size === 2) {
+      const pts = Array.from(this.touches.values());
+      this.pinchStartDist = Math.max(1, Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y));
+      this.pinchMidX = (pts[0]!.x + pts[1]!.x) / 2;
+      this.pinchMidY = (pts[0]!.y + pts[1]!.y) / 2;
+      this.pinchStartZoom = this.screen === 'overview' ? this.overviewZoom : this.roomZoom;
+      this.pinchStartPanX = this.screen === 'overview' ? this.overviewPanX : this.roomPanX;
+      this.pinchStartPanY = this.screen === 'overview' ? this.overviewPanY : this.roomPanY;
+      this.gestureMoved = true;
+    }
   }
 
   private onTouchMove(event: EventTouch): void {
-    const t = this.touch;
-    if (!t) return;
+    const id = this.touchId(event);
+    const cur = this.touches.get(id);
+    if (!cur) return;
     const p = this.touchDesign(event);
-    if (Math.hypot(p.x - t.x, p.y - t.y) > 16) t.moved = true;
+    cur.x = p.x;
+    cur.y = p.y;
+    if (this.touches.size >= 2) {
+      const pts = Array.from(this.touches.values());
+      const dist = Math.max(1, Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y));
+      const midX = (pts[0]!.x + pts[1]!.x) / 2;
+      const midY = (pts[0]!.y + pts[1]!.y) / 2;
+      const ratio = dist / this.pinchStartDist;
+      if (this.screen === 'overview' && this.modal === 'none') {
+        this.overviewZoom = Math.max(1, Math.min(3, this.pinchStartZoom * ratio));
+        this.overviewPanX = this.singleStartPanX;
+        this.overviewPanX = this.pinchStartPanX + (midX - this.pinchMidX);
+        this.overviewPanY = this.pinchStartPanY + (midY - this.pinchMidY);
+        this.clampOverviewPan();
+        this.applyOverviewTransform();
+      } else if (this.screen === 'room' && this.modal === 'none') {
+        this.roomZoom = Math.max(1, Math.min(2.4, this.pinchStartZoom * ratio));
+        this.roomPanX = this.pinchStartPanX + (midX - this.pinchMidX);
+        this.roomPanY = this.pinchStartPanY + (midY - this.pinchMidY);
+        this.clampRoomPan();
+        this.applyRoomTransform();
+      }
+      return;
+    }
+    const t = this.touches.get(id)!;
+    if (!this.gestureMoved) {
+      if (Math.hypot(p.x - t.startX, p.y - t.startY) <= 10) return;
+      this.gestureMoved = true;
+    }
+    if (this.singleMode === 'overview-pan') {
+      this.overviewPanX = this.singleStartPanX + (p.x - t.startX);
+      this.overviewPanY = this.singleStartPanY + (p.y - t.startY);
+      this.clampOverviewPan();
+      this.applyOverviewTransform();
+    } else if (this.singleMode === 'room-rotate') {
+      const delta = (p.x - t.startX) * 0.22;
+      this.roomYawTarget = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, this.singleStartYaw - delta));
+    } else if (this.singleMode === 'room-pan') {
+      this.roomPanX = this.singleStartPanX + (p.x - t.startX);
+      this.roomPanY = this.singleStartPanY + (p.y - t.startY);
+      this.clampRoomPan();
+      this.applyRoomTransform();
+    }
   }
 
   private onTouchEnd(event: EventTouch): void {
-    const t = this.touch;
-    this.touch = null;
-    if (!t || t.moved) return;
+    const id = this.touchId(event);
     const p = this.touchDesign(event);
-    this.handleTap(p.x, p.y);
+    this.touches.delete(id);
+    if (this.touches.size === 0) {
+      const wasTap = !this.gestureMoved && (this.singleMode === 'tap' || this.singleMode === 'overview-pan' || this.singleMode === 'room-pan' || this.singleMode === 'room-rotate');
+      const moved = this.gestureMoved;
+      this.gestureMoved = false;
+      if (wasTap && !moved) this.handleTap(p.x, p.y);
+    }
   }
 
-  private onTouchCancel(): void {
-    this.touch = null;
+  private onTouchCancel(event: EventTouch): void {
+    this.touches.delete(this.touchId(event));
+    if (this.touches.size === 0) this.gestureMoved = false;
+  }
+
+  private clampOverviewPan(): void {
+    const s = this.overviewZoom;
+    const maxX = Math.max(0, (OVERVIEW_IMG_W * s - OVERVIEW_VIEW.w) / 2);
+    const maxY = Math.max(0, (OVERVIEW_IMG_H * s - OVERVIEW_VIEW.h) / 2);
+    this.overviewPanX = Math.max(-maxX, Math.min(maxX, this.overviewPanX));
+    this.overviewPanY = Math.max(-maxY, Math.min(maxY, this.overviewPanY));
+  }
+
+  private applyOverviewTransform(): void {
+    if (this.overviewWorld) {
+      this.overviewWorld.setScale(this.overviewZoom, this.overviewZoom, 1);
+      this.overviewWorld.setPosition(this.overviewPanX, this.overviewPanY, 0);
+    }
+    this.overviewSpotHits = [];
+    for (const spot of this.overviewSpots) {
+      const anchor = OVERVIEW_ANCHORS[spot.room.roomType ?? 'bedroom'] ?? OVERVIEW_ANCHORS.bedroom!;
+      const ax = (anchor.x - 0.5) * OVERVIEW_IMG_W;
+      const ay = (0.5 - anchor.y) * OVERVIEW_IMG_H;
+      const lx = this.overviewPanX + ax * this.overviewZoom;
+      const ly = this.overviewPanY + ay * this.overviewZoom;
+      spot.node.setPosition(lx, ly, 0);
+      const locked = spot.locked;
+      const designX = OVERVIEW_VIEW.cx + lx;
+      const designY = OVERVIEW_VIEW.cy - ly;
+      const room = spot.room;
+      this.overviewSpotHits.push({
+        cx: designX,
+        cy: designY,
+        hw: 48,
+        hh: 54,
+        fn: () => {
+          if (locked) {
+            this.sfx.play('invalid', 0.5);
+            this.showToast('先点亮前面的房间，再解锁这一间');
+          } else {
+            this.openRoomFromOverview(room);
+          }
+        },
+      });
+    }
+  }
+
+  private clampRoomPan(): void {
+    const s = ROOM_BASE_SCALE * this.roomZoom;
+    const maxX = Math.max(0, (s * 336 - 360) / 1);
+    const maxY = Math.max(0, (s * 380 - 321) / 1);
+    this.roomPanX = Math.max(-maxX, Math.min(maxX, this.roomPanX));
+    this.roomPanY = Math.max(-maxY, Math.min(maxY, this.roomPanY));
+  }
+
+  private applyRoomTransform(): void {
+    if (!this.roomScene) return;
+    const s = ROOM_BASE_SCALE * this.roomZoom;
+    this.roomScene.setScale(s, s, 1);
+    this.roomScene.setPosition(this.roomPanX, ROOM_BASE_POS_Y + this.roomPanY, 0);
+  }
+
+  protected update(deltaTime: number): void {
+    if (this.screen !== 'room' || !this.roomSupportsYaw || !this.roomDef) return;
+    const dt = Math.min(Math.max(deltaTime, 0), 0.05);
+    const k = 1 - Math.exp(-dt * 22);
+    const dy = this.roomYawTarget - this.roomYaw;
+    if (Math.abs(dy) > 0.02) {
+      this.roomYaw += dy * k;
+      this.refreshRoomYawFrame();
+    } else if (this.roomYaw !== this.roomYawTarget) {
+      this.roomYaw = this.roomYawTarget;
+      this.refreshRoomYawFrame();
+    }
   }
 
   private handleTap(x: number, y: number): void {
@@ -233,6 +457,15 @@ export class HousePackStage extends Component {
       }
     }
     if (this.modalRegions.length > 0) return;
+    if (this.screen === 'overview' && this.modal === 'none') {
+      for (let i = this.overviewSpotHits.length - 1; i >= 0; i--) {
+        const r = this.overviewSpotHits[i]!;
+        if (Math.abs(x - r.cx) <= r.hw && Math.abs(y - r.cy) <= r.hh) {
+          r.fn();
+          return;
+        }
+      }
+    }
     for (let i = this.tapRegions.length - 1; i >= 0; i--) {
       const r = this.tapRegions[i]!;
       if (Math.abs(x - r.cx) <= r.hw && Math.abs(y - r.cy) <= r.hh) {
@@ -240,13 +473,13 @@ export class HousePackStage extends Component {
         return;
       }
     }
-    if (this.screen === 'room' && this.modal === 'none') this.tryTapRoomItem(x, y);
+    if (this.screen === 'room' && this.modal === 'none' && this.insideRoomView(x, y)) this.tryTapRoomItem(x, y);
   }
 
   private showToast(text: string, duration = 1.5): void {
     if (this.toastNode && this.toastNode.isValid) this.toastNode.destroy();
     const w = Math.min(640, Math.max(260, text.length * 21 + 60));
-    const node = this.mk('Toast', this.toastLayer, w, 46, 360, 824);
+    const node = this.mk('Toast', this.toastLayer, w, 46, 360, 906);
     const g = node.addComponent(Graphics);
     drawRoundRect(g, -w / 2, -23 - 4, w, 46, 23, '#2B211A', 51);
     drawRoundRect(g, -w / 2, -23, w, 46, 23, '#4A3020', 240, '#3B2517', 255, 2);
@@ -328,7 +561,8 @@ export class HousePackStage extends Component {
 
   private loadAssets(): void {
     const token = ++this.loadToken;
-    let pending = 1 + 3;
+    this.loadP1LoFrames();
+    let pending = 1 + 3 + 1;
     const finish = (): void => {
       pending -= 1;
       if (pending > 0 || token !== this.loadToken) return;
@@ -343,6 +577,25 @@ export class HousePackStage extends Component {
       resources.load(ROOM_ICON_PATH[type]!, SpriteFrame, (err, frame) => {
         if (!err && frame) this.roomFrames.set(type, frame);
         finish();
+      });
+    }
+    resources.load('art/room/house-overview-p1/spriteFrame', SpriteFrame, (err, frame) => {
+      if (!err && frame) this.overviewFrame = frame;
+      finish();
+    });
+  }
+
+  private loadP1LoFrames(): void {
+    if (this.p1LoLoading) return;
+    this.p1LoLoading = true;
+    for (let i = 0; i < ROOM_P1_FRAME_COUNT; i++) {
+      const nn = String(i).padStart(2, '0');
+      resources.load(`art/room/room-p1-lo-${nn}/spriteFrame`, SpriteFrame, (err, frame) => {
+        if (err || !frame) return;
+        this.p1LoFrames[i] = frame;
+        if (this.screen === 'room' && this.roomSupportsYaw && this.roomYawFrameIndex === i && this.roomBgSprite) {
+          this.roomBgSprite.spriteFrame = frame;
+        }
       });
     }
   }
@@ -462,90 +715,85 @@ export class HousePackStage extends Component {
     bgG.fill();
 
     // header
-    this.buildCircleIconButton(360 - 299, 166, 'back', () => this.showOverview());
+    this.buildCircleIconButton(56, 154, 'back', () => this.showOverview());
     this.buildPlaque(`${house.name} · 总览`, `${doneCount} / ${rooms.length} 间已点亮 · 单层平层 1F`);
-    this.buildFloorButton(720 - 61, 166);
-    this.buildPill('总览模式', 24, 218, '#FF7A2F', '#E86A20', '#FFF9EF');
-    this.buildPill(`整屋${allDone ? '已贯通' : '拼合中'} ${doneCount} / ${rooms.length}`, 720 - 24 - 138, 220, '#FFFCF5', '#E6D2B4', '#4A7160', 138);
+    this.buildFloorButton(664, 154);
+    this.buildPill('总览模式', 24, 200, '#FF7A2F', '#E86A20', '#FFF9EF');
+    this.buildPill(`整屋${allDone ? '已贯通' : '拼合中'} ${doneCount} / ${rooms.length}`, 720 - 24 - 138, 200, '#FFFCF5', '#E6D2B4', '#4A7160', 138);
 
-    // house art
-    const artNode = this.mk('HouseArt', this.screenLayer, DESIGN_W, DESIGN_H, 360, 640);
-    const artG = artNode.addComponent(Graphics);
-    const statusMap: Record<HouseRoomId, RoomOverviewStatus> = {
-      bedroom: 'locked',
-      study: 'locked',
-      living: 'locked',
-      storage: 'locked',
-    };
+    // house overview image (detailed Blender render) inside a clipped pan/zoom viewport
+    this.overviewZoom = 1;
+    this.overviewPanX = 0;
+    this.overviewPanY = 0;
+    this.overviewSpots = [];
+    this.overviewSpotHits = [];
+    const viewport = makeNode('OverviewViewport', this.screenLayer, OVERVIEW_VIEW.w, OVERVIEW_VIEW.h, OVERVIEW_VIEW.cx - 360, 640 - OVERVIEW_VIEW.cy);
+    const vg = viewport.addComponent(Graphics);
+    vg.fillColor = hexColor('#F7ECD9');
+    vg.rect(-OVERVIEW_VIEW.w / 2, -OVERVIEW_VIEW.h / 2, OVERVIEW_VIEW.w, OVERVIEW_VIEW.h);
+    vg.fill();
+    const mask = viewport.addComponent(MaskComponent);
+    mask.type = MaskComponent.Type.GRAPHICS_STENCIL;
+    const world = makeNode('OverviewWorld', viewport, OVERVIEW_IMG_W, OVERVIEW_IMG_H, 0, 0);
+    this.overviewWorld = world;
+    const imgNode = makeNode('OverviewImage', world, OVERVIEW_IMG_W, OVERVIEW_IMG_H, 0, 0);
+    const imgSprite = imgNode.addComponent(Sprite);
+    imgSprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    imgSprite.spriteFrame = this.overviewFrame;
     for (const r of rooms) {
-      const pid = ROOM_TYPE_TO_PLAN[r.roomType ?? 'bedroom'] ?? 'bedroom';
-      statusMap[pid] = this.statusOfRoom(r);
-    }
-    this.overviewAnchors = drawHouseOverview(artG, (id) => statusMap[id]);
-
-    // eye / lock hotspots
-    for (const r of rooms) {
-      const pid = ROOM_TYPE_TO_PLAN[r.roomType ?? 'bedroom'] ?? 'bedroom';
-      const anchor = this.overviewAnchors[pid];
-      if (!anchor) continue;
       const status = this.statusOfRoom(r);
-      const cx = anchor.x;
-      const cy = anchor.y - 8;
-      const spot = this.mk(`Spot_${r.id}`, this.screenLayer, 96, 120, cx, cy);
-      const g = spot.addComponent(Graphics);
-      if (status === 'locked') {
-        g.fillColor = hexColor('#FFF9EF', 235);
-        g.circle(0, 0, 36);
-        g.fill();
-        g.lineWidth = 3;
-        g.strokeColor = hexColor('#B8A48E');
-        g.circle(0, 0, 36);
-        g.stroke();
-        // simple lock
-        g.fillColor = hexColor('#8C7A6B');
-        g.roundRect(-13, -13, 26, 21, 5);
-        g.fill();
-        g.lineWidth = 4;
-        g.strokeColor = hexColor('#8C7A6B');
-        g.circle(0, 8, 9);
-        g.stroke();
-        drawRoundRect(g, -46, -74, 92, 26, 13, '#FFF9EF', 240, '#D9C5AC', 255, 1.5);
-        addLabel(spot, 'SpotLabel', r.title, 14, '#8C7A6B', 86, 20, 0, -61, { bold: true });
-        this.addTap(cx, cy, 96, 100, () => {
-          this.sfx.play('invalid', 0.5);
-          this.showToast('先点亮前面的房间，再解锁这一间');
-        });
-      } else {
-        drawRoundRect(g, -42, -42 - 5, 84, 84, 42, '#C9A97A');
-        drawRoundRect(g, -42, -42, 84, 84, 42, '#FFFCF5', 255, '#E6D2B4', 255, 3);
-        // eye / target icon
-        g.lineWidth = 3.6;
-        g.strokeColor = hexColor('#4A3020');
-        g.circle(0, 0, 19);
-        g.stroke();
-        g.lineWidth = 2.6;
-        g.strokeColor = hexColor('#4A3020');
-        g.ellipse(0, 0, 19, 11);
-        g.stroke();
-        g.fillColor = hexColor('#FF7A2F');
-        g.circle(0, 0, 7.2);
-        g.fill();
-        g.lineWidth = 2;
-        g.strokeColor = hexColor('#C45512');
-        g.circle(0, 0, 7.2);
-        g.stroke();
-        const wpx = r.title.length * 15 + 30;
-        drawRoundRect(g, -wpx / 2, -74, wpx, 26, 13, '#FFFCF5', 245, '#E6D2B4', 255, 2);
-        g.fillColor = status === 'done' ? hexColor('#6DBE73') : hexColor('#FF7A2F');
-        g.circle(-wpx / 2 + 14, -61, 4.5);
-        g.fill();
-        addLabel(spot, 'SpotLabel', r.title, 15, '#5A3B38', wpx - 12, 20, 5, -61, { bold: true });
-        this.addTap(cx, cy, 96, 112, () => this.openRoomFromOverview(r));
-      }
+      const locked = status === 'locked';
+      const spot = this.makeOverviewSpot(viewport, r, locked);
+      this.overviewSpots.push({ room: r, node: spot, locked });
     }
+    this.applyOverviewTransform();
 
     // bottom panel
     this.buildOverviewPanel(rooms, doneCount, allDone);
+  }
+
+  private makeOverviewSpot(parent: Node, room: RoomSortRoomDef, locked: boolean): Node {
+    const spot = makeNode(`Spot_${room.id}`, parent, 96, 116, 0, 0);
+    const g = spot.addComponent(Graphics);
+    if (locked) {
+      drawRoundRect(g, -36, -36 - 5, 72, 72, 36, '#D9C5AC');
+      drawRoundRect(g, -36, -36, 72, 72, 36, '#FFF9EF', 238, '#CBB8A2', 255, 2.5);
+      g.fillColor = hexColor('#8C7A6B');
+      g.roundRect(-12, -12, 24, 19, 5);
+      g.fill();
+      g.lineWidth = 4;
+      g.strokeColor = hexColor('#8C7A6B');
+      g.circle(0, 8, 8);
+      g.stroke();
+      const wpx = room.title.length * 13 + 18;
+      drawRoundRect(g, -wpx / 2, -68, wpx, 23, 11.5, '#FFF9EF', 235, '#D9C5AC', 255, 1.5);
+      addLabel(spot, 'SpotLabel', room.title, 13, '#8C7A6B', wpx - 8, 18, 0, -57, { bold: true });
+    } else {
+      drawRoundRect(g, -36, -36 - 5, 72, 72, 36, '#C9A97A');
+      drawRoundRect(g, -36, -36, 72, 72, 36, '#FFFCF5', 255, '#E6D2B4', 255, 3);
+      g.lineWidth = 3.2;
+      g.strokeColor = hexColor('#4A3020');
+      g.circle(0, 0, 16);
+      g.stroke();
+      g.lineWidth = 2.2;
+      g.strokeColor = hexColor('#4A3020');
+      g.ellipse(0, 0, 16, 9.5);
+      g.stroke();
+      g.fillColor = hexColor('#FF7A2F');
+      g.circle(0, 0, 6.4);
+      g.fill();
+      g.lineWidth = 1.8;
+      g.strokeColor = hexColor('#C45512');
+      g.circle(0, 0, 6.4);
+      g.stroke();
+      const wpx = room.title.length * 14 + 26;
+      drawRoundRect(g, -wpx / 2, -68, wpx, 24, 12, '#FFFCF5', 245, '#E6D2B4', 255, 2);
+      g.fillColor = this.isRoomDone(room.id) ? hexColor('#6DBE73') : hexColor('#FF7A2F');
+      g.circle(-wpx / 2 + 12, -56, 4.2);
+      g.fill();
+      addLabel(spot, 'SpotLabel', room.title, 14, '#5A3B38', wpx - 10, 18, 4, -56, { bold: true });
+    }
+    return spot;
   }
 
   private openRoomFromOverview(room: RoomSortRoomDef): void {
@@ -596,7 +844,7 @@ export class HousePackStage extends Component {
         ig.lineTo(x + 7, 22);
         ig.stroke();
       }
-      addLabel(info, `Pip_${i}`, r.title.slice(-2), 12, '#6B523D', 44, 16, x, -25, { bold: true });
+      addLabel(info, `Pip_${i}`, r.id === 'room-04' ? '打包' : r.title.slice(-2), 12, '#6B523D', 44, 16, x, -25, { bold: true });
     });
 
     // hint bar
@@ -682,6 +930,13 @@ export class HousePackStage extends Component {
     this.hintRing = null;
     this.itemNodes.clear();
     this.itemPositions.clear();
+    this.roomYaw = 0;
+    this.roomYawTarget = 0;
+    this.roomYawFrameIndex = Math.floor(ROOM_P1_FRAME_COUNT / 2);
+    this.roomZoom = 1;
+    this.roomPanX = 0;
+    this.roomPanY = 0;
+    this.roomSupportsYaw = room.roomType === 'bedroom';
     this.clearModal();
     this.clearNode(this.screenLayer);
     this.clearNode(this.fxLayer);
@@ -703,12 +958,12 @@ export class HousePackStage extends Component {
   private buildRoomHeader(room: RoomSortRoomDef): void {
     const house = this.houses[0]!;
     const doneCount = this.houseRooms().filter((r) => this.isRoomDone(r.id)).length;
-    this.buildCircleIconButton(61, 166, 'back', () => {
+    this.buildCircleIconButton(56, 154, 'back', () => {
       this.sfx.play('button', 0.6);
       this.showOverview();
     });
     this.buildPlaque(`第 ${room.index + 1} 间 · ${room.title}`, `${house.name} · ${doneCount} / ${this.houseRooms().length} 已点亮`);
-    this.buildFloorButton(659, 166, 'map', () => {
+    this.buildFloorButton(664, 154, 'map', () => {
       this.sfx.play('button', 0.6);
       this.showOverview();
     });
@@ -724,35 +979,35 @@ export class HousePackStage extends Component {
   }
 
   private buildPlaque(title: string, subtitle: string): void {
-    const plaque = this.mk('Plaque', this.screenLayer, 496, 86, 360, 161);
+    const plaque = this.mk('Plaque', this.screenLayer, 460, 74, 360, 154);
     const g = plaque.addComponent(Graphics);
-    drawRoundRect(g, -248, -43 - 8, 496, 86, 28, '#2B211A', 36);
-    drawRoundRect(g, -248, -43 - 4, 496, 86, 28, '#C9A97A');
-    drawRoundRect(g, -248, -43, 496, 86, 28, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
-    drawRoundRect(g, -224, 23, 448, 5, 2.5, '#FFFFFF', 220);
-    addLabel(plaque, 'PlaqueTitle', title, 30, PALETTE.ink, 460, 38, 0, 8, { bold: true, shrink: true });
-    addLabel(plaque, 'PlaqueSub', subtitle, 15, '#8C7A6B', 460, 20, 0, -19, { bold: true, shrink: true });
+    drawRoundRect(g, -230, -37 - 6, 460, 74, 24, '#2B211A', 34);
+    drawRoundRect(g, -230, -37 - 4, 460, 74, 24, '#C9A97A');
+    drawRoundRect(g, -230, -37, 460, 74, 24, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
+    drawRoundRect(g, -208, 20, 416, 4, 2, '#FFFFFF', 220);
+    addLabel(plaque, 'PlaqueTitle', title, 26, PALETTE.ink, 430, 32, 0, 7, { bold: true, shrink: true });
+    addLabel(plaque, 'PlaqueSub', subtitle, 13.5, '#8C7A6B', 430, 18, 0, -17, { bold: true, shrink: true });
   }
 
   private buildCircleIconButton(cx: number, cy: number, kind: 'back' | 'map' | 'floor', onTap: () => void): void {
-    const node = this.mk(`Circle_${kind}`, this.screenLayer, 78, 78, cx, cy);
+    const node = this.mk(`Circle_${kind}`, this.screenLayer, 72, 72, cx, cy);
     const g = node.addComponent(Graphics);
-    drawRoundRect(g, -39, -39 - 5, 78, 78, 39, '#D9B98A');
-    drawRoundRect(g, -39, -39, 78, 78, 39, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
+    drawRoundRect(g, -36, -36 - 4, 72, 72, 36, '#D9B98A');
+    drawRoundRect(g, -36, -36, 72, 72, 36, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
     if (kind === 'back') {
       g.lineWidth = 5;
       g.strokeColor = hexColor('#6B4C36');
-      g.moveTo(7, 12);
-      g.lineTo(-6, 0);
-      g.lineTo(7, -12);
+      g.moveTo(6, 11);
+      g.lineTo(-5, 0);
+      g.lineTo(6, -11);
       g.stroke();
     } else if (kind === 'map') {
-      const cells = [[-16, 4], [2, 4], [-16, -14], [2, -14]];
-      cells.forEach(([dx, dy], i) => drawRoundRect(g, dx, dy, 13, 13, 4, i === 2 ? '#FF7A2F' : i === 3 ? '#D9C7AD' : '#6DBE73'));
-      addLabel(node, 'MapLabel', '总览', 12, '#6B4C36', 70, 18, 0, -25, { bold: true });
+      const cells = [[-15, 5], [2, 5], [-15, -12], [2, -12]];
+      cells.forEach(([dx, dy], i) => drawRoundRect(g, dx, dy, 12, 12, 4, i === 2 ? '#FF7A2F' : i === 3 ? '#D9C7AD' : '#6DBE73'));
+      addLabel(node, 'MapLabel', '总览', 11, '#6B4C36', 64, 16, 0, -26, { bold: true });
     } else if (kind === 'floor') {
-      addLabel(node, 'FloorTxt', '1F', 24, '#C45512', 66, 28, 0, 8, { bold: true });
-      addLabel(node, 'FloorSub', '单层', 12, '#6B4C36', 66, 16, 0, -17, { bold: true });
+      addLabel(node, 'FloorTxt', '1F', 22, '#C45512', 62, 26, 0, 7, { bold: true });
+      addLabel(node, 'FloorSub', '单层', 11, '#6B4C36', 62, 15, 0, -17, { bold: true });
     }
     this.addTap(cx, cy, 88, 88, onTap);
   }
@@ -762,29 +1017,35 @@ export class HousePackStage extends Component {
       this.buildCircleIconButton(cx, cy, 'map', onTap);
       return;
     }
-    const node = this.mk('FloorBtn', this.screenLayer, 78, 78, cx, cy);
+    const node = this.mk('FloorBtn', this.screenLayer, 72, 72, cx, cy);
     const g = node.addComponent(Graphics);
-    drawRoundRect(g, -39, -39 - 5, 78, 78, 39, '#D9B98A');
-    drawRoundRect(g, -39, -39, 78, 78, 39, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
+    drawRoundRect(g, -36, -36 - 4, 72, 72, 36, '#D9B98A');
+    drawRoundRect(g, -36, -36, 72, 72, 36, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
     addLabel(node, 'FloorTxt', '1F', 24, '#C45512', 66, 28, 0, 8, { bold: true });
     addLabel(node, 'FloorSub', '单层', 12, '#6B4C36', 66, 16, 0, -17, { bold: true });
   }
 
   private buildRoomScene(room: RoomSortRoomDef): void {
-    const scene = makeNode('RoomScene', this.screenLayer, DESIGN_W, DESIGN_H, 0, 58);
-    scene.setScale(1.08, 1.08, 1);
+    const scene = makeNode('RoomScene', this.screenLayer, DESIGN_W, DESIGN_H, this.roomPanX, ROOM_BASE_POS_Y + this.roomPanY);
     this.roomScene = scene;
     const bg = this.mk('RoomBg', scene, 672, 760, 360, 660);
     const sp = bg.addComponent(Sprite);
     sp.sizeMode = Sprite.SizeMode.CUSTOM;
-    const frame = this.roomFrames.get(room.roomType ?? 'bedroom') ?? this.roomFrames.get('bedroom') ?? null;
-    sp.spriteFrame = frame;
+    this.roomBgSprite = sp;
+    if (this.roomSupportsYaw) {
+      const frameIdx = Math.max(0, Math.min(ROOM_P1_FRAME_COUNT - 1, this.roomYawFrameIndex));
+      sp.spriteFrame = this.p1LoFrames[frameIdx] ?? this.roomFrames.get('bedroom') ?? null;
+    } else {
+      sp.spriteFrame = this.roomFrames.get(room.roomType ?? 'bedroom') ?? this.roomFrames.get('bedroom') ?? null;
+    }
     this.itemsLayer = this.mk('RoomItems', scene, DESIGN_W, DESIGN_H, 360, 640);
-    this.computeItemPositions(room);
+    this.computeItemPositions(room, this.roomSupportsYaw ? this.roomYawFrameIndex : Math.floor(ROOM_P1_FRAME_COUNT / 2));
+    this.applyRoomTransform();
   }
 
-  private computeItemPositions(room: RoomSortRoomDef): void {
-    const baseSlots = ROOM_P1_FRAMES[Math.floor(ROOM_P1_FRAMES.length / 2)]?.slots ?? [];
+  private computeItemPositions(room: RoomSortRoomDef, frameIndex: number): void {
+    const frame = ROOM_P1_FRAMES[Math.max(0, Math.min(ROOM_P1_FRAMES.length - 1, frameIndex))] ?? ROOM_P1_FRAMES[Math.floor(ROOM_P1_FRAMES.length / 2)];
+    const baseSlots = frame?.slots ?? [];
     const fallbackSlot = { host: 'desk', x: 360, surfaceY: 640, size: 52 };
     room.items.forEach((item, index) => {
       const slot = baseSlots[item.slot ?? index % Math.max(1, baseSlots.length)] ?? fallbackSlot;
@@ -794,7 +1055,26 @@ export class HousePackStage extends Component {
       const y = slot.surfaceY - slot.size * bf + (item.dy ?? 0);
       this.itemPositions.set(item.id, { x, y, size });
     });
-    void room;
+  }
+
+  private refreshRoomYawFrame(): void {
+    if (!this.roomDef || !this.roomSupportsYaw) return;
+    const idx = Math.max(
+      0,
+      Math.min(ROOM_P1_FRAME_COUNT - 1, Math.round((this.roomYaw - ROOM_P1_YAW_MIN) / ROOM_P1_YAW_STEP)),
+    );
+    if (idx === this.roomYawFrameIndex) return;
+    this.roomYawFrameIndex = idx;
+    if (this.roomBgSprite) {
+      this.roomBgSprite.spriteFrame = this.p1LoFrames[idx] ?? this.roomFrames.get('bedroom') ?? null;
+    }
+    this.computeItemPositions(this.roomDef, idx);
+    for (const item of this.roomDef.items) {
+      const node = this.itemNodes.get(item.id);
+      const pos = this.itemPositions.get(item.id);
+      if (node && node.isValid && pos) node.setPosition(pos.x - 360, 640 - pos.y, 0);
+    }
+    this.updateHintRing();
   }
 
   private refreshRoomView(rebuildItems: boolean): void {
@@ -873,158 +1153,153 @@ export class HousePackStage extends Component {
 
   private renderBoxRow(parent: Node, def: RoomSortRoomDef, state: RoomSortState): void {
     for (const lane of [0, 1] as const) {
-      const cx = lane === 0 ? 155 : 437;
-      const card = this.mk(`BoxCard_${lane}`, parent, 270, 124, cx, 278);
+      const cx = lane === 0 ? 155 : 435;
+      const card = this.mk(`BoxCard_${lane}`, parent, 270, 96, cx, 252);
       const g = card.addComponent(Graphics);
       const slot = state.active[lane];
-      drawRoundRect(g, -135, -62 - 6, 270, 124, 24, '#2B211A', 41);
-      drawRoundRect(g, -135, -62 - 4, 270, 124, 24, '#D9B98A');
+      drawRoundRect(g, -135, -48 - 4, 270, 96, 22, '#C9A97A');
       if (slot) {
         const cat = this.categoryOf(def, slot.cat);
         const color = cat?.color ?? '#F6C2A8';
-        drawRoundRect(g, -135, -62, 270, 124, 24, '#FFFCF5', 255, '#E6D2B4', 255, 2.5);
-        drawRoundRect(g, -123, -41, 82, 82, 20, color, 255, '#785436', 51, 2);
-        // sample icon
+        drawRoundRect(g, -135, -48, 270, 96, 22, '#FFFCF5', 255, '#E6D2B4', 255, 2.4);
+        drawRoundRect(g, -125, -32, 64, 64, 17, color, 255, '#785436', 42, 2);
         const sample = cat?.sample ?? 'snack';
-        const icon = this.addItemIcon(card, sample, 58, 360, 640);
-        icon.setPosition(-82, 0, 0);
-        addLabel(card, 'BoxName', `${cat?.name ?? ''}箱`, 23, '#4A3020', 110, 30, 22, 30, { bold: true, align: 'left' });
-        addLabel(card, 'BoxCount', `${slot.count} / ${slot.target}`, 23, '#FF7A2F', 74, 30, 92, 30, { bold: true, align: 'right' });
+        const icon = this.addItemIcon(card, sample, 46, 360, 640);
+        icon.setPosition(-93, 0, 0);
+        addLabel(card, 'BoxName', `${cat?.name ?? ''}箱`, 22, '#4A3020', 84, 28, -6, 23, { bold: true, align: 'left' });
+        addLabel(card, 'BoxCount', `${slot.count} / ${slot.target}`, 22, '#FF7A2F', 56, 28, 103, 23, { bold: true, align: 'right' });
         const sub = def.items
           .filter((it) => it.cat === slot.cat)
           .slice(0, 4)
           .map((it) => this.itemName(it.sprite))
           .join(' ');
-        addLabel(card, 'BoxSub', sub, 12.5, '#8C7A6B', 154, 18, 22, 10, { bold: true, shrink: true, align: 'left' });
+        addLabel(card, 'BoxSub', sub, 11.5, '#8C7A6B', 162, 16, 36, 7, { bold: true, shrink: true, align: 'left' });
         const ratio = Math.max(0, Math.min(1, slot.count / Math.max(1, slot.target)));
-        drawRoundRect(g, -24, -14, 154, 11, 6, '#F0E2CC');
-        if (ratio > 0) drawRoundRect(g, -24, -14, 154 * ratio, 11, 6, lane === 0 ? '#F08A5C' : '#5FB59E');
-        addLabel(card, 'BoxHint', `再放 ${slot.target - slot.count} 件装满`, 12.5, '#8C7A6B', 154, 18, 22, -36, {
+        drawRoundRect(g, -49, -9, 168, 9, 4.5, '#F0E2CC');
+        if (ratio > 0) drawRoundRect(g, -49, -9, 168 * ratio, 9, 4.5, lane === 0 ? '#F08A5C' : '#5FB59E');
+        addLabel(card, 'BoxHint', `再放 ${slot.target - slot.count} 件装满`, 11.5, '#8C7A6B', 168, 16, 35, -27, {
           bold: true,
           align: 'left',
         });
       } else {
-        drawRoundRect(g, -135, -62, 270, 124, 24, '#F4EADF', 255, '#DCC8B4', 255, 2.5);
-        addLabel(card, 'BoxSealed', '本列已封箱', 23, '#8C7A6B', 230, 30, 0, 10, { bold: true });
-        addLabel(card, 'BoxSealedSub', '等待新的箱子队列', 13, '#A39280', 230, 18, 0, -18, { bold: true });
+        drawRoundRect(g, -135, -48, 270, 96, 22, '#F4EADF', 255, '#DCC8B4', 255, 2.4);
+        addLabel(card, 'BoxSealed', '本列已封箱', 22, '#8C7A6B', 230, 28, 0, 10, { bold: true });
+        addLabel(card, 'BoxSealedSub', '等待新的箱子队列', 12, '#A39280', 230, 16, 0, -16, { bold: true });
       }
     }
     // queue card
-    const q = this.mk('QueueCard', parent, 116, 124, 642, 278);
+    const q = this.mk('QueueCard', parent, 120, 96, 640, 252);
     const qg = q.addComponent(Graphics);
-    drawRoundRect(qg, -58, -62, 116, 124, 20, '#FFFCF5', 225, '#D0B28C', 255, 2);
-    addLabel(q, 'QueueTitle', '下一箱', 13, '#8C7A6B', 100, 18, 0, 44, { bold: true });
+    drawRoundRect(qg, -60, -48, 120, 96, 18, '#FFFCF5', 225, '#D0B28C', 255, 2);
+    addLabel(q, 'QueueTitle', '下一箱', 12, '#8C7A6B', 100, 16, 0, 33, { bold: true });
     const upcoming: Array<{ lane: number; box: { cat: string; target: number } }> = [];
     for (const lane of [0, 1] as const) {
       const laneDef = def.lanes[lane];
       for (let i = state.queuePos[lane] ?? 0; i < laneDef.boxes.length && upcoming.length < 2; i++) {
-        const box = laneDef.boxes[i]!;
-        upcoming.push({ lane, box });
+        upcoming.push({ lane, box: laneDef.boxes[i]! });
       }
     }
     if (upcoming.length === 0) {
-      addLabel(q, 'QueueEmpty', '暂无', 15, '#B9A58F', 100, 24, 0, 2, { bold: true });
+      addLabel(q, 'QueueEmpty', '暂无', 15, '#B9A58F', 100, 22, 0, 2, { bold: true });
     } else {
       upcoming.forEach((entry, i) => {
-        const y = 14 - i * 44;
+        const y = 9 - i * 30;
         const color = this.categoryColor(def, entry.box.cat);
-        drawRoundRect(qg, -47, y - 17, 36, 34, 11, color, 255, '#785436', 36, 1.5);
+        drawRoundRect(qg, -50, y - 13, 30, 26, 9, color, 255, '#785436', 36, 1.4);
         const sample = this.categoryOf(def, entry.box.cat)?.sample ?? 'snack';
-        const ic = this.addItemIcon(q, sample, 30, 360, 640);
-        ic.setPosition(-29, y, 0);
-        addLabel(q, `QueueItem_${i}`, `${this.categoryName(def, entry.box.cat)}×${entry.box.target}`, 12.5, '#6B4C36', 66, 18, 22, y, { bold: true });
+        const ic = this.addItemIcon(q, sample, 24, 360, 640);
+        ic.setPosition(-35, y, 0);
+        addLabel(q, `QueueItem_${i}`, `${this.categoryName(def, entry.box.cat)}×${entry.box.target}`, 11.5, '#6B4C36', 64, 18, 18, y, { bold: true });
       });
     }
-
-    void state;
   }
 
   private traySlotLayout(capacity: number): { w: number; gap: number; startX: number } {
-    if (capacity <= 5) return { w: 110, gap: 12, startX: 61 };
-    const gap = 8;
-    const w = Math.min(92, Math.floor((640 - (capacity - 1) * gap) / capacity));
+    if (capacity <= 5) return { w: 100, gap: 10, startX: 90 };
+    const gap = 7;
+    const w = Math.min(76, Math.floor((640 - (capacity - 1) * gap) / capacity));
     const total = capacity * w + (capacity - 1) * gap;
     return { w, gap, startX: (DESIGN_W - total) / 2 };
   }
 
   private traySlotCenter(index: number, capacity: number): { x: number; y: number } {
     const lay = this.traySlotLayout(capacity);
-    return { x: lay.startX + lay.w / 2 + index * (lay.w + lay.gap), y: 972 };
+    return { x: lay.startX + lay.w / 2 + index * (lay.w + lay.gap), y: 1032 };
   }
 
   private boxCardCenter(lane: number): { x: number; y: number } {
-    return { x: lane === 0 ? 155 : 437, y: 278 };
+    return { x: lane === 0 ? 155 : 435, y: 252 };
   }
 
   private renderBottomPanel(parent: Node, def: RoomSortRoomDef, state: RoomSortState): void {
-    const panel = this.mk('BottomPanel', parent, 720, 420, 360, 1070);
+    const PANEL_CY = 1111;
+    const panel = this.mk('BottomPanel', parent, 720, 338, 360, PANEL_CY);
     const g = panel.addComponent(Graphics);
-    drawRoundRect(g, -360, -210 - 5, 720, 420, 34, '#C9A97A', 89);
-    drawRoundRect(g, -360, -210, 720, 420, 34, '#FFF9EF', 255, '#EADBC4', 255, 3);
+    drawRoundRect(g, -360, -169 - 5, 720, 338, 30, '#C9A97A', 89);
+    drawRoundRect(g, -360, -169, 720, 338, 30, '#FFF9EF', 255, '#EADBC4', 255, 3);
     g.fillColor = hexColor('#FFF9EF');
-    g.rect(-360, -210, 720, 90);
+    g.rect(-360, -169, 720, 70);
     g.fill();
 
     const total = def.items.length;
     const placed = total - state.remaining.length - state.tray.length;
     const cap = state.trayCapacity;
     const warn = state.status === 'playing' && state.tray.length === cap - 1;
-    addLabel(panel, 'TrayTitle', '暂存托盘', 24, '#4A3020', 120, 32, -232, 182, { bold: true, align: 'left' });
+    addLabel(panel, 'TrayTitle', '暂存托盘', 21, '#4A3020', 112, 28, -236, 143, { bold: true, align: 'left' });
     const countText = warn ? `${state.tray.length} / ${cap} · 只剩 1 格` : `${state.tray.length} / ${cap}`;
-    const pillW = countText.length * 15 + 26;
-    drawRoundRect(g, -166, 166, pillW, 30, 15, warn ? '#FFE4D3' : '#FFEBD6', 255, warn ? '#F0A37A' : '#F3C99E', 255, 1.5);
-    addLabel(panel, 'TrayCount', countText, 15, warn ? '#B94812' : '#C45512', pillW - 8, 22, -166 + pillW / 2, 181, { bold: true });
-    addLabel(panel, 'PackedLabel', '已整理', 15.5, '#8C7A6B', 70, 24, 150, 182, { bold: true, align: 'right' });
-    drawRoundRect(g, 195, 174, 72, 9, 4.5, '#E5D7C6');
-    if (placed > 0) drawRoundRect(g, 195, 174, Math.max(8, (72 * placed) / total), 9, 4.5, '#7FB99B');
-    addLabel(panel, 'PackedNum', `${placed} / ${total}`, 16, '#4A7160', 60, 24, 300, 182, { bold: true, align: 'right' });
+    const pillW = countText.length * 13.5 + 24;
+    drawRoundRect(g, -168, 130, pillW, 26, 13, warn ? '#FFE4D3' : '#FFEBD6', 255, warn ? '#F0A37A' : '#F3C99E', 255, 1.5);
+    addLabel(panel, 'TrayCount', countText, 14, warn ? '#B94812' : '#C45512', pillW - 8, 20, -168 + pillW / 2, 143, { bold: true });
+    addLabel(panel, 'PackedLabel', '已整理', 14.5, '#8C7A6B', 66, 22, 150, 143, { bold: true, align: 'right' });
+    drawRoundRect(g, 195, 139, 72, 8, 4, '#E5D7C6');
+    if (placed > 0) drawRoundRect(g, 195, 139, Math.max(8, (72 * placed) / total), 8, 4, '#7FB99B');
+    addLabel(panel, 'PackedNum', `${placed} / ${total}`, 15, '#4A7160', 60, 22, 300, 143, { bold: true, align: 'right' });
 
     const lay = this.traySlotLayout(cap);
-    const slotH = 108;
+    const slotH = 88;
     for (let i = 0; i < cap; i++) {
       const c = this.traySlotCenter(i, cap);
-      const slot = makeNode(`TraySlot_${i}`, panel, lay.w, slotH, c.x - 360, 1070 - c.y);
+      const slot = makeNode(`TraySlot_${i}`, panel, lay.w, slotH, c.x - 360, PANEL_CY - c.y);
       const sg = slot.addComponent(Graphics);
       const isWarnSlot = warn && i === state.tray.length;
-      drawRoundRect(sg, -lay.w / 2, -slotH / 2, lay.w, slotH, 18, isWarnSlot ? '#FFF1E7' : state.tray[i] ? '#FFFDF8' : '#F6ECDF', 255, isWarnSlot ? '#F08A55' : state.tray[i] ? '#D9C2A7' : '#DCC8B4', 255, isWarnSlot ? 3 : 2);
+      drawRoundRect(sg, -lay.w / 2, -slotH / 2, lay.w, slotH, 16, isWarnSlot ? '#FFF1E7' : state.tray[i] ? '#FFFDF8' : '#F6ECDF', 255, isWarnSlot ? '#F08A55' : state.tray[i] ? '#D9C2A7' : '#DCC8B4', 255, isWarnSlot ? 3 : 2);
       if (!isWarnSlot) {
-        sg.lineWidth = 1.5;
+        sg.lineWidth = 1.4;
         sg.strokeColor = hexColor('#E2D0BD');
-        sg.roundRect(-lay.w / 2 + 6, -slotH / 2 + 6, lay.w - 12, slotH - 12, 13);
+        sg.roundRect(-lay.w / 2 + 5, -slotH / 2 + 5, lay.w - 10, slotH - 10, 12);
         sg.stroke();
       }
       const id = state.tray[i];
       if (id) {
         const item = def.items.find((it) => it.id === id);
-        const iconSize = lay.w <= 90 ? 52 : 72;
+        const iconSize = lay.w <= 90 ? 46 : 62;
         const icon = this.addItemIcon(slot, item?.sprite ?? 'snack', iconSize, 360, 640);
-        icon.setPosition(0, 6, 0);
+        icon.setPosition(0, 5, 0);
         const cat = this.categoryOf(def, item?.cat ?? '');
-        const tagW = Math.min(lay.w - 6, 76);
-        drawRoundRect(sg, -tagW / 2, -slotH / 2 - 6, tagW, 20, 10, cat?.color ?? '#FFE1A3', 255, '#6E4C30', 56, 1.2);
-        addLabel(slot, 'TrayCat', `${cat?.name ?? ''}·等箱`, 12, '#5B4435', tagW - 4, 16, 0, -slotH / 2 + 4, { bold: true, shrink: true });
+        const tagW = Math.min(lay.w - 4, 70);
+        drawRoundRect(sg, -tagW / 2, -slotH / 2 - 5, tagW, 18, 9, cat?.color ?? '#FFE1A3', 255, '#6E4C30', 56, 1.1);
+        addLabel(slot, 'TrayCat', `${cat?.name ?? ''}·等箱`, 11, '#5B4435', tagW - 4, 15, 0, -slotH / 2 + 4, { bold: true, shrink: true });
       } else if (isWarnSlot) {
         sg.fillColor = hexColor('#FF7A2F');
-        sg.circle(0, 0, 17);
+        sg.circle(0, 0, 14);
         sg.fill();
-        addLabel(slot, 'WarnMark', '!', 22, '#FFF9EF', 28, 28, 0, 0, { bold: true });
+        addLabel(slot, 'WarnMark', '!', 19, '#FFF9EF', 24, 24, 0, 0, { bold: true });
       } else {
         sg.fillColor = hexColor('#EFE1D0');
-        sg.circle(0, 0, 15);
+        sg.circle(0, 0, 13);
         sg.fill();
-        addLabel(slot, 'Plus', '+', 22, '#C3AE97', 28, 28, 0, 0, { bold: true });
+        addLabel(slot, 'Plus', '+', 19, '#C3AE97', 24, 24, 0, 0, { bold: true });
       }
     }
     const note = warn
-      ? `托盘只剩 1 格！再放错 1 件就会失败`
-      : `托盘满 ${cap} 件且无法归位时：看视频解锁 +2 格，不看直接失败`;
-    addLabel(panel, 'TrayNote', note, 14.5, warn ? '#B94812' : '#8C7A6B', 660, 22, 0, 22, { bold: true, shrink: true });
+      ? '托盘只剩 1 格！再放错 1 件就会失败'
+      : `托盘满 ${cap} 件且无法归位：看视频 +2 格，不看直接失败`;
+    addLabel(panel, 'TrayNote', note, 12.5, warn ? '#B94812' : '#8C7A6B', 640, 20, 0, 19, { bold: true, shrink: true });
 
-    // action buttons
     const undoEnabled = state.status === 'playing' && state.history.length > 0;
-    this.buildActionButton(panel, 360, 1070, 'UndoBtn', '撤销', -238, -48, 196, 88, false, () => this.onUndoTap(), 25, undoEnabled);
-    this.buildActionButton(panel, 360, 1070, 'RestartBtn', '重开', -28, -48, 196, 88, false, () => this.onRestartTap(), 25, true);
-    this.buildActionButton(panel, 360, 1070, 'HintBtn', '提示', 210, -48, 252, 88, true, () => this.onHintTap(), 25, state.status === 'playing');
+    this.buildActionButton(panel, 360, PANEL_CY, 'UndoBtn', '撤销', -210, -27, 168, 64, false, () => this.onUndoTap(), 22, undoEnabled);
+    this.buildActionButton(panel, 360, PANEL_CY, 'RestartBtn', '重开', -28, -27, 168, 64, false, () => this.onRestartTap(), 22, true);
+    this.buildActionButton(panel, 360, PANEL_CY, 'HintBtn', '提示', 182, -27, 224, 64, true, () => this.onHintTap(), 22, state.status === 'playing');
   }
 
   private buildActionButton(
@@ -1046,12 +1321,14 @@ export class HousePackStage extends Component {
     const node = makeNode(name, parent, w, h, lx, ly);
     const g = node.addComponent(Graphics);
     if (primary) {
-      drawRoundRect(g, -w / 2, -h / 2 - 5, w, h, 28, enabled ? '#C45512' : '#D3C1A9');
-      drawRoundRect(g, -w / 2, -h / 2, w, h, 28, enabled ? '#FF7A2F' : '#EDE2D2', 255, enabled ? '#E86A20' : '#D9C7AD', 255, 2.5);
+      const rad = Math.min(28, h / 2);
+      drawRoundRect(g, -w / 2, -h / 2 - 4, w, h, rad, enabled ? '#C45512' : '#D3C1A9');
+      drawRoundRect(g, -w / 2, -h / 2, w, h, rad, enabled ? '#FF7A2F' : '#EDE2D2', 255, enabled ? '#E86A20' : '#D9C7AD', 255, 2.5);
       addLabel(node, `${name}Label`, text, fontSize, enabled ? '#FFF9EF' : '#B6A590', w - 24, 32, 0, 0, { bold: true, shrink: true });
     } else {
-      drawRoundRect(g, -w / 2, -h / 2 - 5, w, h, 28, enabled ? '#D9B98A' : '#E3D2BC');
-      drawRoundRect(g, -w / 2, -h / 2, w, h, 28, enabled ? '#FFFCF5' : '#FBF4EA', 255, enabled ? '#E6D2B4' : '#EADBC4', 255, 2.5);
+      const rad = Math.min(28, h / 2);
+      drawRoundRect(g, -w / 2, -h / 2 - 4, w, h, rad, enabled ? '#D9B98A' : '#E3D2BC');
+      drawRoundRect(g, -w / 2, -h / 2, w, h, rad, enabled ? '#FFFCF5' : '#FBF4EA', 255, enabled ? '#E6D2B4' : '#EADBC4', 255, 2.5);
       addLabel(node, `${name}Label`, text, fontSize, enabled ? '#4A3020' : '#B9A58F', w - 24, 32, 0, 0, { bold: true, shrink: true });
     }
     if (enabled) {
@@ -1068,9 +1345,9 @@ export class HousePackStage extends Component {
     const def = this.roomDef;
     const state = this.state;
     if (!scene || !def || !state || state.status !== 'playing') return;
-    // RoomScene node: local position (0, 58), uniform scale 1.08 around stage centre.
-    const preLocalX = (stageX - 360) / 1.08;
-    const preLocalY = (640 - stageY - 58) / 1.08;
+    const scale = ROOM_BASE_SCALE * this.roomZoom;
+    const preLocalX = (stageX - 360 - this.roomPanX) / scale;
+    const preLocalY = (640 - stageY - (ROOM_BASE_POS_Y + this.roomPanY)) / scale;
     const px = preLocalX + 360;
     const py = 640 - preLocalY;
     const remaining = new Set(state.remaining);
@@ -1224,8 +1501,13 @@ export class HousePackStage extends Component {
   }
 
   private autoGuide(room: RoomSortRoomDef): void {
+    if (room.kind !== 'sort') return;
+    if (!this.roomSupportsYaw) {
+      this.showToast('双指缩放 · 拖动平移查看房间', 1.8);
+      return;
+    }
     // First room tutorial: gently highlight the first item that matches an active box.
-    if (room.index !== 0 || room.kind !== 'sort') return;
+    if (room.index !== 0) return;
     const def = this.roomDef;
     const state = this.state;
     if (!def || !state) return;
@@ -1233,7 +1515,7 @@ export class HousePackStage extends Component {
     if (first) {
       this.hintItemId = first.id;
       this.updateHintRing();
-      this.showToast('点击发光的物品 → 会自动飞进对应箱子', 2.2);
+      this.showToast('点发光物品入箱 · 拖动房间旋转 / 双指缩放', 2.4);
     }
   }
 
@@ -1246,6 +1528,8 @@ export class HousePackStage extends Component {
   }
 
   private buildModalBase(name: string, w: number, h: number): Node {
+    if (this.toastNode && this.toastNode.isValid) this.toastNode.destroy();
+    this.toastNode = null;
     this.clearNode(this.modalLayer);
     this.modalRegions = [];
     const dim = this.mk(`${name}Dim`, this.modalLayer, DESIGN_W, DESIGN_H, 360, 640);
@@ -1339,29 +1623,31 @@ export class HousePackStage extends Component {
       const done = i <= def.index;
       drawRoundRect(g, 126 + i * 22, 52, 17, 17, 5, done ? '#FF7A2F' : '#E7D2B2');
     }
-    this.buildModalButton(card, 'CompleteViewHouse', '查看整屋进度', 0, -60, 470, 88, true, () => {
-      this.sfx.play('button', 0.7);
-      this.clearModal();
-      this.showOverview();
-    }, 26);
-    const next = this.nextOpenRoom();
-    this.buildModalButton(
-      card,
-      'CompleteNext',
-      next ? `继续下一间 · ${next.title}` : '下一屋 · 薄荷小屋',
-      0,
-      -146,
-      420,
-      62,
-      false,
-      () => {
+    const allDone = this.houseRooms().every((r) => this.isRoomDone(r.id));
+    const next = allDone ? null : this.nextOpenRoom();
+    if (!allDone && next) {
+      this.buildModalButton(card, 'CompleteNext', `继续下一间 · ${next.title}`, 0, -60, 470, 88, true, () => {
         this.sfx.play('button', 0.7);
         this.clearModal();
-        if (next) this.openRoomFromOverview(next);
-        else this.showOverview();
-      },
-      20,
-    );
+        this.openRoomFromOverview(next);
+      }, 25);
+      this.buildModalButton(card, 'CompleteViewHouse', '查看整屋进度', 0, -146, 420, 62, false, () => {
+        this.sfx.play('button', 0.7);
+        this.clearModal();
+        this.showOverview();
+      }, 20);
+    } else {
+      this.buildModalButton(card, 'CompleteViewHouse', '查看整屋进度', 0, -60, 470, 88, true, () => {
+        this.sfx.play('button', 0.7);
+        this.clearModal();
+        this.showOverview();
+      }, 26);
+      this.buildModalButton(card, 'CompleteNext', '下一屋 · 薄荷小屋', 0, -146, 420, 62, false, () => {
+        this.sfx.play('button', 0.7);
+        this.clearModal();
+        this.showOverview();
+      }, 20);
+    }
     spawnConfetti(this.modalLayer, 0, 80, ['#FFD45A', '#F6A1A8', '#7DCBAD', '#FFB56B', '#FFF1C9']);
   }
 
@@ -1412,7 +1698,7 @@ export class HousePackStage extends Component {
       progress: this.progress.rooms,
       assetsReady: this.assetsReady,
       iconFrames: this.iconFrames.size,
-      roomFrames: [...this.roomFrames.keys()],
+      roomFrames: Array.from(this.roomFrames.keys()),
     };
   }
 

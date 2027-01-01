@@ -109,3 +109,9 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 - 微信 release：**4,038,533 B（3.85 MiB）**（余量 ≈155 KB，仍 ≤4 MiB）；抖音 release：**4,012,258 B（3.83 MiB）**；微信预览包：**4,011,369 B（3.8 MB）**；预览码：`wechat-preview-pack-qr.png` / `douyin-preview-pack-qr.png`。
 - `npm run check`：16 个测试文件 / 120 通过（1 skipped）。Web 验证首屋总览（空/1 间/全亮）、房间 1-3 点击整理、撤销/重开/提示、托盘满→看视频+2/失败模态、完成简单结算、第 4 间占位模态；截图 `docs/testing/screenshots/pack-*.png`。
 - 未完/后续：新房型 25 帧旋转集（方案 A 分包）、旋转/缩放接入新流程、第 4 间旧行李箱挑战接入、真实激励视频、真机验收；当前书房/客厅物品为 p1 槽位近似摆放。
+
+
+## W13 反馈迭代 2（2027-01-01）
+
+- 新增整屋总览渲染图 `art/room/house-overview-p1.jpg`（93,715 B）；总览支持平移/缩放（无旋转）；房间面板紧凑化（箱卡 96 高、底部面板 338 高、按钮 64 高）；卧室恢复 25 帧旋转 + 双指缩放。
+- 微信 release：**4,140,697 B（3.95 MiB）**（余量 ≈53.6KB）；抖音 release：**4,114,422 B（3.92 MiB）**；微信预览包：**4,113,489 B（3.9 MB）**；预览码 `wechat-preview-pack2-qr.png` / `douyin-preview-pack2-qr.png`。
