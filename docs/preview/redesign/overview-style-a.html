@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}
+body{margin:0;width:720px;height:1280px;overflow:hidden;background:#F7ECD9;color:#2B211A;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+.stage{position:relative;width:720px;height:1280px;overflow:hidden;background:#F7ECD9}
+.glow{position:absolute;left:40px;top:260px;width:640px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(255,241,214,.95) 0%,rgba(255,241,214,0) 72%)}
+.iconBtn{position:absolute;top:118px;width:72px;height:72px;border-radius:50%;background:#FFFCF5;border:2.5px solid #E6D2B4;box-shadow:0 5px 0 #D9B98A;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#6B4C36}
+.iconBtn.left{left:20px}.iconBtn.right{right:20px}
+.chev{width:15px;height:15px;border-left:4px solid #6B4C36;border-bottom:4px solid #6B4C36;transform:rotate(45deg);margin-left:5px;border-radius:2px}
+.floorTxt{font-size:22px;line-height:24px;font-weight:800;color:#C45512;letter-spacing:.5px}
+.iconBtn small{font-size:11px;font-weight:800;margin-top:1px;letter-spacing:1px}
+.plaque{position:absolute;top:112px;left:130px;width:460px;height:74px;z-index:20;background:#FFFCF5;border:2.5px solid #E6D2B4;border-radius:24px;box-shadow:0 6px 0 #C9A97A,inset 0 5px 0 rgba(255,255,255,.9);text-align:center;padding-top:5px}
+.plaque h1{margin:0;font-size:26px;line-height:32px;font-weight:800;letter-spacing:1px}
+.plaque p{margin:1px 0 0;font-size:13.5px;line-height:18px;font-weight:700;color:#8C7A6B;letter-spacing:1px}
+.pill{position:absolute;z-index:25;padding:5px 16px;border-radius:17px;font-size:15.5px;line-height:22px;font-weight:800;letter-spacing:.8px;color:#FFF9EF;background:#FF7A2F;border:2px solid #E86A20;box-shadow:0 4px 0 #C45512,inset 0 3px 0 rgba(255,255,255,.28)}
+.pill.overview{left:24px;top:198px}
+.pill.progress{right:24px;top:198px;background:rgba(255,252,245,.94);color:#4A7160;border-color:#E6D2B4;box-shadow:0 3px 0 rgba(201,169,122,.65)}
+.pill.progress b{color:#FF7A2F}
+.houseView{position:absolute;left:0;top:282px;width:720px;height:511px;z-index:4}
+.houseView img{width:720px;height:511px;display:block}
+.spot{position:absolute;width:96px;margin-left:-48px;margin-top:-42px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.eye{width:72px;height:72px;border-radius:50%;background:#FFFCF5;border:3px solid #E6D2B4;box-shadow:0 5px 0 #C9A97A,0 8px 16px rgba(80,50,25,.20),inset 0 4px 0 rgba(255,255,255,.9);display:flex;align-items:center;justify-content:center}
+.eye svg{width:36px;height:36px}
+.lock{width:72px;height:72px;border-radius:50%;background:rgba(255,249,239,.94);border:2.5px solid #CBB8A2;box-shadow:0 5px 0 #D9C5AC;display:flex;align-items:center;justify-content:center}
+.lock svg{width:30px;height:30px}
+.label{padding:2px 10px;border-radius:12px;background:#FFFCF5;border:2px solid #E6D2B4;box-shadow:0 2px 0 rgba(201,169,122,.7);font-size:14px;line-height:19px;font-weight:800;color:#5A3B38;white-space:nowrap}
+.label i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6DBE73;margin-right:4px;vertical-align:1px}
+.label.cur i{background:#FF7A2F}
+.label.lockLbl{color:#8C7A6B;border-color:#D9C5AC}
+.panel{position:absolute;left:0;top:900px;width:720px;height:380px;z-index:30;background:#FFF9EF;border-radius:34px 34px 0 0;border-top:3px solid #EADBC4;box-shadow:0 -5px 0 rgba(201,169,122,.35);padding:20px 24px 0}
+.pHead{display:flex;align-items:center;gap:10px;height:36px}
+.pHead h2{margin:0;font-size:25px;line-height:34px;font-weight:800;color:#4A3020;letter-spacing:.5px}
+.statePill{padding:3px 12px;border-radius:13px;font-size:14.5px;line-height:20px;font-weight:800;background:#EAF5EC;border:1.5px solid #B7DDBB;color:#3F7B4A;white-space:nowrap}
+.pHead .right{margin-left:auto;font-size:14px;font-weight:800;color:#8C7A6B}
+.btnRow{display:flex;gap:16px;margin-top:16px}
+.btn{height:68px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;white-space:nowrap}
+.btn.sec{width:160px;background:#FFFCF5;border:2.5px solid #E6D2B4;box-shadow:0 5px 0 #D9B98A,inset 0 5px 0 rgba(255,255,255,.9);color:#4A3020;font-size:21px}
+.btn.pri{flex:1;background:#FF7A2F;border:2.5px solid #E86A20;box-shadow:0 6px 0 #C45512,inset 0 5px 0 rgba(255,255,255,.30);color:#FFF9EF;font-size:23px;letter-spacing:.5px}
+.btn svg{width:24px;height:24px;flex:none}
+.panelTop{top:900px}
+</style></head><body><div class="stage">
+<div class="glow"></div>
+<div class="iconBtn left"><span class="chev"></span></div>
+<div class="plaque"><h1>草莓小屋 · 总览</h1><p>1 / 4 间已点亮 · 单层平层 1F</p></div>
+<div class="iconBtn right"><span class="floorTxt">1F</span><small>单层</small></div>
+<div class="pill overview">总览模式</div>
+<div class="pill progress">整屋拼合中 <b>1 / 4</b></div>
+<div class="houseView"><img src="file:///D:/MiniGame/docs/preview/redesign/house-overview-p1.jpg"><div class="spot" style="left:315.9px;top:155.3px"><div class="eye"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#4A3020" stroke-width="2.8" fill="#FFF6E7"/><circle cx="18" cy="18" r="4.7" fill="#FF7A2F" stroke="#C45512" stroke-width="2.2"/></svg></div><div class="label "><i></i>奶油卧室</div></div><div class="spot" style="left:530.9px;top:265.6px"><div class="eye"><svg viewBox="0 0 36 36" fill="none"><path d="M4 18c4-7 10-10 14-10s10 3 14 10c-4 7-10 10-14 10S8 25 4 18Z" stroke="#4A3020" stroke-width="2.8" fill="#FFF6E7"/><circle cx="18" cy="18" r="4.7" fill="#FF7A2F" stroke="#C45512" stroke-width="2.2"/></svg></div><div class="label cur"><i></i>奶油书房</div></div><div class="spot" style="left:401.2px;top:365.8px"><div class="lock"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="14" width="20" height="14" rx="4" fill="#8C7A6B"/><path d="M10 14v-4a6 6 0 0 1 12 0v4" stroke="#8C7A6B" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="21" r="2.2" fill="#FFF9EF"/></svg></div><div class="label lockLbl">奶油客厅</div></div><div class="spot" style="left:148.7px;top:225.5px"><div class="lock"><svg viewBox="0 0 32 32" fill="none"><rect x="6" y="14" width="20" height="14" rx="4" fill="#8C7A6B"/><path d="M10 14v-4a6 6 0 0 1 12 0v4" stroke="#8C7A6B" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="21" r="2.2" fill="#FFF9EF"/></svg></div><div class="label lockLbl">打包间</div></div></div>
+<div class="panel panelTop">
+  <div class="pHead"><h2>整屋总览</h2><span class="statePill">已点亮 1 / 4 间</span><span class="right">11.2 × 8.4m · 单层</span></div>
+  <div style="margin-top:12px;height:106px;border-radius:24px;background:#FFF1D9;border:2px solid #F0C88D;box-shadow:inset 0 4px 0 rgba(255,255,255,.55);display:flex;align-items:center;padding:0 18px;gap:16px">
+    <div style="width:176px;flex:none">
+      <div style="font-size:13.5px;font-weight:800;color:#9A7B55;letter-spacing:.5px">房屋拼合进度</div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px"><b style="font-size:30px;line-height:34px;color:#FF7A2F">1 / 4</b><span style="font-size:13.5px;font-weight:800;color:#6B4C36">间已点亮</span></div>
+      <div style="display:flex;gap:6px;margin-top:6px"><i style="width:24px;height:9px;border-radius:5px;background:#FF7A2F;display:block"></i><i style="width:24px;height:9px;border-radius:5px;background:#E7D2B2;display:block"></i><i style="width:24px;height:9px;border-radius:5px;background:#E7D2B2;display:block"></i><i style="width:24px;height:9px;border-radius:5px;background:#E7D2B2;display:block"></i></div>
+    </div>
+    <div style="width:2px;height:62px;background:#EAD0A4;border-radius:1px;flex:none"></div>
+    <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:13px;background:#FFFCF5;border:1.5px solid #CFE6D2"><span style="width:10px;height:10px;border-radius:50%;background:#6DBE73;flex:none"></span><div><b style="display:block;font-size:14px;line-height:17px;color:#4A3020">奶油卧室</b><span style="display:block;font-size:11px;line-height:14px;color:#8C7A6B;font-weight:700">4.6 × 4.2m · 已点亮</span></div></div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:13px;background:#FFFCF5;border:1.5px solid #F0B58A"><span style="width:10px;height:10px;border-radius:50%;background:#FF7A2F;flex:none"></span><div><b style="display:block;font-size:14px;line-height:17px;color:#4A3020">奶油书房</b><span style="display:block;font-size:11px;line-height:14px;color:#8C7A6B;font-weight:700">3.2 × 3.4m · 可整理</span></div></div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:13px;background:#FBF4E9;border:1.5px solid #E5D2BB;opacity:.78"><span style="width:10px;height:10px;border-radius:50%;background:#C9B6A2;flex:none"></span><div><b style="display:block;font-size:14px;line-height:17px;color:#6B4C36">奶油客厅</b><span style="display:block;font-size:11px;line-height:14px;color:#9A8775;font-weight:700">L 形 · 待解锁</span></div></div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 10px;border-radius:13px;background:#FBF4E9;border:1.5px solid #E5D2BB;opacity:.78"><span style="width:10px;height:10px;border-radius:50%;background:#C9B6A2;flex:none"></span><div><b style="display:block;font-size:14px;line-height:17px;color:#6B4C36">打包间</b><span style="display:block;font-size:11px;line-height:14px;color:#9A8775;font-weight:700">3.2 × 4.0m · 终极挑战</span></div></div>
+    </div>
+  </div>
+  <div class="btnRow"><div class="btn sec"><svg viewBox="0 0 32 32" fill="none" stroke="#4A3020" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M25 12a11 11 0 1 0 1 8"/><path d="M26 5v8h-8"/></svg>回顾</div><div class="btn pri">继续整理 · 奶油书房 <svg viewBox="0 0 32 32" fill="none" stroke="#FFF9EF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16h18M17 7l9 9-9 9"/></svg></div></div>
+</div></div></body></html>

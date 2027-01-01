@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_room as br  # noqa: E402
 
 OUT_DIR = br.ROOT / "docs/preview/redesign"
+CAMERA_YAW = 0.0
 
 
 def setup_scene(style: str):
@@ -34,7 +35,7 @@ def setup_scene(style: str):
         if coll.users == 0 or coll.name.startswith("REF_"):
             bpy.data.collections.remove(coll)
     origin = (360.0, 299.5 + 425.0 * math.cos(math.radians(36.0)))
-    cam = br.setup_camera(scene, 425.0, origin, 36.0, yaw_deg=0.0, zoom=1.0)
+    cam = br.setup_camera(scene, 425.0, origin, 36.0, yaw_deg=CAMERA_YAW, zoom=1.0)
     m = br.setup_materials(style)
     base_coll, base_root = br.make_layer("RoomBase")
     br.build_shell(m, base_coll, base_root)

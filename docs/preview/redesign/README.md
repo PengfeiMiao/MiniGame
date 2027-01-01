@@ -224,3 +224,5 @@
 - 当前运行时的单间背景仍是预览④的静态 672×760 房间图（非 §10 新户型的旋转帧集），第 4 间旧行李箱挑战为占位模态；详见 W13 §11.2。
 
 - 2027-01-01 反馈迭代 2：总览运行图改为 Blender 整屋渲染（源 `docs/preview/redesign/house-overview-p1.jpg`，脚本 `art-source/blender/storage/build_house_overview.py`），总览可平移/缩放不可旋转；运行截图更新为 `pack-overview-empty/zoomed/complete.png`、`pack-room-1/rotated/zoomed/complete.png`、`pack-room-2/trayfull/3/4-suitcase.png`。
+
+- 2027-01-01 反馈迭代 3 · **总览底部面板 3 版样式预览**：[overview-style-a.png](./overview-style-a.png)（奶油信息卡，当前默认落地）/ [overview-style-b.png](./overview-style-b.png)（四间房状态卡）/ [overview-style-c.png](./overview-style-c.png)（极简分段条+全宽主按钮）；均去掉眼睛图标说明条并修正按钮间距。源 HTML 同名；运行截图新增 `pack-room-2-rot0/rotated/rotated-zoom.png`。

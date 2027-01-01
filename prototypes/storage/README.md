@@ -91,3 +91,5 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 - **2027-01-01 首屋点击整理竖切初版**：新增 `HousePackStage.ts` + `game/house-plan.ts` + `packages/core/src/roomSort.ts` + `packages/levels/data/storage/rooms.json`（3 间点击整理 + 第 4 间旧单箱占位）；总览/聚焦眼睛按钮、5 格托盘→广告 +2（mock）/不看失败、简单结算无星级、进度 `storage.progress.v3`；微信 release **4,038,533 B（3.85MiB）**、抖音 **4,012,258 B（3.83MiB）**、微信预览包 **4,011,369 B**；预览码 `{wechat,douyin}-preview-pack-qr.png`；截图 `docs/testing/screenshots/pack-*.png`；详见 W13 §11。
 
 - **2027-01-01 反馈迭代 2**：总览换 Blender 整屋详细渲染图 `house-overview-p1.jpg` 并支持平移/缩放（无旋转）；单间面板紧凑化（箱卡 96 高、底部 338 高、按钮 64 高）；卧室恢复 25 帧旋转与双指缩放（书房/客厅暂为静态图缩放/平移）；结算弹窗优先「下一间」、全解锁优先「查看整屋」；release 微信 **4,140,697 B（3.95MiB）** / 抖音 **4,114,422 B（3.92MiB）** / 微信预览包 **4,113,489 B**；预览码 `{wechat,douyin}-preview-pack2-qr.png`；详见 W13 §11.3。
+
+- **2027-01-01 反馈迭代 3**：总览底部默认落地样式 A（信息卡+房间状态胶囊+双按钮），另附 B/C 样式预览（`docs/preview/redesign/overview-style-{a,b,c}.png`）；修正总览纵向拖动反向；书房/客厅加入 13 帧（5°）旋转帧并支持单指旋转/双指缩放；release 微信 **4,176,198 B（3.98MiB）**、抖音 **4,149,923 B（3.96MiB）**、微信预览包 **4,131,076 B**；预览码 `{wechat,douyin}-preview-pack3-qr.png`。

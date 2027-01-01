@@ -156,6 +156,8 @@ export class HousePackStage extends Component {
   private readonly rooms: RoomSortRoomDef[] = STORAGE_ROOMS;
   private iconFrames = new Map<string, SpriteFrame>();
   private roomFrames = new Map<string, SpriteFrame>();
+  private packFrames = new Map<string, Array<SpriteFrame | null>>();
+  private packFramesLoading = new Set<string>();
   private overviewFrame: SpriteFrame | null = null;
   private p1LoFrames: Array<SpriteFrame | null> = new Array(ROOM_P1_FRAME_COUNT).fill(null);
   private p1LoLoading = false;
@@ -197,6 +199,9 @@ export class HousePackStage extends Component {
   private roomPanX = 0;
   private roomPanY = 0;
   private roomSupportsYaw = false;
+  private roomYawStep = 2.5;
+  private roomFrameCount = 25;
+  private roomSlotFrameMultiplier = 1;
   private roomBgSprite: Sprite | null = null;
 
   private roomScene: Node | null = null;
@@ -327,13 +332,13 @@ export class HousePackStage extends Component {
         this.overviewZoom = Math.max(1, Math.min(3, this.pinchStartZoom * ratio));
         this.overviewPanX = this.singleStartPanX;
         this.overviewPanX = this.pinchStartPanX + (midX - this.pinchMidX);
-        this.overviewPanY = this.pinchStartPanY + (midY - this.pinchMidY);
+        this.overviewPanY = this.pinchStartPanY - (midY - this.pinchMidY);
         this.clampOverviewPan();
         this.applyOverviewTransform();
       } else if (this.screen === 'room' && this.modal === 'none') {
         this.roomZoom = Math.max(1, Math.min(2.4, this.pinchStartZoom * ratio));
         this.roomPanX = this.pinchStartPanX + (midX - this.pinchMidX);
-        this.roomPanY = this.pinchStartPanY + (midY - this.pinchMidY);
+        this.roomPanY = this.pinchStartPanY - (midY - this.pinchMidY);
         this.clampRoomPan();
         this.applyRoomTransform();
       }
@@ -346,7 +351,7 @@ export class HousePackStage extends Component {
     }
     if (this.singleMode === 'overview-pan') {
       this.overviewPanX = this.singleStartPanX + (p.x - t.startX);
-      this.overviewPanY = this.singleStartPanY + (p.y - t.startY);
+      this.overviewPanY = this.singleStartPanY - (p.y - t.startY);
       this.clampOverviewPan();
       this.applyOverviewTransform();
     } else if (this.singleMode === 'room-rotate') {
@@ -354,7 +359,7 @@ export class HousePackStage extends Component {
       this.roomYawTarget = Math.max(ROOM_P1_YAW_MIN, Math.min(ROOM_P1_YAW_MAX, this.singleStartYaw - delta));
     } else if (this.singleMode === 'room-pan') {
       this.roomPanX = this.singleStartPanX + (p.x - t.startX);
-      this.roomPanY = this.singleStartPanY + (p.y - t.startY);
+      this.roomPanY = this.singleStartPanY - (p.y - t.startY);
       this.clampRoomPan();
       this.applyRoomTransform();
     }
@@ -562,7 +567,7 @@ export class HousePackStage extends Component {
   private loadAssets(): void {
     const token = ++this.loadToken;
     this.loadP1LoFrames();
-    let pending = 1 + 3 + 1;
+    let pending = 1 + 1;
     const finish = (): void => {
       pending -= 1;
       if (pending > 0 || token !== this.loadToken) return;
@@ -573,12 +578,6 @@ export class HousePackStage extends Component {
       if (!err && base) this.buildIconFrames(base);
       finish();
     });
-    for (const type of ['bedroom', 'study', 'living']) {
-      resources.load(ROOM_ICON_PATH[type]!, SpriteFrame, (err, frame) => {
-        if (!err && frame) this.roomFrames.set(type, frame);
-        finish();
-      });
-    }
     resources.load('art/room/house-overview-p1/spriteFrame', SpriteFrame, (err, frame) => {
       if (!err && frame) this.overviewFrame = frame;
       finish();
@@ -598,6 +597,43 @@ export class HousePackStage extends Component {
         }
       });
     }
+  }
+
+  private loadPackRoomFrames(type: string): void {
+    if (this.packFrames.has(type) || this.packFramesLoading.has(type)) return;
+    this.packFramesLoading.add(type);
+    const frames: Array<SpriteFrame | null> = new Array(13).fill(null);
+    this.packFrames.set(type, frames);
+    for (let i = 0; i < 13; i++) {
+      const nn = String(i).padStart(2, '0');
+      resources.load(`art/room/room-pack-${type}-${nn}/spriteFrame`, SpriteFrame, (err, frame) => {
+        if (err || !frame) return;
+        frames[i] = frame;
+        if (
+          this.screen === 'room' &&
+          this.roomDef?.roomType === type &&
+          this.roomSupportsYaw &&
+          this.roomYawFrameIndex === i &&
+          this.roomBgSprite
+        ) {
+          this.roomBgSprite.spriteFrame = frame;
+        }
+      });
+    }
+  }
+
+  private roomFrameSpriteFor(room: RoomSortRoomDef, idx: number): SpriteFrame | null {
+    if ((room.roomType ?? 'bedroom') === 'bedroom') {
+      return this.p1LoFrames[idx] ?? this.p1LoFrames[Math.floor(ROOM_P1_FRAME_COUNT / 2)] ?? null;
+    }
+    const frames = this.packFrames.get(room.roomType ?? 'study');
+    if (!frames) return null;
+    if (frames[idx]) return frames[idx]!;
+    for (let d = 1; d < 13; d++) {
+      if (idx - d >= 0 && frames[idx - d]) return frames[idx - d]!;
+      if (idx + d < 13 && frames[idx + d]) return frames[idx + d]!;
+    }
+    return null;
   }
 
   private buildIconFrames(base: SpriteFrame): void {
@@ -812,70 +848,71 @@ export class HousePackStage extends Component {
   }
 
   private buildOverviewPanel(rooms: RoomSortRoomDef[], doneCount: number, allDone: boolean): void {
-    const panel = this.mk('OverviewPanel', this.screenLayer, 720, 410, 360, 1075);
+    const PANEL_CY = 1090;
+    const panel = this.mk('OverviewPanel', this.screenLayer, 720, 380, 360, PANEL_CY);
     const g = panel.addComponent(Graphics);
-    drawRoundRect(g, -360, -205, 720, 410, 34, '#FFF9EF', 255, '#EADBC4', 255, 3);
+    drawRoundRect(g, -360, -190 - 5, 720, 380, 34, '#C9A97A', 89);
+    drawRoundRect(g, -360, -190, 720, 380, 34, '#FFF9EF', 255, '#EADBC4', 255, 3);
     g.fillColor = hexColor('#FFF9EF');
-    g.rect(-360, -205, 720, 60);
+    g.rect(-360, -190, 720, 80);
     g.fill();
-    addLabel(panel, 'OverviewTitle', '整屋总览', 25, '#4A3020', 160, 34, -230, 174, { bold: true, align: 'left' });
-    const stateText = allDone ? '已贯通 · 4 / 4 间已点亮' : `拼合中 · ${doneCount} / 4 间已点亮`;
-    drawRoundRect(g, -140, 158, 214, 30, 15, '#EAF5EC', 255, '#B7DDBB', 255, 1.5);
-    addLabel(panel, 'OverviewState', stateText, 14, '#3F7B4A', 204, 22, -33, 173, { bold: true });
-    addLabel(panel, 'OverviewSize', '11.2 × 8.4m 单层', 16, '#8C7A6B', 170, 24, 250, 174, { bold: true, align: 'right' });
 
-    // info card
-    const info = makeNode('OverviewInfo', panel, 668, 84, 0, 99);
-    const ig = info.addComponent(Graphics);
-    drawRoundRect(ig, -334, -42, 668, 84, 22, '#FFF1D9', 255, '#F0C88D', 255, 2);
-    addLabel(info, 'OverviewBig', allDone ? '完整平层' : '房间拼合', 22, '#5A3B28', 128, 30, -232, 0, { bold: true });
-    addLabel(info, 'OverviewDesc', '卧室 4.6×4.2 · 书房 3.2×3.4\n客厅 L 形 · 打包间 3.2×4.0', 13.5, '#7A5A3C', 240, 42, -36, 0, { bold: true, align: 'left' });
-    // pips
-    const pipX = 142;
-    rooms.forEach((r, i) => {
-      const x = pipX + i * 38;
+    addLabel(panel, 'OverviewTitle', '整屋总览', 25, '#4A3020', 112, 34, -236, 160, { bold: true, align: 'left' });
+    const stateText = '已点亮 ' + doneCount + ' / ' + rooms.length + ' 间';
+    const pillW = stateText.length * 14 + 26;
+    drawRoundRect(g, -114, 147, pillW, 26, 13, '#EAF5EC', 255, '#B7DDBB', 255, 1.5);
+    addLabel(panel, 'OverviewState', stateText, 14, '#3F7B4A', pillW - 8, 20, -114 + pillW / 2, 160, { bold: true });
+    addLabel(panel, 'OverviewSize', '11.2 × 8.4m · 单层', 13.5, '#8C7A6B', 150, 22, 258, 160, { bold: true, align: 'right' });
+
+    const card = makeNode('OverviewInfo', panel, 672, 106, 0, 87);
+    const cg = card.addComponent(Graphics);
+    drawRoundRect(cg, -336, -53, 672, 106, 24, '#FFF1D9', 255, '#F0C88D', 255, 2);
+    drawRoundRect(cg, -334, 44, 668, 5, 2.5, '#FFFFFF', 75);
+    addLabel(card, 'PuzzleLabel', '房屋拼合进度', 13, '#9A7B55', 170, 18, -230, 27, { bold: true, align: 'left' });
+    addLabel(card, 'PuzzleCount', doneCount + ' / ' + rooms.length, 29, '#FF7A2F', 90, 34, -272, 1, { bold: true, align: 'left' });
+    addLabel(card, 'PuzzleUnit', '间已点亮', 13, '#6B4C36', 72, 18, -185, -3, { bold: true, align: 'left' });
+    for (let i = 0; i < rooms.length; i++) {
+      drawRoundRect(cg, -312 + i * 30, -34, 24, 9, 4.5, this.isRoomDone(rooms[i]!.id) ? '#FF7A2F' : '#E7D2B2');
+    }
+    drawRoundRect(cg, -112, -32, 2, 62, 1, '#EAD0A4');
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i]!;
       const done = this.isRoomDone(r.id);
-      drawRoundRect(ig, x - 15, 6, 30, 22, 7, done ? '#6DBE73' : '#E7D2B2', 255, done ? '#4A9350' : '#D3BA98', 255, 1.5);
-      if (done) {
-        ig.lineWidth = 2.6;
-        ig.strokeColor = hexColor('#FFFCF5');
-        ig.moveTo(x - 6, 17);
-        ig.lineTo(x - 1, 12);
-        ig.lineTo(x + 7, 22);
-        ig.stroke();
-      }
-      addLabel(info, `Pip_${i}`, r.id === 'room-04' ? '打包' : r.title.slice(-2), 12, '#6B523D', 44, 16, x, -25, { bold: true });
-    });
+      const unlocked = this.roomUnlocked(r);
+      const rt = r.roomType ?? 'bedroom';
+      const sizeText = rt === 'bedroom' ? '4.6 × 4.2m' : rt === 'study' ? '3.2 × 3.4m' : rt === 'living' ? 'L 形大空间' : '3.2 × 4.0m';
+      const state: 'done' | 'current' | 'locked' = done ? 'done' : unlocked ? 'current' : 'locked';
+      const note = done ? '已点亮' : unlocked ? (rt === 'storage' ? '终极挑战' : '可整理') : rt === 'storage' ? '终极挑战' : '待解锁';
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const chip = makeNode('RoomChip_' + i, card, 198, 42, 4 + col * 210, 21 - row * 48);
+      const chg = chip.addComponent(Graphics);
+      const border = state === 'done' ? '#CFE6D2' : state === 'current' ? '#F0B58A' : '#E5D2BB';
+      const fill = state === 'locked' ? '#FBF4E9' : '#FFFCF5';
+      drawRoundRect(chg, -99, -21, 198, 42, 13, fill, 255, border, 255, 1.6);
+      const dot = state === 'done' ? '#6DBE73' : state === 'current' ? '#FF7A2F' : '#C9B6A2';
+      chg.fillColor = hexColor(dot, state === 'locked' ? 170 : 255);
+      chg.circle(-84, 2, 4.6);
+      chg.fill();
+      addLabel(chip, 'ChipName_' + i, r.title, 14, state === 'locked' ? '#7B6553' : '#4A3020', 110, 18, 6, 9, { bold: true, align: 'left' });
+      addLabel(chip, 'ChipSub_' + i, sizeText + ' · ' + note, 10.5, state === 'locked' ? '#9A8775' : '#8C7A6B', 172, 15, 6, -10, { bold: true, align: 'left', shrink: true });
+    }
 
-    // hint bar
-    const hint = makeNode('OverviewHint', panel, 628, 48, 0, 24);
-    const hg = hint.addComponent(Graphics);
-    drawRoundRect(hg, -314, -24 - 4, 628, 48, 24, '#2B211A', 46);
-    drawRoundRect(hg, -314, -24, 628, 48, 24, '#4A3020', 255, '#3B2517', 255, 2);
-    hg.lineWidth = 2.8;
-    hg.strokeColor = hexColor('#FFC36B');
-    hg.circle(-270, 0, 12);
-    hg.stroke();
-    hg.fillColor = hexColor('#FFC36B');
-    hg.circle(-270, 0, 4.2);
-    hg.fill();
-    addLabel(hint, 'OverviewHintLabel', '点击任意房间的眼睛图标 → 聚焦只看这一间', 17, '#FFF9EF', 560, 28, 20, 0, { bold: true });
-
-    // actions
     const target = this.nextOpenRoom();
-    const primaryText = allDone ? '下一屋 · 薄荷小屋' : target ? `继续整理 · ${target.title}` : '查看整屋';
-    this.buildActionButton(panel, 360, 1075, 'OverviewReplay', '回顾', -238, -48, 220, 88, false, () => {
+    const primaryText = allDone ? '下一屋 · 薄荷小屋' : target ? '继续整理 · ' + target.title : '查看整屋';
+    this.buildActionButton(panel, 360, PANEL_CY, 'OverviewReplay', '回顾', -256, -14, 160, 72, false, () => {
       this.sfx.play('button', 0.7);
-      this.showToast('首屋 4 间已完成，可点击眼睛进入任意房间');
+      this.showToast('已回到总览，点击房间眼睛图标可进入任意已点亮房间');
     }, 21);
-    this.buildActionButton(panel, 360, 1075, 'OverviewPrimary', primaryText, 77, -48, 438, 88, true, () => {
+    this.buildActionButton(panel, 360, PANEL_CY, 'OverviewPrimary', primaryText, 88, -14, 496, 72, true, () => {
       this.sfx.play('button', 0.7);
       if (allDone) {
         this.showToast('薄荷小屋将在后续版本开放');
       } else if (target) {
         this.openRoomFromOverview(target);
       }
-    }, 24);
+    }, 23);
+    addLabel(panel, 'OverviewHintText', '拖动平移 · 双指缩放查看整屋', 12.5, '#9A8775', 640, 18, 0, -120, { bold: true });
   }
 
   private showSuitcaseModal(room: RoomSortRoomDef): void {
@@ -932,11 +969,17 @@ export class HousePackStage extends Component {
     this.itemPositions.clear();
     this.roomYaw = 0;
     this.roomYawTarget = 0;
-    this.roomYawFrameIndex = Math.floor(ROOM_P1_FRAME_COUNT / 2);
+    this.roomYawFrameIndex = 12;
     this.roomZoom = 1;
     this.roomPanX = 0;
     this.roomPanY = 0;
-    this.roomSupportsYaw = room.roomType === 'bedroom';
+    this.roomSupportsYaw = room.kind === 'sort';
+    const isBedroom = (room.roomType ?? 'bedroom') === 'bedroom';
+    this.roomYawStep = isBedroom ? ROOM_P1_YAW_STEP : 5;
+    this.roomFrameCount = isBedroom ? ROOM_P1_FRAME_COUNT : 13;
+    this.roomSlotFrameMultiplier = isBedroom ? 1 : 2;
+    this.roomYawFrameIndex = Math.floor(this.roomFrameCount / 2);
+    if (!isBedroom) this.loadPackRoomFrames(room.roomType ?? 'study');
     this.clearModal();
     this.clearNode(this.screenLayer);
     this.clearNode(this.fxLayer);
@@ -1032,14 +1075,10 @@ export class HousePackStage extends Component {
     const sp = bg.addComponent(Sprite);
     sp.sizeMode = Sprite.SizeMode.CUSTOM;
     this.roomBgSprite = sp;
-    if (this.roomSupportsYaw) {
-      const frameIdx = Math.max(0, Math.min(ROOM_P1_FRAME_COUNT - 1, this.roomYawFrameIndex));
-      sp.spriteFrame = this.p1LoFrames[frameIdx] ?? this.roomFrames.get('bedroom') ?? null;
-    } else {
-      sp.spriteFrame = this.roomFrames.get(room.roomType ?? 'bedroom') ?? this.roomFrames.get('bedroom') ?? null;
-    }
+    const frameIdx = Math.max(0, Math.min(this.roomFrameCount - 1, this.roomYawFrameIndex));
+    sp.spriteFrame = this.roomFrameSpriteFor(room, frameIdx);
     this.itemsLayer = this.mk('RoomItems', scene, DESIGN_W, DESIGN_H, 360, 640);
-    this.computeItemPositions(room, this.roomSupportsYaw ? this.roomYawFrameIndex : Math.floor(ROOM_P1_FRAME_COUNT / 2));
+    this.computeItemPositions(room, Math.min(ROOM_P1_FRAME_COUNT - 1, frameIdx * this.roomSlotFrameMultiplier));
     this.applyRoomTransform();
   }
 
@@ -1061,14 +1100,14 @@ export class HousePackStage extends Component {
     if (!this.roomDef || !this.roomSupportsYaw) return;
     const idx = Math.max(
       0,
-      Math.min(ROOM_P1_FRAME_COUNT - 1, Math.round((this.roomYaw - ROOM_P1_YAW_MIN) / ROOM_P1_YAW_STEP)),
+      Math.min(this.roomFrameCount - 1, Math.round((this.roomYaw - ROOM_P1_YAW_MIN) / this.roomYawStep)),
     );
     if (idx === this.roomYawFrameIndex) return;
     this.roomYawFrameIndex = idx;
     if (this.roomBgSprite) {
-      this.roomBgSprite.spriteFrame = this.p1LoFrames[idx] ?? this.roomFrames.get('bedroom') ?? null;
+      this.roomBgSprite.spriteFrame = this.roomFrameSpriteFor(this.roomDef, idx);
     }
-    this.computeItemPositions(this.roomDef, idx);
+    this.computeItemPositions(this.roomDef, Math.min(ROOM_P1_FRAME_COUNT - 1, idx * this.roomSlotFrameMultiplier));
     for (const item of this.roomDef.items) {
       const node = this.itemNodes.get(item.id);
       const pos = this.itemPositions.get(item.id);
@@ -1502,12 +1541,11 @@ export class HousePackStage extends Component {
 
   private autoGuide(room: RoomSortRoomDef): void {
     if (room.kind !== 'sort') return;
-    if (!this.roomSupportsYaw) {
-      this.showToast('双指缩放 · 拖动平移查看房间', 1.8);
+    // First room tutorial: gently highlight the first item that matches an active box.
+    if (room.index !== 0) {
+      this.showToast('拖动房间旋转 · 双指缩放查看房间', 1.8);
       return;
     }
-    // First room tutorial: gently highlight the first item that matches an active box.
-    if (room.index !== 0) return;
     const def = this.roomDef;
     const state = this.state;
     if (!def || !state) return;
