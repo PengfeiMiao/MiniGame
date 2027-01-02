@@ -1,6 +1,6 @@
 ﻿#!/usr/bin/env python3
-"""Render rotation frames + per-yaw slots + occlusion proxy passes for the non-bedroom
-pack room variants (study / living).
+"""Render rotation frames + per-yaw slots for the non-bedroom pack room variants
+(study / living).
 
 This is the single source of truth for adding a new pack room layout. For every yaw it:
   1. builds the variant through build_room_variants.build_variant_scene(),
@@ -8,28 +8,27 @@ This is the single source of truth for adding a new pack room layout. For every 
      canvas (the yaw!=0 pivot drift bug happened when render aspect was set after camera
      setup -- never remove this guard),
   3. projects that variant's OWN slots (build_room_variants.variant_slots) to screen,
-  4. renders the 720x1280 RGBA room frame,
-  5. renders the magenta occluder proxy pass (build_room_occluders.render_proxy_pass).
+  4. renders the 720x1280 RGBA room frame.
+
+Occluder polygons are built separately from real room depth by build_room_occluders.py
+(--room study|living|p1), then encoded by encode_pack_room_occluders.mjs.
 
 Outputs (art-source/renders/storage/room/):
   packframes/{variant}-00..24.png            room frames (720x1280, transparent bg)
-  pack_occ_{variant}/occ_proxy_00..24.png    occluder proxy passes
-  pack_occ_{variant}/occ_proxy_00..24.json   slot proxy rect metadata
   pack_slots_{variant}.json                  25 camera/slot keyframes
 
 Run from project root:
   blender -b -P art-source/blender/storage/render_pack_frames.py
   powershell -NoProfile -ExecutionPolicy Bypass -File art-source/blender/storage/crop_pack_frames.ps1
   node art-source/blender/storage/gen_room_pack_data.mjs
-  blender -b -P art-source/blender/storage/extract_room_occluders.py -- --variant study
-  blender -b -P art-source/blender/storage/extract_room_occluders.py -- --variant living
+  blender -b -P art-source/blender/storage/build_room_occluders.py -- --room study
+  blender -b -P art-source/blender/storage/build_room_occluders.py -- --room living
   node art-source/blender/storage/encode_pack_room_occluders.mjs
   npm run check
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import sys
 from pathlib import Path
@@ -42,7 +41,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
 import build_room as br  # noqa: E402
-import build_room_occluders as bo  # noqa: E402
 import build_room_variants as bv  # noqa: E402
 
 OUT_ROOT = ROOT / "art-source/renders/storage/room"
@@ -78,14 +76,8 @@ def configure_room_render(scene, style: str):
 
 
 def main():
-    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--occluders-only", action="store_true", help="re-render only the occluder proxy passes (reuse existing room frames)")
-    args = ap.parse_args(argv)
     OUT_FRAMES.mkdir(parents=True, exist_ok=True)
     for variant, style in STYLES.items():
-        out_occ = OUT_ROOT / f"pack_occ_{variant}"
-        out_occ.mkdir(parents=True, exist_ok=True)
         slots = bv.variant_slots(variant)
         frames = []
         for i, yaw in enumerate(YAWS):
@@ -125,14 +117,10 @@ def main():
                 }
             )
 
-            if not args.occluders_only:
-                configure_room_render(scene, style)
-                scene.render.filepath = str(OUT_FRAMES / f"{variant}-{i:02d}.png")
-                bpy.ops.render.render(write_still=True)
-                print(f"[packframe] {variant} {i} yaw={yaw:.1f} pivot={pivot}")
-
-            # Occluder proxy pass uses the exact same scene/camera/slots.
-            bo.render_proxy_pass(scene, cam, slots, out_occ, i, yaw, style=style, samples=8, scale=1)
+            configure_room_render(scene, style)
+            scene.render.filepath = str(OUT_FRAMES / f"{variant}-{i:02d}.png")
+            bpy.ops.render.render(write_still=True)
+            print(f"[packframe] {variant} {i} yaw={yaw:.1f} pivot={pivot}")
 
         (OUT_ROOT / f"pack_slots_{variant}.json").write_text(
             json.dumps({"variant": variant, "pivot": list(PIVOT_PX), "frames": frames}, ensure_ascii=False),

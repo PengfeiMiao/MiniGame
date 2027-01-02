@@ -51,11 +51,12 @@ description: 本项目美术/音频资产的完成度门槛与生产管线（先
 
 - **相机轴心**：720×1280 必须写在 `setup_camera()` 之前（yaw≠0 轨道分支依赖场景宽高比）；用 `render_pack_frames.py` 渲染，脚本逐帧断言 pivot 恒为 `(360.00, 665.25)`，不要绕过或删除该断言。
 - **独立槽位**：每个新房间布局必须在 `build_room_variants.variant_slots()` 声明自己的 14 个逻辑槽位（不能复用 p1 卧室槽位）；家具/装饰改动后同步重算槽位并重渲对应帧。
-- **前景遮挡**：每个房型必须产出 25 帧品红代理 pass → `occ_polys.json` → `room-pack-occluders.ts`；运行时 `HousePackStage` 前景层重绘当前帧，物品在家具前景之下。缺遮挡 = 穿模，不得交付。
-- **管线命令**：`render_pack_frames.py → crop_pack_frames.ps1 → gen_room_pack_data.mjs → extract_room_occluders.py -- --variant <type> → encode_pack_room_occluders.mjs → npm run check`。
-- **自动门禁**：`packages/art/test/storage-room-packs.test.ts` 校验 25 帧 / 25 槽位帧 / 25 遮罩帧 / 运行时 TS 覆盖；新增 roomType 缺任何一项即失败。
+- **前景遮挡**：每个房型必须用 `build_room_occluders.py -- --room <p1|study|living>` 从**真实房间深度**生成**逐槽位**遮挡多边形（`occ_polys.json` → `room-pack-occluders.ts` / `room-p1-occluders.ts`）。禁止再用单次品红代理 DepthBuffer 同时画所有槽位：会自遮挡宿主家具（如茶几/边几台面被自己的槽位代理盖住，柜子物品穿模到桌面上）。缺遮挡 = 穿模，不得交付。
+- **管线命令**：`render_pack_frames.py → crop_pack_frames.ps1 → gen_room_pack_data.mjs → build_room_occluders.py -- --room study|living|p1 → encode_pack_room_occluders.mjs / encode_room_occluders.mjs → npm run check`。
+- **自动门禁**：`packages/art/test/storage-room-packs.test.ts` 校验 25 帧 / 25 槽位帧 / 25 帧 × 14 槽位遮挡掩码 / 运行时 TS 覆盖；新增 roomType 缺任何一项即失败。
+- **两层物品遮挡**：`HousePackStage` 中衣柜等后层槽位物品放在全局前景 Mask 之下；桌/边几/沙发/椅/床等宿主物品放在前景 Mask 之上，并各自用**倒置 Stencil Mask（该槽位自己的遮挡多边形）**裁剪，这样茶几/边几台面既挡住后方柜子物品，又不会盖住自己台面上的杯子。物品自身接触垫/偏移 dx,dy 也属于遮挡代理体积范围。
 - **叠化遮挡**：A/B 帧前景遮挡叠化不得把两个 Mask 分别设 opacity=(1-t)/t（重叠区会漏出 `t(1-t)` 的物品鬼影，实测落地灯被身后物品穿透）；必须用两帧遮挡多边形的**并集** Mask：A 帧整幅不透明 + B 帧 `opacity=t`，精确复现背景叠化；静止时退回单帧 Mask。
-- **代理尺寸**：遮挡代理矩形/体积按运行时实际图标尺寸（衣柜槽绘制 44px、其余 56px + 接触垫）留边（当前 TOP=1.02 / BOTTOM=0.62 / SIDE=0.62 × slot.size）；不要直接等于标定槽位尺寸 36/52，否则图标边缘会从家具前景露出。
+- **代理尺寸**：遮挡代理体积按运行时实际图标尺寸（衣柜槽绘制 44px、其余 56px + 接触垫 + 物品 dx/dy 最大 12px 偏移）留边（当前 TOP=1.02 / BOTTOM=1.06 / SIDE=0.90 × slot.size）；不要直接等于标定槽位尺寸 36/52，否则图标/阴影边缘会从家具前景露出或残留浮空影子。
 
 ## 资产台账（必须落地）
 

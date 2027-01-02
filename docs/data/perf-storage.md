@@ -150,3 +150,10 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 - 根因：A/B 前景遮罩分别 `opacity=(1-t)/t` 导致重叠区残留 `t(1-t)` 物品鬼影；代理矩形小于运行时 44/56px 图标与接触垫。
 - 修复：叠化改用两帧遮挡多边形**并集 Mask**（A 整幅不透明 + B `opacity=t`）；代理系数扩大为 TOP=1.02 / BOTTOM=0.62 / SIDE=0.62 并重提取三房型遮罩。
 - `room-pack-occluders.ts` 55,908 B、`room-p1-occluders.ts` 49,553 B；微信 release **4,046,959 B（3.86 MiB）**（余量 ≈147KB）、抖音 **4,020,684 B（3.83 MiB）**、微信预览包 **4,018,427 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack8-qr.png`。
+
+## W13 深度逐槽位遮挡重构（2027-01-02 客厅边几穿模最终修复）
+
+- 根因：单次品红代理把有槽位的茶几/边几台面盖住导致自遮挡；全局前景 Mask 又无法区分“台面挡书架物品”与“台面不挡自己的杯子”。
+- 修复：`build_room_occluders.py` 改用房间深度图 + 解析代理体积求交，逐槽位输出 25 帧遮挡掩码；`HousePackStage` 前景物品改用倒置 Stencil Mask（按自己槽位裁剪），后层物品留在全局前景 Mask 之下；p1 遮挡统一为 25 帧 2.5°。
+- 遮挡数据：`room-p1-occluders.ts` **15,134 B**（432 多边形 / 3274 点）、`room-pack-occluders.ts` **25,250 B**（书房 462/3395、客厅 361/2543）。
+- 微信 release **3,985,642 B（3.80 MiB）**（余量 ≈208KB）、抖音 **3,959,367 B（3.78 MiB）**、微信预览包 **3,958,657 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack9-qr.png`。

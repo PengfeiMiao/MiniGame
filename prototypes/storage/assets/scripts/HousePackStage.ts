@@ -225,12 +225,16 @@ export class HousePackStage extends Component {
 
   private roomScene: Node | null = null;
   private itemsLayer: Node | null = null;
+  private frontItemsLayer: Node | null = null;
   private hudLayer: Node | null = null;
   private hintRing: Node | null = null;
   private hintItemId: string | null = null;
   private toastNode: Node | null = null;
   private itemPositions = new Map<string, ItemPos>();
   private itemNodes = new Map<string, Node>();
+  private itemSlotIndices = new Map<string, number>();
+  private itemFrontRoots = new Map<string, { root: Node; g: Graphics; mask: MaskComponent; visual: Node }>();
+  private frontItemMasksBuiltKey = -1;
 
   protected onLoad(): void {
     this.canvasTransform = this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
@@ -985,6 +989,9 @@ export class HousePackStage extends Component {
     this.hintItemId = null;
     this.hintRing = null;
     this.itemNodes.clear();
+    this.itemFrontRoots.clear();
+    this.itemSlotIndices.clear();
+    this.frontItemMasksBuiltKey = -1;
     this.itemPositions.clear();
     this.roomYaw = 0;
     this.roomYawTarget = 0;
@@ -1115,6 +1122,8 @@ export class HousePackStage extends Component {
     this.roomFrontBuiltA = -1;
     this.roomFrontBuiltB = -1;
     frontB.node.active = false;
+    this.frontItemsLayer = makeNode('RoomFrontItems', scene, DESIGN_W, DESIGN_H, 0, 0);
+    this.frontItemMasksBuiltKey = -1;
     this.applyRoomTransform();
     this.applyRoomRotationFrame();
   }
@@ -1145,18 +1154,59 @@ export class HousePackStage extends Component {
     return (ROOM_PACK_SLOT_FRAMES[type] as unknown as PackSlotFrame[] | undefined) ?? (ROOM_P1_FRAMES as unknown as PackSlotFrame[]);
   }
 
-  private roomOccluderPolys(room: RoomSortRoomDef, frameIndex: number): Array<Float32Array> | null {
+  private roomOccluderSlots(room: RoomSortRoomDef, frameIndex: number): Array<Array<Float32Array>> | null {
     const type = room.roomType ?? 'bedroom';
     if (type === 'bedroom') {
       const frames = roomP1Occluders();
-      // p1 occluders were extracted for 49 yaw frames (1.25 deg); runtime uses 25 frames (2.5 deg).
-      const occIndex = Math.max(0, Math.min(frames.length - 1, frameIndex * 2));
-      return frames[occIndex] ?? [];
+      return frames[Math.max(0, Math.min(frames.length - 1, frameIndex))] ?? null;
     }
     const frames = roomPackOccluders(type);
     if (!frames) return null;
-    const idx = Math.max(0, Math.min(frames.length - 1, frameIndex));
-    return frames[idx] ?? [];
+    return frames[Math.max(0, Math.min(frames.length - 1, frameIndex))] ?? null;
+  }
+
+  private flattenOccluderSlots(slots: Array<Array<Float32Array>> | null): Array<Float32Array> {
+    const out: Array<Float32Array> = [];
+    if (!slots) return out;
+    for (const polys of slots) {
+      for (const poly of polys) out.push(poly);
+    }
+    return out;
+  }
+
+  private roomOccluderPolys(room: RoomSortRoomDef, frameIndex: number): Array<Float32Array> | null {
+    const slots = this.roomOccluderSlots(room, frameIndex);
+    if (!slots) return null;
+    return this.flattenOccluderSlots(slots);
+  }
+
+  private roomSlotOccluderPolys(room: RoomSortRoomDef, frameIndex: number, slotIndex: number): Array<Float32Array> {
+    const slots = this.roomOccluderSlots(room, frameIndex);
+    return slots?.[slotIndex] ?? [];
+  }
+
+  private syncFrontItemMasks(def: RoomSortRoomDef, i0: number, i1: number, t: number): void {
+    const cross = i1 !== i0 && t > 0.002;
+    const builtKey = cross ? i0 * 100 + i1 : i0 * 100 + 99;
+    if (this.frontItemMasksBuiltKey === builtKey) return;
+    this.frontItemMasksBuiltKey = builtKey;
+    for (const [itemId, entry] of this.itemFrontRoots) {
+      const slotIndex = this.itemSlotIndices.get(itemId) ?? 0;
+      const groups: Array<Array<Float32Array>> = [];
+      const p0 = this.roomSlotOccluderPolys(def, i0, slotIndex);
+      if (p0.length > 0) groups.push(p0);
+      if (cross) {
+        const p1 = this.roomSlotOccluderPolys(def, i1, slotIndex);
+        if (p1.length > 0) groups.push(p1);
+      }
+      if (groups.length > 0) {
+        entry.mask.enabled = true;
+        this.drawRoomFrontMask(entry.g, groups);
+      } else {
+        entry.mask.enabled = false;
+        entry.g.clear();
+      }
+    }
   }
 
   private drawRoomFrontMask(g: Graphics, groups: Array<Array<Float32Array>>): void {
@@ -1268,7 +1318,10 @@ export class HousePackStage extends Component {
     for (const item of def.items) {
       const node = this.itemNodes.get(item.id);
       const pos = this.itemPositions.get(item.id);
-      if (node && node.isValid && pos) node.setPosition(pos.x - 360, 640 - pos.y, 0);
+      if (node && node.isValid && pos) {
+        if (this.itemFrontRoots.has(item.id)) node.setPosition(pos.x - 360, 660 - pos.y, 0);
+        else node.setPosition(pos.x - 360, 640 - pos.y, 0);
+      }
     }
     if (this.hintRing && this.hintRing.isValid && this.hintItemId) {
       const pos = this.itemPositions.get(this.hintItemId);
@@ -1277,6 +1330,7 @@ export class HousePackStage extends Component {
       }
     }
     this.syncRoomFront(def, i0, i1, t);
+    this.syncFrontItemMasks(def, i0, i1, t);
   }
 
   private computeItemPositionsInterpolated(room: RoomSortRoomDef, j0: number, j1: number, t: number): void {
@@ -1309,31 +1363,64 @@ export class HousePackStage extends Component {
     this.updateHintRing();
   }
 
+  private buildItemVisual(node: Node, item: RoomSortItem, pos: ItemPos): void {
+    const g = node.addComponent(Graphics);
+    drawSoftEllipse(g, 0, -pos.size * 0.36, pos.size * 0.40, pos.size * 0.14, '#2B211A', 36);
+    drawSoftEllipse(g, 0, -pos.size * 0.30, pos.size * 0.38, pos.size * 0.13, '#FFFCF5', 105);
+    this.addItemIcon(node, item.sprite, pos.size, 360, 640);
+    const iconNode = node.getChildByName(`Icon_${item.sprite}`);
+    if (iconNode) iconNode.setPosition(0, 0, 0);
+  }
+
   private rebuildItemNodes(): void {
     const layer = this.itemsLayer;
+    const frontLayer = this.frontItemsLayer;
     const def = this.roomDef;
     const state = this.state;
     if (!layer || !def || !state) return;
     // remove old nodes (keep hint ring separately on roomScene)
+    for (const entry of this.itemFrontRoots.values()) {
+      if (entry.root.isValid) entry.root.destroy();
+    }
+    this.itemFrontRoots.clear();
     for (const node of this.itemNodes.values()) {
       if (node.isValid) node.destroy();
     }
     this.itemNodes.clear();
+    this.itemSlotIndices.clear();
+    this.frontItemMasksBuiltKey = -1;
+    const slotFrames = this.roomSlotFramesFor(def);
+    const baseSlots = slotFrames[Math.floor(slotFrames.length / 2)]?.slots ?? [];
     const remaining = new Set(state.remaining);
-    for (const item of def.items) {
-      if (!remaining.has(item.id)) continue;
+    def.items.forEach((item, index) => {
+      if (!remaining.has(item.id)) return;
       const pos = this.itemPositions.get(item.id);
-      if (!pos) continue;
-      const node = this.mk(`Item_${item.id}`, layer, pos.size + 24, pos.size + 24, pos.x, pos.y);
-      const g = node.addComponent(Graphics);
-      drawSoftEllipse(g, 0, -pos.size * 0.36, pos.size * 0.40, pos.size * 0.14, '#2B211A', 36);
-      drawSoftEllipse(g, 0, -pos.size * 0.30, pos.size * 0.38, pos.size * 0.13, '#FFFCF5', 105);
-      this.addItemIcon(node, item.sprite, pos.size, pos.x, pos.y);
-      // icon node was positioned at design coords inside a node already at pos -> reset to relative 0
-      const iconNode = node.getChildByName(`Icon_${item.sprite}`);
-      if (iconNode) iconNode.setPosition(0, 0, 0);
-      this.itemNodes.set(item.id, node);
-    }
+      if (!pos) return;
+      const si = item.slot ?? index % Math.max(1, baseSlots.length);
+      const host = baseSlots[si]?.host ?? 'wardrobe';
+      this.itemSlotIndices.set(item.id, si);
+      if (host !== 'wardrobe' && frontLayer) {
+        // Front-host items sit above the global back-item foreground mask, and are clipped
+        // only by their OWN per-slot inverted stencil (e.g. the cup stays visible on the side
+        // table while the table still hides shelf items behind it).
+        const root = this.mk(`ItemMask_${item.id}`, frontLayer, ROOM_FRAME_W, ROOM_FRAME_H, 360, 660);
+        const g = root.addComponent(Graphics);
+        g.lineWidth = 1;
+        g.fillColor = hexColor('#FFFFFF', 255);
+        const mask = root.addComponent(MaskComponent);
+        mask.type = MaskComponent.Type.GRAPHICS_STENCIL;
+        mask.inverted = true;
+        const visual = makeNode(`Item_${item.id}`, root, pos.size + 24, pos.size + 24, pos.x - 360, 660 - pos.y);
+        this.buildItemVisual(visual, item, pos);
+        this.itemNodes.set(item.id, visual);
+        this.itemFrontRoots.set(item.id, { root, g, mask, visual });
+      } else {
+        const node = this.mk(`Item_${item.id}`, layer, pos.size + 24, pos.size + 24, pos.x, pos.y);
+        this.buildItemVisual(node, item, pos);
+        this.itemNodes.set(item.id, node);
+      }
+    });
+    this.applyRoomRotationFrame();
   }
 
   private updateHintRing(): void {

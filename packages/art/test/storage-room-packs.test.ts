@@ -40,7 +40,7 @@ describe('pack room rotation frames + slot calibration + foreground occluders', 
     }
   });
 
-  it('bedroom keeps 25 p1 frames, 25 p1 slot keyframes and 49 occluder frames', () => {
+  it('bedroom keeps 25 p1 frames, 25 p1 slot keyframes and 25 occluder frames', () => {
     if (!roomTypes.includes('bedroom')) return;
     for (let i = 0; i < 25; i++) {
       const file = resolve(roomDir, `room-p1-lo-${String(i).padStart(2, '0')}.jpg`);
@@ -51,7 +51,7 @@ describe('pack room rotation frames + slot calibration + foreground occluders', 
     expect(p1Data).toContain('ROOM_P1_FRAME_COUNT = 25');
     expect(p1Data).toContain('ROOM_P1_YAW_STEP = 2.5');
     const p1Occ = readFileSync(resolve(scriptDir, 'room-p1-occluders.ts'), 'utf8');
-    expect(p1Occ).toContain('ROOM_P1_OCCLUDER_FRAME_COUNT = 49');
+    expect(p1Occ).toContain('ROOM_P1_OCCLUDER_FRAME_COUNT = 25');
   });
 
   it('every non-bedroom room type has its own 25 frames, calibrated slots and occluder polygons', () => {
@@ -100,17 +100,21 @@ describe('pack room rotation frames + slot calibration + foreground occluders', 
       const occPath = resolve(sourceDir, `pack_occ_${type}/occ_polys.json`);
       expect(existsSync(occPath), occPath).toBe(true);
       const occ = JSON.parse(readFileSync(occPath, 'utf8')) as {
-        frames: Array<{ index: number; polys: number[][] }>;
+        frames: Array<{ index: number; slots: number[][][] }>;
       };
       expect(occ.frames).toHaveLength(25);
       for (let i = 0; i < occ.frames.length; i++) {
         const frame = occ.frames[i]!;
         expect(frame.index).toBe(i);
-        expect(frame.polys.length, `${type} frame ${i} occluder polygons`).toBeGreaterThan(0);
-        for (const poly of frame.polys) {
-          expect(poly.length % 2).toBe(0);
-          expect(poly.length).toBeGreaterThanOrEqual(6);
-          for (const v of poly) expect(Number.isFinite(v)).toBe(true);
+        expect(frame.slots, `${type} frame ${i} slot masks`).toHaveLength(14);
+        const totalPolys = frame.slots.reduce((sum, polys) => sum + polys.length, 0);
+        expect(totalPolys, `${type} frame ${i} occluder polygons`).toBeGreaterThan(0);
+        for (const slotPolys of frame.slots) {
+          for (const poly of slotPolys) {
+            expect(poly.length % 2).toBe(0);
+            expect(poly.length).toBeGreaterThanOrEqual(6);
+            for (const v of poly) expect(Number.isFinite(v)).toBe(true);
+          }
         }
       }
       // Runtime TS modules must cover this room type (adding a new type without data fails here).
