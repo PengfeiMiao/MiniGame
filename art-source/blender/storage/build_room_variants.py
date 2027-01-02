@@ -34,6 +34,11 @@ def setup_scene(style: str):
     for coll in list(bpy.data.collections):
         if coll.users == 0 or coll.name.startswith("REF_"):
             bpy.data.collections.remove(coll)
+    # setup_camera() keeps the room pivot fixed on screen using 720x1280 reference pixels;
+    # the render aspect MUST already be 720x1280 before calling it (studio.blend default differs).
+    scene.render.resolution_x = 720
+    scene.render.resolution_y = 1280
+    scene.render.resolution_percentage = 100
     origin = (360.0, 299.5 + 425.0 * math.cos(math.radians(36.0)))
     cam = br.setup_camera(scene, 425.0, origin, 36.0, yaw_deg=CAMERA_YAW, zoom=1.0)
     m = br.setup_materials(style)

@@ -97,3 +97,5 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 - **2027-01-02 书房旋转抖动修复**：旋转帧改为 A/B 连续叠化（UIOpacity）+ 相邻槽位插值 + 松手吸附关键帧；书房/客厅与卧室一致按中心轴平滑旋转；截图 `pack-room-2-smooth-mid/settled.png`；预览码 `{wechat,douyin}-preview-pack4-qr.png`。
 
 - **2027-01-02 书房旋转 25 帧修复**：书房/客厅由 13 帧/5° 改为 25 帧/2.5°（504×570），与卧室同参数叠化+槽位插值；删除未用 p1 HI 帧；release 微信 **3,898,159 B（3.72MiB）**、抖音 **3,871,884 B（3.69MiB）**、微信预览包 **3,870,950 B**；预览码 `{wechat,douyin}-preview-pack5-qr.png`。
+
+- **2027-01-02 书房旋转真实根因修复**：`build_room_variants.setup_scene()` 先设 720×1280 再 setup_camera（此前 yaw≠0 帧 pivot 漂移 648~666px 导致抖动），重渲书房/客厅 25 帧；release 微信 **3,898,491 B（3.72MiB）**、抖音 **3,872,216 B（3.69MiB）**、微信预览包 **3,871,282 B**；预览码 `{wechat,douyin}-preview-pack6-qr.png`。

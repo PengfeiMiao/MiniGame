@@ -132,3 +132,9 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 
 - 书房/客厅重渲 25 帧/2.5°（504×570 JPEG q0.35，共 751,050 B），删除未使用的 p1 HI 帧 25 张（694,932 B）；三房统一 25 帧叠化+槽位插值。
 - 微信 release：**3,898,159 B（3.72 MiB）**（余量 ≈296KB）；抖音 release：**3,871,884 B（3.69 MiB）**；微信预览包：**3,870,950 B（3.7 MB）**；预览码 `wechat-preview-pack5-qr.png` / `douyin-preview-pack5-qr.png`。
+
+
+## W13 书房旋转 pivot 根因修复（2027-01-02）
+
+- 修复 `build_room_variants.setup_scene()` 在设置 720×1280 分辨率前调用 setup_camera 导致 yaw≠0 帧 pivot 漂移（648~666px）；重渲 25 帧书房/客厅。
+- 微信 release **3,898,491 B（3.72 MiB）**、抖音 **3,872,216 B（3.69 MiB）**、微信预览包 **3,871,282 B（3.7 MB）**；预览码 `{wechat,douyin}-preview-pack6-qr.png`。

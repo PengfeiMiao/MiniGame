@@ -9,6 +9,7 @@ YAWS = [-30.0 + i * 2.5 for i in range(25)]
 for room, fn, style in [('study', bv.build_study, 'p3'), ('living', bv.build_living, 'p2')]:
     for i, yaw in enumerate(YAWS):
         bv.CAMERA_YAW = float(yaw)
+        scene0 = bpy.context.scene
         fn()
         scene = bpy.context.scene
         scene.render.engine = 'CYCLES'
