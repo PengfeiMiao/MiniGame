@@ -49,4 +49,5 @@ prototypes/*/build-release/
 
 # Room-pack render intermediates (regenerate with render_pack_frames.py)
 art-source/renders/storage/room/packframes/
+art-source/renders/storage/room/p1frames/
 art-source/renders/storage/room/pack_occ_*/occ_proxy_*

@@ -157,3 +157,12 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 - 修复：`build_room_occluders.py` 改用房间深度图 + 解析代理体积求交，逐槽位输出 25 帧遮挡掩码；`HousePackStage` 前景物品改用倒置 Stencil Mask（按自己槽位裁剪），后层物品留在全局前景 Mask 之下；p1 遮挡统一为 25 帧 2.5°。
 - 遮挡数据：`room-p1-occluders.ts` **15,134 B**（432 多边形 / 3274 点）、`room-pack-occluders.ts` **25,250 B**（书房 462/3395、客厅 361/2543）。
 - 微信 release **3,985,642 B（3.80 MiB）**（余量 ≈208KB）、抖音 **3,959,367 B（3.78 MiB）**、微信预览包 **3,958,657 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack9-qr.png`。
+
+
+## W13 一屋一柜落地（2027-01-02）
+
+- 分配：卧室 A 奶油拱门 / 书房 C 中古圆角 / 客厅 B 藤编黄铜 / 打包间 D 转角弧面（整屋总览与 attic 场景源同步）。
+- 帧：卧室 25 张 672×760 JPEG q24 共 **538,369 B**（+67,712 B）；书房/客厅 50 张 504×570 q35 共 **824,450 B**（+18,266 B）；总览 jpg **78,649 B**（+1,463 B）。
+- 数据：`room-p1-data.ts` 23,491 B、`room-pack-data.ts` 44,555 B、`room-p1-occluders.ts` 15,612 B、`room-pack-occluders.ts` 27,444 B。
+- 微信 release **4,059,159 B（3.87 MiB，余量 ≈135KB）**；抖音 release **4,032,884 B（3.85 MiB）**；微信预览包 **4,032,114 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack10-qr.png`。
+- 管线新增：`render_p1_frames.py` → `crop_p1_frames.ps1` → `gen_room_p1_data.mjs`；三房型统一深度逐槽位遮挡重算；`build_room_occluders.py` 复用新柜体/槽位。

@@ -20,6 +20,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_room as br  # noqa: E402
+import cabinet_variants as cv  # noqa: E402
 
 OUT_DIR = br.ROOT / "docs/preview/redesign"
 CAMERA_YAW = 0.0
@@ -49,12 +50,10 @@ def setup_scene(style: str, yaw: float | None = None):
     return scene, cam, m, base_coll, base_root
 
 
-def _wardrobe_slots():
-    slots = []
-    for top in br.SHELF_TOPS:
-        for y in (0.119, 0.240):
-            slots.append({"host": "wardrobe", "x": 0.172, "y": y, "z": top + 0.066, "surfaceZ": top, "size": 36})
-    return slots
+def _wardrobe_slots(variant: str):
+    """8 cabinet slots calibrated to the selected cabinet of THIS variant (W13 §11.12)."""
+    design = cv.CABINET_BY_ROOM[variant]
+    return cv.cabinet_slots(design, size=36)
 
 
 def variant_slots(variant: str):
@@ -64,7 +63,9 @@ def variant_slots(variant: str):
     its own 14 logical positions so runtime items sit on real surfaces and occluder
     proxies can be generated from the same coordinates.
     """
-    slots = _wardrobe_slots()
+    if variant not in cv.CABINET_BY_ROOM:
+        raise ValueError(f"variant_slots: unknown variant {variant}")
+    slots = _wardrobe_slots(variant)
     if variant == "study":
         for y in (0.41, 0.52, 0.63):
             slots.append({"host": "desk", "x": 0.105, "y": y, "z": 0.33, "surfaceZ": 0.30, "size": 52})
@@ -160,7 +161,7 @@ def build_variant_scene(variant: str, yaw: float | None = None):
     if variant == "study":
         style = "p3"
         scene, cam, m, coll, root = setup_scene(style, yaw)
-        br.build_wardrobe(m, coll, root, coll, root)
+        cv.build_midcentury(m, coll, root, coll, root)
         br.build_desk(m, coll, root, coll, root)
         br.build_chair(m, coll, root)
         # Window seat bench on the right side (replaces the bed).
@@ -196,7 +197,7 @@ def build_variant_scene(variant: str, yaw: float | None = None):
     if variant == "living":
         style = "p2"
         scene, cam, m, coll, root = setup_scene(style, yaw)
-        br.build_wardrobe(m, coll, root, coll, root)
+        cv.build_cane_brass(m, coll, root, coll, root)
         build_sofa(m, coll, root)
         # Low coffee table (kept clear of clutter so the two host slots sit on the tabletop).
         br.lbox("CoffeeTop", 0.49, 0.73, 0.47, 0.65, 0.155, 0.195, m["wood_light"], coll, root, bevel=0.04)
@@ -251,7 +252,7 @@ def build_living():
 def build_attic():
     style = "p1"
     scene, cam, m, coll, root = setup_scene(style)
-    br.build_wardrobe(m, coll, root, coll, root)
+    cv.build_corner_arc(m, coll, root, coll, root)
     cardboard = br.new_material("Room_Cardboard", br.argb((0.83, 0.67, 0.48)), roughness=0.9, sheen=0.15)
     tape = br.new_material("Room_Tape", br.argb((0.95, 0.88, 0.76)), roughness=0.55, coat=0.1)
     # Moving boxes stacked on the right side where the bed used to be.

@@ -18,6 +18,7 @@ from mathutils import Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_room as br  # noqa: E402
 import build_room_variants as bv  # noqa: E402
+import cabinet_variants as cv  # noqa: E402
 
 OUT_DIR = br.ROOT / "art-source/renders/storage/room"
 
@@ -44,7 +45,7 @@ def make_room(name):
 
 def build_bedroom_group(m):
     coll, root = make_room("RoomBedroom")
-    br.build_wardrobe(m, coll, root, coll, root)
+    cv.build_cream_arch(m, coll, root, coll, root)
     br.import_external_model("double-bed", coll)
     br.build_desk(m, coll, root, coll, root)
     br.import_external_model("dining-chair", coll)
@@ -57,7 +58,7 @@ def build_bedroom_group(m):
 
 def build_study_group(m):
     coll, root = make_room("RoomStudy")
-    br.build_wardrobe(m, coll, root, coll, root)
+    cv.build_midcentury(m, coll, root, coll, root)
     br.build_desk(m, coll, root, coll, root)
     br.build_chair(m, coll, root)
     br.lbox("BenchPlinth", 0.48, 0.86, 0.075, 0.265, 0.025, 0.06, m["wood_dark"], coll, root, bevel=0.01)
@@ -84,7 +85,7 @@ def build_study_group(m):
 
 def build_living_group(m):
     coll, root = make_room("RoomLiving")
-    br.build_wardrobe(m, coll, root, coll, root)
+    cv.build_cane_brass(m, coll, root, coll, root)
     bv.build_sofa(m, coll, root)
     br.lbox("CoffeeTop", 0.49, 0.73, 0.47, 0.65, 0.155, 0.195, m["wood_light"], coll, root, bevel=0.04)
     for i, (lx, ly) in enumerate([(0.525, 0.505), (0.695, 0.505), (0.525, 0.615), (0.695, 0.615)]):
@@ -101,7 +102,7 @@ def build_living_group(m):
 
 def build_storage_group(m):
     coll, root = make_room("RoomStorage")
-    br.build_wardrobe(m, coll, root, coll, root)
+    cv.build_corner_arc(m, coll, root, coll, root)
     cardboard = br.new_material("Room_Cardboard", br.argb((0.83, 0.67, 0.48)), roughness=0.9, sheen=0.15)
     tape = br.new_material("Room_Tape", br.argb((0.95, 0.88, 0.76)), roughness=0.55, coat=0.1)
     br.lbox("MovingBoxBig", 0.52, 0.85, 0.10, 0.35, 0.0, 0.32, cardboard, coll, root, bevel=0.02)

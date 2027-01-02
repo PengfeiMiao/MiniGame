@@ -433,7 +433,16 @@ CABINET_BUILDERS = {
     "corner_arc": build_corner_arc,
 }
 
-# Logical foot-print & display metadata used by the preview generator / future slot calibration.
+# Selected assignment for house-01 (W13 §11.12): bedroom A / study C / living B / storage D.
+CABINET_BY_ROOM = {
+    "bedroom": "cream_arch",
+    "study": "midcentury",
+    "living": "cane_brass",
+    "attic": "corner_arc",
+    "storage": "corner_arc",
+}
+
+# Logical foot-print & display metadata used by the preview generator and slot calibration.
 CABINET_META = {
     "cream_arch": {
         "label": "A · 奶油拱门开放柜",
@@ -441,6 +450,9 @@ CABINET_META = {
         "size": "深 0.19 × 宽 0.30 × 高 0.95m",
         "shelves": "2 列 × 4 层 · 8 槽 + 底部抽屉",
         "style": "柔拱顶 / 侧板凹槽 / 暖光层板",
+        "shelfTops": [0.186, 0.368, 0.550, 0.732],
+        "slotX": 0.174,
+        "slotY": [0.126, 0.266],
     },
     "cane_brass": {
         "label": "B · 藤编黄铜展示柜",
@@ -448,6 +460,9 @@ CABINET_META = {
         "size": "深 0.18 × 宽 0.31 × 高 0.96m",
         "shelves": "2 列 × 4 层 · 8 槽 + 藤编抽屉",
         "style": "细腿黄铜 / 藤编侧板 / 顶部围栏",
+        "shelfTops": [0.274, 0.430, 0.586, 0.742],
+        "slotX": 0.180,
+        "slotY": [0.126, 0.268],
     },
     "midcentury": {
         "label": "C · 中古圆角书柜",
@@ -455,6 +470,9 @@ CABINET_META = {
         "size": "深 0.19 × 宽 0.31 × 高 0.89m",
         "shelves": "2 列 × 4 层 · 8 槽",
         "style": "圆润木壳 / 圆腿黄铜套 / 奶油内格",
+        "shelfTops": [0.176, 0.344, 0.512, 0.680],
+        "slotX": 0.172,
+        "slotY": [0.126, 0.264],
     },
     "corner_arc": {
         "label": "D · 转角弧面置物架",
@@ -462,5 +480,45 @@ CABINET_META = {
         "size": "1/4 圆 R 0.31m × 高 0.97m",
         "shelves": "4 层弧形板 · 8 槽 + 弧形底座抽屉",
         "style": "整角贴合 / 弧形层板 / 黄铜弧栏",
+        "shelfTops": [0.130, 0.330, 0.530, 0.730],
+        "cornerCenter": [0.016, 0.016],
+        "arcSlotRadius": 0.220,
+        "arcSlotAngles": [27.0, 63.0],
     },
 }
+
+
+def cabinet_slots(design: str, size: int = 36):
+    """Return the 8 wardrobe-host slots for a selected cabinet (row-major: row0 left/right...)."""
+    meta = CABINET_META[design]
+    slots = []
+    if design == "corner_arc":
+        cx, cy = meta["cornerCenter"]
+        radius = meta["arcSlotRadius"]
+        for top in meta["shelfTops"]:
+            for ang in meta["arcSlotAngles"]:
+                a = math.radians(ang)
+                slots.append(
+                    {
+                        "host": "wardrobe",
+                        "x": round(cx + radius * math.cos(a), 4),
+                        "y": round(cy + radius * math.sin(a), 4),
+                        "z": round(top + 0.066, 4),
+                        "surfaceZ": top,
+                        "size": size,
+                    }
+                )
+    else:
+        for top in meta["shelfTops"]:
+            for yy in meta["slotY"]:
+                slots.append(
+                    {
+                        "host": "wardrobe",
+                        "x": meta["slotX"],
+                        "y": yy,
+                        "z": round(top + 0.066, 4),
+                        "surfaceZ": top,
+                        "size": size,
+                    }
+                )
+    return slots

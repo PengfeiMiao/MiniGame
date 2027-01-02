@@ -233,3 +233,6 @@
 - **房间实景**：[cabinet-room-context.png](./cabinet-room-context.png) / [.html](./cabinet-room-context.html)（推荐分配：1-1 卧室 × A 奶油拱门 / 1-2 书房 × C 中古圆角 / 1-3 客厅 × B 藤编黄铜 / 1-4 打包间 × D 转角弧面）
 - 渲染源文件：`docs/preview/redesign/cabinet-{cream_arch,cane_brass,midcentury,corner_arc,current}.png`、`cabinet-room-{bedroom,study,living,attic}.png`；生成脚本 `art-source/blender/storage/cabinet_variants.py` + `build_cabinet_previews.py`（复用房间 36° 相机 / 各房型色板，仅预览，未改运行时帧集与槽位）。
 - 方案：A 奶油拱门开放柜（柔拱顶+粉调凹槽侧板+底部抽屉）；B 藤编黄铜展示柜（细腿+藤编侧板/抽屉+黄铜层板条/顶部围栏）；C 中古圆角书柜（圆润木壳+圆腿黄铜套+奶油内格）；D 转角弧面置物架（1/4 圆层板+弧形底座抽屉+黄铜弧栏）。均按 8 槽位设计，待用户选择/分配后重标槽位与遮挡并重渲 25 帧。
+
+
+- **2027-01-02 已选方案落地**：用户确认推荐分配（卧室 A / 书房 C / 客厅 B / 打包间 D），已更新 4 间房场景源/槽位/遮挡/25 帧与整屋总览；运行时新截图见 `docs/testing/screenshots/pack-room-{1,2,3}.png`、`pack-room-{1,2,3}-rotated.png`、`pack-room-3-side-table.png`、`pack-overview-{empty,complete}.png`；详见 W13 §11.12。

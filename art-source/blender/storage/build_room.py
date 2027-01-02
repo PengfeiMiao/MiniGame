@@ -854,10 +854,9 @@ def host_slots(bed_surface_z=None, chair_surface_z=None):
     yaw range (-30..+30 deg) as far as the furniture geometry allows: shelf items sit near
     the front edge of the shelf boards, chair item on the seat front-left, bed items on the
     visible blanket area in front of the headboard."""
-    slots = []
-    for row, top in enumerate(SHELF_TOPS):
-        for col, y in enumerate([0.119, 0.240]):
-            slots.append({"host": "wardrobe", "x": 0.172, "y": y, "z": top + 0.066, "surfaceZ": top, "size": 36})
+    import cabinet_variants as cv
+
+    slots = cv.cabinet_slots("cream_arch", size=36)
     for y in [0.41, 0.52, 0.63]:
         slots.append({"host": "desk", "x": 0.105, "y": y, "z": 0.33, "surfaceZ": 0.30, "size": 52})
     chair_z = chair_surface_z if chair_surface_z is not None else 0.236
@@ -957,7 +956,10 @@ def build_room(design_scale=425.0, origin_design=None, style="default", elevatio
     build_shell(m, base_coll, base_root)
     build_rug(m, base_coll, base_root)
     build_door_and_window(m, base_coll, base_root)
-    build_wardrobe(m, base_coll, base_root, front_coll, front_root)
+    # Selected corner cabinet for the p1 bedroom: A · 奶油拱门开放柜 (W13 §11.12).
+    import cabinet_variants as cv
+
+    cv.build_cream_arch(m, base_coll, base_root, front_coll, front_root)
     if bed_model == "builtin":
         build_bed(m, base_coll, base_root)
     else:
@@ -1015,7 +1017,7 @@ def build_room(design_scale=425.0, origin_design=None, style="default", elevatio
                 0.075,
             ),
         },
-        "shelfTops": SHELF_TOPS,
+        "shelfTops": cv.CABINET_META["cream_arch"]["shelfTops"],
         "externalModels": {"bed": bed_model, "chair": chair_model},
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
