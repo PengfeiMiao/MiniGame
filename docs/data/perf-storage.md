@@ -144,3 +144,9 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 - 穿模根因：HousePackStage 缺少前景遮挡层，且书房/客厅复用 p1 槽位；修复为每房型独立槽位 + 逐 yaw 遮挡多边形 + A/B 前景遮挡层。
 - 新增 `room-pack-data.ts`（44.6KB）、`room-pack-occluders.ts`（42.8KB）；书房/客厅 50 帧 JPEG 共 806,184 B（PS 裁切脚本 q35）；新增自动测试 `storage-room-packs.test.ts`（17 文件 / 123 通过）。
 - 微信 release **4,033,994 B（3.85 MiB）**（余量 ≈160KB）、抖音 **4,007,719 B（3.82 MiB）**、微信预览包 **4,005,777 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack7-qr.png`。
+
+## W13 旋转叠化落地灯穿模修复（2027-01-02）
+
+- 根因：A/B 前景遮罩分别 `opacity=(1-t)/t` 导致重叠区残留 `t(1-t)` 物品鬼影；代理矩形小于运行时 44/56px 图标与接触垫。
+- 修复：叠化改用两帧遮挡多边形**并集 Mask**（A 整幅不透明 + B `opacity=t`）；代理系数扩大为 TOP=1.02 / BOTTOM=0.62 / SIDE=0.62 并重提取三房型遮罩。
+- `room-pack-occluders.ts` 55,908 B、`room-p1-occluders.ts` 49,553 B；微信 release **4,046,959 B（3.86 MiB）**（余量 ≈147KB）、抖音 **4,020,684 B（3.83 MiB）**、微信预览包 **4,018,427 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack8-qr.png`。

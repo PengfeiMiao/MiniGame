@@ -29,6 +29,7 @@ Run from project root:
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -77,6 +78,10 @@ def configure_room_render(scene, style: str):
 
 
 def main():
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--occluders-only", action="store_true", help="re-render only the occluder proxy passes (reuse existing room frames)")
+    args = ap.parse_args(argv)
     OUT_FRAMES.mkdir(parents=True, exist_ok=True)
     for variant, style in STYLES.items():
         out_occ = OUT_ROOT / f"pack_occ_{variant}"
@@ -120,10 +125,11 @@ def main():
                 }
             )
 
-            configure_room_render(scene, style)
-            scene.render.filepath = str(OUT_FRAMES / f"{variant}-{i:02d}.png")
-            bpy.ops.render.render(write_still=True)
-            print(f"[packframe] {variant} {i} yaw={yaw:.1f} pivot={pivot}")
+            if not args.occluders_only:
+                configure_room_render(scene, style)
+                scene.render.filepath = str(OUT_FRAMES / f"{variant}-{i:02d}.png")
+                bpy.ops.render.render(write_still=True)
+                print(f"[packframe] {variant} {i} yaw={yaw:.1f} pivot={pivot}")
 
             # Occluder proxy pass uses the exact same scene/camera/slots.
             bo.render_proxy_pass(scene, cam, slots, out_occ, i, yaw, style=style, samples=8, scale=1)

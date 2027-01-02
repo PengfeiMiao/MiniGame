@@ -27,13 +27,14 @@ import build_room as br  # noqa: E402
 OUT_DIR = br.ROOT / "art-source/renders/storage/room"
 TMP_TAG = "occtmp"
 
-# Union of every sprite bottom fraction (0.14 .. 0.40) + contact pad ellipse:
-#   item centre = surfaceY - bottomFrac * size
-#   sprite spans centre +- 0.5 * size; pad ellipse extends 0.57 * size below centre
-# -> top = surfaceY - (0.40 + 0.50) * size, bottom = surfaceY + (0.60 - 0.14) * size
-TOP_FRAC = 0.92
-BOTTOM_FRAC = 0.48
-SIDE_FRAC = 0.52
+# Union of every runtime item sprite (HousePackStage draws wardrobe slots at 44px and other
+# slots at 56px, plus the soft contact pad) relative to the calibrated slot.size (36 / 52):
+#   side radius <= 22 / 36 = 0.611 (44px icon), <= 28 / 52 = 0.538 (56px icon)
+#   top  <= (0.40 * 36 + 22) / 36 = 1.011; bottom (pad) <= 22 / 36 = 0.611
+# Use a small margin so the foreground mask covers the full icon + pad, never just its centre.
+TOP_FRAC = 1.02
+BOTTOM_FRAC = 0.62
+SIDE_FRAC = 0.62
 
 
 def magenta_material():

@@ -54,6 +54,8 @@ description: 本项目美术/音频资产的完成度门槛与生产管线（先
 - **前景遮挡**：每个房型必须产出 25 帧品红代理 pass → `occ_polys.json` → `room-pack-occluders.ts`；运行时 `HousePackStage` 前景层重绘当前帧，物品在家具前景之下。缺遮挡 = 穿模，不得交付。
 - **管线命令**：`render_pack_frames.py → crop_pack_frames.ps1 → gen_room_pack_data.mjs → extract_room_occluders.py -- --variant <type> → encode_pack_room_occluders.mjs → npm run check`。
 - **自动门禁**：`packages/art/test/storage-room-packs.test.ts` 校验 25 帧 / 25 槽位帧 / 25 遮罩帧 / 运行时 TS 覆盖；新增 roomType 缺任何一项即失败。
+- **叠化遮挡**：A/B 帧前景遮挡叠化不得把两个 Mask 分别设 opacity=(1-t)/t（重叠区会漏出 `t(1-t)` 的物品鬼影，实测落地灯被身后物品穿透）；必须用两帧遮挡多边形的**并集** Mask：A 帧整幅不透明 + B 帧 `opacity=t`，精确复现背景叠化；静止时退回单帧 Mask。
+- **代理尺寸**：遮挡代理矩形/体积按运行时实际图标尺寸（衣柜槽绘制 44px、其余 56px + 接触垫）留边（当前 TOP=1.02 / BOTTOM=0.62 / SIDE=0.62 × slot.size）；不要直接等于标定槽位尺寸 36/52，否则图标边缘会从家具前景露出。
 
 ## 资产台账（必须落地）
 

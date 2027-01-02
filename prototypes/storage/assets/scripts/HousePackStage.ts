@@ -1159,17 +1159,19 @@ export class HousePackStage extends Component {
     return frames[idx] ?? [];
   }
 
-  private drawRoomFrontMask(g: Graphics, polys: Array<Float32Array>): void {
+  private drawRoomFrontMask(g: Graphics, groups: Array<Array<Float32Array>>): void {
     g.clear();
     const ox = ROOM_FRAME_W / 2;
     const oy = ROOM_FRAME_H / 2;
-    for (const poly of polys) {
-      const n = poly.length / 2;
-      if (n < 3) continue;
-      g.moveTo(poly[0]! - ox, oy - poly[1]!);
-      for (let i = 1; i < n; i++) g.lineTo(poly[i * 2]! - ox, oy - poly[i * 2 + 1]!);
-      g.close();
-      g.fill();
+    for (const polys of groups) {
+      for (const poly of polys) {
+        const n = poly.length / 2;
+        if (n < 3) continue;
+        g.moveTo(poly[0]! - ox, oy - poly[1]!);
+        for (let i = 1; i < n; i++) g.lineTo(poly[i * 2]! - ox, oy - poly[i * 2 + 1]!);
+        g.close();
+        g.fill();
+      }
     }
   }
 
@@ -1178,29 +1180,35 @@ export class HousePackStage extends Component {
     const frame1 = i1 !== i0 ? this.roomFrameSpriteFor(def, i1) : null;
     const polys0 = this.roomOccluderPolys(def, i0);
     const polys1 = i1 !== i0 ? this.roomOccluderPolys(def, i1) : null;
-    const showA = Boolean(frame0 && polys0);
+    const cross = i1 !== i0 && t > 0.002 && Boolean(frame1 && polys1);
+    const showA = Boolean(frame0 && polys0 && (!cross || polys1));
+    // During A/B crossfade both foreground overlays use the UNION of the two frames' occluder
+    // masks, and redraw img0 opaque + img1 at opacity t. That reproduces the exact background
+    // composite ((1-t)*img0 + t*img1) above items everywhere either frame has foreground
+    // furniture, so items behind the lamp/shelf can never bleed through at partial opacity
+    // (the old (1-t)/t split left a 25% ghost in overlapping occluder regions).
+    const maskGroups = cross ? [polys0!, polys1!] : [polys0 ?? []];
+    const builtKey = cross ? i0 * 100 + i1 : i0 * 100 + 99;
     if (this.roomFrontMaskA && this.roomFrontSpriteA && this.roomFrontGraphicsA && this.roomFrontOpacityA) {
       this.roomFrontMaskA.active = showA;
       if (showA) {
         this.roomFrontSpriteA.spriteFrame = frame0;
-        if (this.roomFrontBuiltA !== i0) {
-          this.drawRoomFrontMask(this.roomFrontGraphicsA, polys0!);
-          this.roomFrontBuiltA = i0;
+        if (this.roomFrontBuiltA !== builtKey) {
+          this.drawRoomFrontMask(this.roomFrontGraphicsA, maskGroups);
+          this.roomFrontBuiltA = builtKey;
         }
-        // Match the background crossfade: frame0 foreground fades out while frame1 fades in.
-        this.roomFrontOpacityA.opacity = t > 0.002 && i1 !== i0 ? Math.round((1 - t) * 255) : 255;
+        this.roomFrontOpacityA.opacity = 255;
       } else {
         this.roomFrontBuiltA = -1;
       }
     }
-    const showB = showA && i1 !== i0 && t > 0.002 && Boolean(frame1 && polys1);
     if (this.roomFrontMaskB && this.roomFrontSpriteB && this.roomFrontGraphicsB && this.roomFrontOpacityB) {
-      this.roomFrontMaskB.active = showB;
-      if (showB) {
+      this.roomFrontMaskB.active = cross;
+      if (cross) {
         this.roomFrontSpriteB.spriteFrame = frame1;
-        if (this.roomFrontBuiltB !== i1) {
-          this.drawRoomFrontMask(this.roomFrontGraphicsB, polys1!);
-          this.roomFrontBuiltB = i1;
+        if (this.roomFrontBuiltB !== builtKey) {
+          this.drawRoomFrontMask(this.roomFrontGraphicsB, maskGroups);
+          this.roomFrontBuiltB = builtKey;
         }
         this.roomFrontOpacityB.opacity = Math.round(t * 255);
       } else {
