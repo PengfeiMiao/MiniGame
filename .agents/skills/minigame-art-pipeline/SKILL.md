@@ -47,6 +47,14 @@ description: 本项目美术/音频资产的完成度门槛与生产管线（先
 - 广告/视频入口使用不同提示音；音乐（若加）循环接缝必须检查。
 - 单款音效 ≤ 8 个（对照 v1.2 资产清单），控制包体。
 
+## 旋转房间红线（W13 书架/客厅穿模与旋转抖动后新增）
+
+- **相机轴心**：720×1280 必须写在 `setup_camera()` 之前（yaw≠0 轨道分支依赖场景宽高比）；用 `render_pack_frames.py` 渲染，脚本逐帧断言 pivot 恒为 `(360.00, 665.25)`，不要绕过或删除该断言。
+- **独立槽位**：每个新房间布局必须在 `build_room_variants.variant_slots()` 声明自己的 14 个逻辑槽位（不能复用 p1 卧室槽位）；家具/装饰改动后同步重算槽位并重渲对应帧。
+- **前景遮挡**：每个房型必须产出 25 帧品红代理 pass → `occ_polys.json` → `room-pack-occluders.ts`；运行时 `HousePackStage` 前景层重绘当前帧，物品在家具前景之下。缺遮挡 = 穿模，不得交付。
+- **管线命令**：`render_pack_frames.py → crop_pack_frames.ps1 → gen_room_pack_data.mjs → extract_room_occluders.py -- --variant <type> → encode_pack_room_occluders.mjs → npm run check`。
+- **自动门禁**：`packages/art/test/storage-room-packs.test.ts` 校验 25 帧 / 25 槽位帧 / 25 遮罩帧 / 运行时 TS 覆盖；新增 roomType 缺任何一项即失败。
+
 ## 资产台账（必须落地）
 
 在每个原型（或 `docs/data/`）维护一份资产表，列为：

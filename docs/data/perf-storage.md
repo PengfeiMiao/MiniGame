@@ -138,3 +138,9 @@ Release 构建命令（输出在 `prototypes/storage/build-release/<platform>/`�
 
 - 修复 `build_room_variants.setup_scene()` 在设置 720×1280 分辨率前调用 setup_camera 导致 yaw≠0 帧 pivot 漂移（648~666px）；重渲 25 帧书房/客厅。
 - 微信 release **3,898,491 B（3.72 MiB）**、抖音 **3,872,216 B（3.69 MiB）**、微信预览包 **3,871,282 B（3.7 MB）**；预览码 `{wechat,douyin}-preview-pack6-qr.png`。
+
+## W13 书房/客厅穿模修复与防复发管线（2027-01-02）
+
+- 穿模根因：HousePackStage 缺少前景遮挡层，且书房/客厅复用 p1 槽位；修复为每房型独立槽位 + 逐 yaw 遮挡多边形 + A/B 前景遮挡层。
+- 新增 `room-pack-data.ts`（44.6KB）、`room-pack-occluders.ts`（42.8KB）；书房/客厅 50 帧 JPEG 共 806,184 B（PS 裁切脚本 q35）；新增自动测试 `storage-room-packs.test.ts`（17 文件 / 123 通过）。
+- 微信 release **4,033,994 B（3.85 MiB）**（余量 ≈160KB）、抖音 **4,007,719 B（3.82 MiB）**、微信预览包 **4,005,777 B（3.8 MB）**；预览码 `{wechat,douyin}-preview-pack7-qr.png`。

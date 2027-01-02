@@ -59,6 +59,13 @@ import {
   ROOM_P1_YAW_MIN,
   ROOM_P1_YAW_STEP,
 } from './game/room-p1-data';
+import { roomP1Occluders } from './game/room-p1-occluders';
+import { roomPackOccluders } from './game/room-pack-occluders';
+import { ROOM_PACK_SLOT_FRAMES } from './game/room-pack-data';
+
+const ROOM_FRAME_W = 672;
+const ROOM_FRAME_H = 760;
+type PackSlotFrame = { yaw: number; slots: Array<{ x: number; surfaceY: number; size: number }> };
 
 const { ccclass } = _decorator;
 
@@ -205,6 +212,16 @@ export class HousePackStage extends Component {
   private roomBgSpriteA: Sprite | null = null;
   private roomBgSpriteB: Sprite | null = null;
   private roomBgOpacityB: UIOpacity | null = null;
+  private roomFrontMaskA: Node | null = null;
+  private roomFrontMaskB: Node | null = null;
+  private roomFrontGraphicsA: Graphics | null = null;
+  private roomFrontGraphicsB: Graphics | null = null;
+  private roomFrontSpriteA: Sprite | null = null;
+  private roomFrontSpriteB: Sprite | null = null;
+  private roomFrontOpacityA: UIOpacity | null = null;
+  private roomFrontOpacityB: UIOpacity | null = null;
+  private roomFrontBuiltA = -1;
+  private roomFrontBuiltB = -1;
 
   private roomScene: Node | null = null;
   private itemsLayer: Node | null = null;
@@ -1085,12 +1102,117 @@ export class HousePackStage extends Component {
     opB.opacity = 0;
     this.roomBgOpacityB = opB;
     this.itemsLayer = this.mk('RoomItems', scene, DESIGN_W, DESIGN_H, 360, 640);
+    const frontA = this.buildRoomFrontLayer(scene, 'RoomFrontA');
+    const frontB = this.buildRoomFrontLayer(scene, 'RoomFrontB');
+    this.roomFrontMaskA = frontA.node;
+    this.roomFrontGraphicsA = frontA.g;
+    this.roomFrontSpriteA = frontA.sprite;
+    this.roomFrontOpacityA = frontA.op;
+    this.roomFrontMaskB = frontB.node;
+    this.roomFrontGraphicsB = frontB.g;
+    this.roomFrontSpriteB = frontB.sprite;
+    this.roomFrontOpacityB = frontB.op;
+    this.roomFrontBuiltA = -1;
+    this.roomFrontBuiltB = -1;
+    frontB.node.active = false;
     this.applyRoomTransform();
     this.applyRoomRotationFrame();
   }
 
+  /** Foreground occluder layer: redraws the current room frame clipped by furniture-in-front
+   *  polygons above the item layer so overlapping items are hidden (never X-ray). */
+  private buildRoomFrontLayer(
+    scene: Node,
+    name: string,
+  ): { node: Node; g: Graphics; sprite: Sprite; op: UIOpacity } {
+    const maskNode = this.mk(name, scene, ROOM_FRAME_W, ROOM_FRAME_H, 360, 660);
+    const g = maskNode.addComponent(Graphics);
+    g.lineWidth = 1;
+    g.fillColor = hexColor('#FFFFFF', 255);
+    const mask = maskNode.addComponent(MaskComponent);
+    mask.type = MaskComponent.Type.GRAPHICS_STENCIL;
+    const spriteNode = makeNode(`${name}Sprite`, maskNode, ROOM_FRAME_W, ROOM_FRAME_H, 0, 0);
+    const sprite = spriteNode.addComponent(Sprite);
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    const op = spriteNode.addComponent(UIOpacity);
+    op.opacity = 255;
+    return { node: maskNode, g, sprite, op };
+  }
+
+  private roomSlotFramesFor(room: RoomSortRoomDef): PackSlotFrame[] {
+    const type = room.roomType ?? 'bedroom';
+    if (type === 'bedroom') return ROOM_P1_FRAMES as unknown as PackSlotFrame[];
+    return (ROOM_PACK_SLOT_FRAMES[type] as unknown as PackSlotFrame[] | undefined) ?? (ROOM_P1_FRAMES as unknown as PackSlotFrame[]);
+  }
+
+  private roomOccluderPolys(room: RoomSortRoomDef, frameIndex: number): Array<Float32Array> | null {
+    const type = room.roomType ?? 'bedroom';
+    if (type === 'bedroom') {
+      const frames = roomP1Occluders();
+      // p1 occluders were extracted for 49 yaw frames (1.25 deg); runtime uses 25 frames (2.5 deg).
+      const occIndex = Math.max(0, Math.min(frames.length - 1, frameIndex * 2));
+      return frames[occIndex] ?? [];
+    }
+    const frames = roomPackOccluders(type);
+    if (!frames) return null;
+    const idx = Math.max(0, Math.min(frames.length - 1, frameIndex));
+    return frames[idx] ?? [];
+  }
+
+  private drawRoomFrontMask(g: Graphics, polys: Array<Float32Array>): void {
+    g.clear();
+    const ox = ROOM_FRAME_W / 2;
+    const oy = ROOM_FRAME_H / 2;
+    for (const poly of polys) {
+      const n = poly.length / 2;
+      if (n < 3) continue;
+      g.moveTo(poly[0]! - ox, oy - poly[1]!);
+      for (let i = 1; i < n; i++) g.lineTo(poly[i * 2]! - ox, oy - poly[i * 2 + 1]!);
+      g.close();
+      g.fill();
+    }
+  }
+
+  private syncRoomFront(def: RoomSortRoomDef, i0: number, i1: number, t: number): void {
+    const frame0 = this.roomFrameSpriteFor(def, i0);
+    const frame1 = i1 !== i0 ? this.roomFrameSpriteFor(def, i1) : null;
+    const polys0 = this.roomOccluderPolys(def, i0);
+    const polys1 = i1 !== i0 ? this.roomOccluderPolys(def, i1) : null;
+    const showA = Boolean(frame0 && polys0);
+    if (this.roomFrontMaskA && this.roomFrontSpriteA && this.roomFrontGraphicsA && this.roomFrontOpacityA) {
+      this.roomFrontMaskA.active = showA;
+      if (showA) {
+        this.roomFrontSpriteA.spriteFrame = frame0;
+        if (this.roomFrontBuiltA !== i0) {
+          this.drawRoomFrontMask(this.roomFrontGraphicsA, polys0!);
+          this.roomFrontBuiltA = i0;
+        }
+        // Match the background crossfade: frame0 foreground fades out while frame1 fades in.
+        this.roomFrontOpacityA.opacity = t > 0.002 && i1 !== i0 ? Math.round((1 - t) * 255) : 255;
+      } else {
+        this.roomFrontBuiltA = -1;
+      }
+    }
+    const showB = showA && i1 !== i0 && t > 0.002 && Boolean(frame1 && polys1);
+    if (this.roomFrontMaskB && this.roomFrontSpriteB && this.roomFrontGraphicsB && this.roomFrontOpacityB) {
+      this.roomFrontMaskB.active = showB;
+      if (showB) {
+        this.roomFrontSpriteB.spriteFrame = frame1;
+        if (this.roomFrontBuiltB !== i1) {
+          this.drawRoomFrontMask(this.roomFrontGraphicsB, polys1!);
+          this.roomFrontBuiltB = i1;
+        }
+        this.roomFrontOpacityB.opacity = Math.round(t * 255);
+      } else {
+        this.roomFrontOpacityB.opacity = 0;
+        this.roomFrontBuiltB = -1;
+      }
+    }
+  }
+
   private computeItemPositions(room: RoomSortRoomDef, frameIndex: number): void {
-    const frame = ROOM_P1_FRAMES[Math.max(0, Math.min(ROOM_P1_FRAMES.length - 1, frameIndex))] ?? ROOM_P1_FRAMES[Math.floor(ROOM_P1_FRAMES.length / 2)];
+    const frames = this.roomSlotFramesFor(room);
+    const frame = frames[Math.max(0, Math.min(frames.length - 1, frameIndex))] ?? frames[Math.floor(frames.length / 2)];
     const baseSlots = frame?.slots ?? [];
     const fallbackSlot = { host: 'desk', x: 360, surfaceY: 640, size: 52 };
     room.items.forEach((item, index) => {
@@ -1127,9 +1249,10 @@ export class HousePackStage extends Component {
         this.roomBgOpacityB.opacity = 0;
       }
     }
-    // Items interpolate between the two adjacent 2.5-degree p1 slot frames.
+    // Items interpolate between the two adjacent 2.5-degree slot frames of THIS room type.
+    const slotFrames = this.roomSlotFramesFor(def);
     const p1Raw = (this.roomYaw - min) / ROOM_P1_YAW_STEP;
-    const p1Max = ROOM_P1_FRAMES.length - 1;
+    const p1Max = slotFrames.length - 1;
     const j0 = Math.max(0, Math.min(p1Max, Math.floor(p1Raw)));
     const j1 = Math.max(0, Math.min(p1Max, j0 + 1));
     const tj = p1Raw - Math.floor(p1Raw);
@@ -1145,11 +1268,13 @@ export class HousePackStage extends Component {
         this.hintRing.setPosition(pos.x - 360, 640 - pos.y, 0);
       }
     }
+    this.syncRoomFront(def, i0, i1, t);
   }
 
   private computeItemPositionsInterpolated(room: RoomSortRoomDef, j0: number, j1: number, t: number): void {
-    const f0 = ROOM_P1_FRAMES[j0] ?? ROOM_P1_FRAMES[Math.floor(ROOM_P1_FRAMES.length / 2)];
-    const f1 = ROOM_P1_FRAMES[j1] ?? f0;
+    const frames = this.roomSlotFramesFor(room);
+    const f0 = frames[j0] ?? frames[Math.floor(frames.length / 2)];
+    const f1 = frames[j1] ?? f0;
     const slots0 = f0?.slots ?? [];
     const slots1 = f1?.slots ?? slots0;
     const fallbackSlot = { host: 'desk', x: 360, surfaceY: 640, size: 52 };

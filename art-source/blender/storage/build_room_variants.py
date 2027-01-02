@@ -25,7 +25,7 @@ OUT_DIR = br.ROOT / "docs/preview/redesign"
 CAMERA_YAW = 0.0
 
 
-def setup_scene(style: str):
+def setup_scene(style: str, yaw: float | None = None):
     br.open_studio()
     scene = bpy.context.scene
     for obj in list(scene.objects):
@@ -40,13 +40,52 @@ def setup_scene(style: str):
     scene.render.resolution_y = 1280
     scene.render.resolution_percentage = 100
     origin = (360.0, 299.5 + 425.0 * math.cos(math.radians(36.0)))
-    cam = br.setup_camera(scene, 425.0, origin, 36.0, yaw_deg=CAMERA_YAW, zoom=1.0)
+    cam = br.setup_camera(scene, 425.0, origin, 36.0, yaw_deg=CAMERA_YAW if yaw is None else yaw, zoom=1.0)
     m = br.setup_materials(style)
     base_coll, base_root = br.make_layer("RoomBase")
     br.build_shell(m, base_coll, base_root)
     br.build_rug(m, base_coll, base_root)
     br.build_door_and_window(m, base_coll, base_root)
     return scene, cam, m, base_coll, base_root
+
+
+def _wardrobe_slots():
+    slots = []
+    for top in br.SHELF_TOPS:
+        for y in (0.119, 0.240):
+            slots.append({"host": "wardrobe", "x": 0.172, "y": y, "z": top + 0.066, "surfaceZ": top, "size": 36})
+    return slots
+
+
+def variant_slots(variant: str):
+    """Item host slots calibrated to THIS variant's own furniture geometry.
+
+    Never reuse the p1 bedroom slot table for another layout: every variant must declare
+    its own 14 logical positions so runtime items sit on real surfaces and occluder
+    proxies can be generated from the same coordinates.
+    """
+    slots = _wardrobe_slots()
+    if variant == "study":
+        for y in (0.41, 0.52, 0.63):
+            slots.append({"host": "desk", "x": 0.105, "y": y, "z": 0.33, "surfaceZ": 0.30, "size": 52})
+        # Builtin chair (x .30-.42, y .46-.58) seat top z=.236.
+        slots.append({"host": "chair", "x": 0.36, "y": 0.55, "z": 0.26, "surfaceZ": 0.236, "size": 52})
+        # Window bench cushion top z=.245; front edge strip clear of the two cushions.
+        slots.append({"host": "bench", "x": 0.55, "y": 0.235, "z": 0.245, "surfaceZ": 0.245, "size": 52})
+        slots.append({"host": "bench", "x": 0.79, "y": 0.235, "z": 0.245, "surfaceZ": 0.245, "size": 52})
+    elif variant == "living":
+        # Clean coffee table top (no clutter objects) z=.195.
+        slots.append({"host": "table", "x": 0.54, "y": 0.56, "z": 0.195, "surfaceZ": 0.195, "size": 52})
+        slots.append({"host": "table", "x": 0.675, "y": 0.56, "z": 0.195, "surfaceZ": 0.195, "size": 52})
+        # Sofa seat cushions top z=.305; front strip in front of the throw pillows.
+        slots.append({"host": "sofa", "x": 0.595, "y": 0.305, "z": 0.305, "surfaceZ": 0.305, "size": 52})
+        slots.append({"host": "sofa", "x": 0.745, "y": 0.305, "z": 0.305, "surfaceZ": 0.305, "size": 52})
+        # Small round side table top z=.30 and floor pouf top z=.19.
+        slots.append({"host": "sidetable", "x": 0.35, "y": 0.41, "z": 0.30, "surfaceZ": 0.30, "size": 52})
+        slots.append({"host": "pouf", "x": 0.36, "y": 0.62, "z": 0.19, "surfaceZ": 0.19, "size": 52})
+    else:
+        raise ValueError(f"variant_slots: unknown variant {variant}")
+    return slots
 
 
 def render_variant(scene, style: str, name: str, samples: int = 48):
@@ -112,42 +151,79 @@ def add_floor_lamp(m, coll, root, x, y):
     return shade, glow
 
 
+def build_variant_scene(variant: str, yaw: float | None = None):
+    """Build a room variant and return (scene, cam, materials, coll, root).
+
+    Shared by static previews and the runtime frame/occluder/slot pipeline so both always
+    use identical geometry, camera and slot calibration.
+    """
+    if variant == "study":
+        style = "p3"
+        scene, cam, m, coll, root = setup_scene(style, yaw)
+        br.build_wardrobe(m, coll, root, coll, root)
+        br.build_desk(m, coll, root, coll, root)
+        br.build_chair(m, coll, root)
+        # Window seat bench on the right side (replaces the bed).
+        br.lbox("BenchPlinth", 0.48, 0.86, 0.075, 0.265, 0.025, 0.06, m["wood_dark"], coll, root, bevel=0.01)
+        br.lbox("BenchBase", 0.48, 0.86, 0.07, 0.27, 0.06, 0.18, m["wood"], coll, root, bevel=0.018)
+        br.lbox("BenchCushion", 0.49, 0.85, 0.08, 0.26, 0.18, 0.245, m["cream"], coll, root, bevel=0.038)
+        br.lbox("BenchPillowA", 0.515, 0.605, 0.095, 0.20, 0.24, 0.37, m["cushion"], coll, root, bevel=0.032)
+        br.lbox("BenchPillowB", 0.745, 0.835, 0.095, 0.20, 0.24, 0.37, m["blanket"], coll, root, bevel=0.032)
+        # Books and tray on the bench.
+        add_book_stack(m, coll, root, 0.63, 0.12, 0.245, 2, 0.042, 0.11, 0.022)
+        # Round reading side table + books.
+        br.lcyl_z("SideTableTop", 0.62, 0.44, 0.195, 0.23, 0.105, m["wood_light"], coll, root, vertices=36, bevel=0.01)
+        br.lcyl_z("SideTablePole", 0.62, 0.44, 0.03, 0.195, 0.024, m["wood"], coll, root, vertices=20, bevel=0.005)
+        br.lcyl_z("SideTableFoot", 0.62, 0.44, 0.0, 0.03, 0.075, m["wood"], coll, root, vertices=28, bevel=0.008)
+        add_book_stack(m, coll, root, 0.585, 0.40, 0.23, 2, 0.04, 0.085, 0.02)
+        # Floor lamp.
+        add_floor_lamp(m, coll, root, 0.865, 0.52)
+        # Floating shelves on the right wall left of the window.
+        for i, z in enumerate((0.58, 0.76)):
+            br.lbox(f"WallShelf_{i}", 0.19, 0.43, 0.012, 0.07, z, z + 0.022, m["wood_light"], coll, root, bevel=0.006)
+            br.lbox(f"WallShelfBracket_{i}", 0.22, 0.24, 0.02, 0.06, z - 0.035, z, m["wood"], coll, root, bevel=0.004)
+            br.lbox(f"WallShelfBracket2_{i}", 0.38, 0.40, 0.02, 0.06, z - 0.035, z, m["wood"], coll, root, bevel=0.004)
+        add_book_stack(m, coll, root, 0.235, 0.022, 0.602, 3, 0.04, 0.09, 0.024)
+        add_book_stack(m, coll, root, 0.33, 0.022, 0.602, 2, 0.042, 0.10, 0.024)
+        br.lcyl_z("ShelfPlantPot", 0.39, 0.045, 0.782, 0.845, 0.032, m["plant_pot"], coll, root, vertices=20, bevel=0.006)
+        br.lsphere("ShelfPlantLeaf", 0.39, 0.045, 0.885, 0.045, m["leaf"], coll, root, scale=(1.0, 1.0, 1.15))
+        # Small potted plant in the front-left corner.
+        add_plant(m, coll, root, 0.12, 0.86, 0.9)
+        # Wall frame on the right wall near the door.
+        br.lbox("StudyFrame", 0.22, 0.40, 0.014, 0.032, 0.33, 0.47, m["wood"], coll, root, bevel=0.006)
+        br.lbox("StudyFrameArt", 0.236, 0.384, 0.011, 0.017, 0.345, 0.455, m["cream"], coll, root, bevel=0.0)
+        return scene, cam, m, coll, root
+    if variant == "living":
+        style = "p2"
+        scene, cam, m, coll, root = setup_scene(style, yaw)
+        br.build_wardrobe(m, coll, root, coll, root)
+        build_sofa(m, coll, root)
+        # Low coffee table (kept clear of clutter so the two host slots sit on the tabletop).
+        br.lbox("CoffeeTop", 0.49, 0.73, 0.47, 0.65, 0.155, 0.195, m["wood_light"], coll, root, bevel=0.04)
+        for i, (lx, ly) in enumerate([(0.525, 0.505), (0.695, 0.505), (0.525, 0.615), (0.695, 0.615)]):
+            br.lcyl_z(f"CoffeeLeg_{i}", lx, ly, 0.0, 0.155, 0.02, m["wood"], coll, root, vertices=16, bevel=0.005)
+        # Potted plant and floor lamp for silhouette variety.
+        add_plant(m, coll, root, 0.12, 0.84, 1.15)
+        add_floor_lamp(m, coll, root, 0.34, 0.12)
+        # Framed art on the wall between door and window.
+        br.lbox("LivingFrame", 0.22, 0.42, 0.014, 0.032, 0.36, 0.56, m["wood"], coll, root, bevel=0.006)
+        br.lbox("LivingFrameArt", 0.238, 0.402, 0.011, 0.017, 0.378, 0.542, m["blanket"], coll, root, bevel=0.0)
+        br.lbox("LivingFrameArt2", 0.255, 0.385, 0.010, 0.016, 0.40, 0.52, m["cream"], coll, root, bevel=0.0)
+        # Small round side table + pouf to host extra items on real surfaces.
+        br.lcyl_z("LivingSideTop", 0.35, 0.41, 0.255, 0.30, 0.095, m["wood_light"], coll, root, vertices=36, bevel=0.008)
+        br.lcyl_z("LivingSidePole", 0.35, 0.41, 0.03, 0.255, 0.022, m["wood"], coll, root, vertices=20, bevel=0.004)
+        br.lcyl_z("LivingSideFoot", 0.35, 0.41, 0.0, 0.03, 0.068, m["wood"], coll, root, vertices=28, bevel=0.006)
+        br.lcyl_z("LivingPoufBody", 0.36, 0.62, 0.025, 0.19, 0.072, m["cushion"], coll, root, vertices=32, bevel=0.032)
+        br.lcyl_z("LivingPoufStitch", 0.36, 0.62, 0.170, 0.184, 0.052, m["blanket"], coll, root, vertices=28, bevel=0.004)
+        # Book stack tucked against the cabinet base.
+        add_book_stack(m, coll, root, 0.26, 0.25, 0.0, 2, 0.05, 0.12, 0.03)
+        return scene, cam, m, coll, root
+    raise ValueError(f"build_variant_scene: unknown variant {variant}")
+
+
 def build_study():
-    style = "p3"
-    scene, cam, m, coll, root = setup_scene(style)
-    br.build_wardrobe(m, coll, root, coll, root)
-    br.build_desk(m, coll, root, coll, root)
-    br.build_chair(m, coll, root)
-    # Window seat bench on the right side (replaces the bed).
-    br.lbox("BenchPlinth", 0.48, 0.86, 0.075, 0.265, 0.025, 0.06, m["wood_dark"], coll, root, bevel=0.01)
-    br.lbox("BenchBase", 0.48, 0.86, 0.07, 0.27, 0.06, 0.18, m["wood"], coll, root, bevel=0.018)
-    br.lbox("BenchCushion", 0.49, 0.85, 0.08, 0.26, 0.18, 0.245, m["cream"], coll, root, bevel=0.038)
-    br.lbox("BenchPillowA", 0.515, 0.605, 0.095, 0.20, 0.24, 0.37, m["cushion"], coll, root, bevel=0.032)
-    br.lbox("BenchPillowB", 0.745, 0.835, 0.095, 0.20, 0.24, 0.37, m["blanket"], coll, root, bevel=0.032)
-    # Books and tray on the bench.
-    add_book_stack(m, coll, root, 0.63, 0.12, 0.245, 2, 0.042, 0.11, 0.022)
-    # Round reading side table + books.
-    br.lcyl_z("SideTableTop", 0.62, 0.44, 0.195, 0.23, 0.105, m["wood_light"], coll, root, vertices=36, bevel=0.01)
-    br.lcyl_z("SideTablePole", 0.62, 0.44, 0.03, 0.195, 0.024, m["wood"], coll, root, vertices=20, bevel=0.005)
-    br.lcyl_z("SideTableFoot", 0.62, 0.44, 0.0, 0.03, 0.075, m["wood"], coll, root, vertices=28, bevel=0.008)
-    add_book_stack(m, coll, root, 0.585, 0.40, 0.23, 2, 0.04, 0.085, 0.02)
-    # Floor lamp.
-    add_floor_lamp(m, coll, root, 0.865, 0.52)
-    # Floating shelves on the right wall left of the window.
-    for i, z in enumerate((0.58, 0.76)):
-        br.lbox(f"WallShelf_{i}", 0.19, 0.43, 0.012, 0.07, z, z + 0.022, m["wood_light"], coll, root, bevel=0.006)
-        br.lbox(f"WallShelfBracket_{i}", 0.22, 0.24, 0.02, 0.06, z - 0.035, z, m["wood"], coll, root, bevel=0.004)
-        br.lbox(f"WallShelfBracket2_{i}", 0.38, 0.40, 0.02, 0.06, z - 0.035, z, m["wood"], coll, root, bevel=0.004)
-    add_book_stack(m, coll, root, 0.235, 0.022, 0.602, 3, 0.04, 0.09, 0.024)
-    add_book_stack(m, coll, root, 0.33, 0.022, 0.602, 2, 0.042, 0.10, 0.024)
-    br.lcyl_z("ShelfPlantPot", 0.39, 0.045, 0.782, 0.845, 0.032, m["plant_pot"], coll, root, vertices=20, bevel=0.006)
-    br.lsphere("ShelfPlantLeaf", 0.39, 0.045, 0.885, 0.045, m["leaf"], coll, root, scale=(1.0, 1.0, 1.15))
-    # Small potted plant in the front-left corner.
-    add_plant(m, coll, root, 0.12, 0.86, 0.9)
-    # Wall frame on the right wall near the door.
-    br.lbox("StudyFrame", 0.22, 0.40, 0.014, 0.032, 0.33, 0.47, m["wood"], coll, root, bevel=0.006)
-    br.lbox("StudyFrameArt", 0.236, 0.384, 0.011, 0.017, 0.345, 0.455, m["cream"], coll, root, bevel=0.0)
-    render_variant(scene, style, "study")
+    scene, cam, m, coll, root = build_variant_scene("study")
+    render_variant(scene, "p3", "study")
 
 
 def build_sofa(m, coll, root):
@@ -168,27 +244,8 @@ def build_sofa(m, coll, root):
 
 
 def build_living():
-    style = "p2"
-    scene, cam, m, coll, root = setup_scene(style)
-    br.build_wardrobe(m, coll, root, coll, root)
-    build_sofa(m, coll, root)
-    # Low coffee table with rounded top, books and tray.
-    br.lbox("CoffeeTop", 0.49, 0.73, 0.47, 0.65, 0.155, 0.195, m["wood_light"], coll, root, bevel=0.04)
-    for i, (lx, ly) in enumerate([(0.525, 0.505), (0.695, 0.505), (0.525, 0.615), (0.695, 0.615)]):
-        br.lcyl_z(f"CoffeeLeg_{i}", lx, ly, 0.0, 0.155, 0.02, m["wood"], coll, root, vertices=16, bevel=0.005)
-    add_book_stack(m, coll, root, 0.52, 0.52, 0.195, 2, 0.05, 0.11, 0.026)
-    br.lbox("CoffeeTray", 0.625, 0.70, 0.54, 0.61, 0.195, 0.208, m["brass"], coll, root, bevel=0.008)
-    br.lcyl_z("CoffeeCup", 0.665, 0.575, 0.208, 0.25, 0.026, m["cream"], coll, root, vertices=20, bevel=0.008)
-    # Potted plant and floor lamp for silhouette variety.
-    add_plant(m, coll, root, 0.12, 0.84, 1.15)
-    add_floor_lamp(m, coll, root, 0.34, 0.12)
-    # Framed art on the wall between door and window.
-    br.lbox("LivingFrame", 0.22, 0.42, 0.014, 0.032, 0.36, 0.56, m["wood"], coll, root, bevel=0.006)
-    br.lbox("LivingFrameArt", 0.238, 0.402, 0.011, 0.017, 0.378, 0.542, m["blanket"], coll, root, bevel=0.0)
-    br.lbox("LivingFrameArt2", 0.255, 0.385, 0.010, 0.016, 0.40, 0.52, m["cream"], coll, root, bevel=0.0)
-    # Plant pot on the coffee table? keep tidy; small book stack on cabinet floor.
-    add_book_stack(m, coll, root, 0.26, 0.25, 0.0, 2, 0.05, 0.12, 0.03)
-    render_variant(scene, style, "living")
+    scene, cam, m, coll, root = build_variant_scene("living")
+    render_variant(scene, "p2", "living")
 
 
 def build_attic():

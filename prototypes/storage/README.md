@@ -99,3 +99,4 @@ powershell -ExecutionPolicy Bypass -File scripts\build-storage-icon-atlas.ps1
 - **2027-01-02 书房旋转 25 帧修复**：书房/客厅由 13 帧/5° 改为 25 帧/2.5°（504×570），与卧室同参数叠化+槽位插值；删除未用 p1 HI 帧；release 微信 **3,898,159 B（3.72MiB）**、抖音 **3,871,884 B（3.69MiB）**、微信预览包 **3,870,950 B**；预览码 `{wechat,douyin}-preview-pack5-qr.png`。
 
 - **2027-01-02 书房旋转真实根因修复**：`build_room_variants.setup_scene()` 先设 720×1280 再 setup_camera（此前 yaw≠0 帧 pivot 漂移 648~666px 导致抖动），重渲书房/客厅 25 帧；release 微信 **3,898,491 B（3.72MiB）**、抖音 **3,872,216 B（3.69MiB）**、微信预览包 **3,871,282 B**；预览码 `{wechat,douyin}-preview-pack6-qr.png`。
+- **2027-01-02 书房/客厅穿模修复 + 防复发**：HousePackStage 恢复前景遮挡层（卧室 p1 轮廓 + 书房/客厅独立 25 帧轮廓），书房/客厅改为各自家具槽位（客厅重映射 14 槽并新增边几/坐墩）；`render_pack_frames.py` 逐帧断言 pivot 恒定，新增 `storage-room-packs.test.ts` 门禁 25 帧/槽位/遮挡；release 微信 **4,033,994 B（3.85MiB）**、抖音 **4,007,719 B（3.82MiB）**、微信预览包 **4,005,777 B**；预览码 `{wechat,douyin}-preview-pack7-qr.png`。

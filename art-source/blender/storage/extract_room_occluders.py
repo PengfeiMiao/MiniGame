@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import bpy
@@ -49,9 +50,9 @@ def dilate(mask: np.ndarray) -> np.ndarray:
     return out
 
 
-def build_mask(idx: int):
-    px, w, h = load_png(OUT_DIR / f"occ_proxy_{idx:02d}.png")
-    meta = json.loads((OUT_DIR / f"occ_proxy_{idx:02d}.json").read_text(encoding="utf8"))
+def build_mask(idx: int, in_dir: Path):
+    px, w, h = load_png(in_dir / f"occ_proxy_{idx:02d}.png")
+    meta = json.loads((in_dir / f"occ_proxy_{idx:02d}.json").read_text(encoding="utf8"))
     rgb = px[:, :, :3]
     alpha = px[:, :, 3] > 0.5
     magenta = (rgb[:, :, 0] > 0.42) & (rgb[:, :, 2] > 0.42) & (rgb[:, :, 1] < 0.38)
@@ -206,10 +207,31 @@ def signed_area(pts):
 
 
 def main():
+    argv = sys.argv
+    argv = argv[argv.index("--") + 1 :] if "--" in argv else []
+    variant = ""
+    frames_count = 49
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--variant" and i + 1 < len(argv):
+            variant = argv[i + 1]
+            i += 2
+        elif argv[i] == "--frames" and i + 1 < len(argv):
+            frames_count = int(argv[i + 1])
+            i += 2
+        else:
+            i += 1
+    if variant:
+        in_dir = OUT_DIR / f"pack_occ_{variant}"
+        frames_count = 25
+        out_file = in_dir / "occ_polys.json"
+    else:
+        in_dir = OUT_DIR
+        out_file = OUT_DIR / "occ_polys.json"
     out = []
     total_pts = 0
-    for idx in range(49):
-        mask, w, h = build_mask(idx)
+    for idx in range(frames_count):
+        mask, w, h = build_mask(idx, in_dir)
         loops = trace_loops(mask)
         polys = []
         for loop in loops:
@@ -231,9 +253,9 @@ def main():
             polys.append(flat)
             total_pts += len(simple)
         out.append({"index": idx, "polys": polys})
-        print(f"[occ-extract] frame {idx:02d}: loops={len(loops)} polys={len(polys)} pts={sum(len(p) // 2 for p in polys)}")
-    (OUT_DIR / "occ_polys.json").write_text(json.dumps({"frames": out}), encoding="utf8")
-    print(f"[occ-extract] total points {total_pts}, json bytes {(OUT_DIR / 'occ_polys.json').stat().st_size}")
+        print(f"[occ-extract] {variant or 'p1'} frame {idx:02d}: loops={len(loops)} polys={len(polys)} pts={sum(len(p) // 2 for p in polys)}")
+    out_file.write_text(json.dumps({"frames": out}), encoding="utf8")
+    print(f"[occ-extract] {variant or 'p1'} total points {total_pts}, json bytes {out_file.stat().st_size}")
 
 
 if __name__ == "__main__":

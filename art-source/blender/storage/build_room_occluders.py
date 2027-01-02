@@ -91,48 +91,10 @@ def add_footprint(scene, mat, center: Vector, right_h: Vector, toward_h: Vector,
     scene.collection.objects.link(obj)
 
 
-def render_frame(idx: int, yaw: float, scale: int, samples: int, slot_override=None, out_suffix: str = ""):
-    base_coll, front_coll, cam, scene = br.build_room(
-        style="p1",
-        elevation_deg=36.0,
-        tag=TMP_TAG,
-        bed_model="double-bed",
-        chair_model="dining-chair",
-        yaw_deg=yaw,
-        zoom=1.0,
-    )
-    front_coll.hide_render = True
-    base_coll.hide_render = False
-
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = False
-    scene.cycles.filter_width = 0.01
-    br.configure_render_device(scene, "auto")
-    scene.render.resolution_x = 720 * scale
-    scene.render.resolution_y = 1280 * scale
-    scene.render.resolution_percentage = 100
-    scene.render.film_transparent = True
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.render.image_settings.color_depth = "8"
-    scene.view_settings.view_transform = "Standard"
-    scene.view_settings.look = "None"
-    scene.view_settings.exposure = br.STYLE_RENDER["p1"]["exposure"]
-
-    if slot_override is not None:
-        slots = slot_override
-    else:
-        bed_spec = br.EXTERNAL_MODELS.get("double-bed")
-        chair_spec = br.EXTERNAL_MODELS.get("dining-chair")
-        slots = br.host_slots(
-            bed_surface_z=bed_spec["surface_z"] if bed_spec else None,
-            chair_surface_z=chair_spec["surface_z"] if chair_spec else None,
-        )
-
+def add_slot_proxies(scene, cam, slots, yaw):
+    """Add magenta item-volume proxies for `slots`; returns per-slot screen rect metadata."""
     basis = cam.rotation_euler.to_matrix()
     right = (basis @ Vector((1, 0, 0))).normalized()
-    up = (basis @ Vector((0, 1, 0))).normalized()
     # Vertical billboards face the camera horizontally: width along the camera's horizontal
     # right axis, height along world Z. On screen Z is foreshortened by cos(elevation)=0.809.
     right_h = Vector((right.x, right.y, 0.0)).normalized()
@@ -180,17 +142,64 @@ def render_frame(idx: int, yaw: float, scale: int, samples: int, slot_override=N
                 "bottom": round(bottom, 2),
             }
         )
+    return rects
 
+
+def render_proxy_pass(scene, cam, slots, out_dir: Path, idx: int, yaw: float, style: str = "p1", samples: int = 8, scale: int = 1, out_suffix: str = ""):
+    """Render one magenta-proxy pass + rect metadata into `out_dir`."""
+    rects = add_slot_proxies(scene, cam, slots, yaw)
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = False
+    scene.cycles.filter_width = 0.01
+    br.configure_render_device(scene, "auto")
+    scene.render.resolution_x = 720 * scale
+    scene.render.resolution_y = 1280 * scale
+    scene.render.resolution_percentage = 100
+    scene.render.film_transparent = True
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.render.image_settings.color_depth = "8"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+    scene.view_settings.exposure = br.STYLE_RENDER.get(style, br.STYLE_RENDER["p1"])["exposure"]
     bpy.context.view_layer.update()
-    out_png = OUT_DIR / f"occ_proxy_{idx:02d}{out_suffix}.png"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_png = out_dir / f"occ_proxy_{idx:02d}{out_suffix}.png"
     scene.render.filepath = str(out_png)
     bpy.ops.render.render(write_still=True)
-    rect_file = OUT_DIR / f"occ_proxy_{idx:02d}{out_suffix}.json"
+    rect_file = out_dir / f"occ_proxy_{idx:02d}{out_suffix}.json"
     rect_file.write_text(json.dumps({"index": idx, "yaw": yaw, "rects": rects}), encoding="utf8")
+    print(f"[occ] rendered {idx} yaw={yaw:.2f} -> {out_png.name}")
+
+
+def render_frame(idx: int, yaw: float, scale: int, samples: int, slot_override=None, out_suffix: str = ""):
+    base_coll, front_coll, cam, scene = br.build_room(
+        style="p1",
+        elevation_deg=36.0,
+        tag=TMP_TAG,
+        bed_model="double-bed",
+        chair_model="dining-chair",
+        yaw_deg=yaw,
+        zoom=1.0,
+    )
+    front_coll.hide_render = True
+    base_coll.hide_render = False
+
+    if slot_override is not None:
+        slots = slot_override
+    else:
+        bed_spec = br.EXTERNAL_MODELS.get("double-bed")
+        chair_spec = br.EXTERNAL_MODELS.get("dining-chair")
+        slots = br.host_slots(
+            bed_surface_z=bed_spec["surface_z"] if bed_spec else None,
+            chair_surface_z=chair_spec["surface_z"] if chair_spec else None,
+        )
+
+    render_proxy_pass(scene, cam, slots, OUT_DIR, idx, yaw, style="p1", samples=samples, scale=scale, out_suffix=out_suffix)
     tmp_slots = OUT_DIR / f"storage_room_p1_{TMP_TAG}_slots.json"
     if tmp_slots.exists():
         tmp_slots.unlink()
-    print(f"[occ] rendered {idx} yaw={yaw:.2f} -> {out_png.name}")
 
 
 def main():
