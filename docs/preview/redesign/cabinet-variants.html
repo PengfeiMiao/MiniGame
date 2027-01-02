@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 1520px; height: 1596px; overflow: hidden;
+    background: #F5EBDD; color: #2B211A;
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  }
+  .board { padding: 22px 24px 18px; width: 1520px; height: 1596px; display: flex; flex-direction: column; }
+  .head { height: 92px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 4px 12px; flex: none; }
+  .head h1 { margin: 0; font-size: 34px; line-height: 44px; font-weight: 800; letter-spacing: 1px; }
+  .head p { margin: 4px 0 0; font-size: 17px; line-height: 24px; font-weight: 700; color: #6B4C36; }
+  .legend { display: flex; gap: 8px; align-items: center; padding-bottom: 5px; }
+  .legend span { padding: 5px 12px; border-radius: 15px; background: #FFFCF5; border: 2px solid #E6D2B4; font-size: 13px; line-height: 18px; font-weight: 800; color: #6B4C36; white-space: nowrap; }
+  .legend span.hot { background: #FFF1D9; border-color: #F0C88D; color: #B46117; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 640px 640px; gap: 20px 22px; flex: none; }
+  .card {
+    position: relative; display: flex; gap: 17px; padding: 18px; border-radius: 30px;
+    background: #FFFCF5; border: 2.5px solid #E6D2B4;
+    box-shadow: 0 6px 0 #D9B98A, inset 0 5px 0 rgba(255,255,255,.9);
+  }
+  .photo {
+    width: 326px; height: 598px; flex: none; object-fit: cover; object-position: 50% 50%;
+    border-radius: 24px; border: 2px solid #E6D2B4; background: #F7ECD9; display: block;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.5);
+  }
+  .info { flex: 1; min-width: 0; padding-top: 2px; display: flex; flex-direction: column; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { padding: 3px 10px; border-radius: 12px; font-size: 13px; line-height: 18px; font-weight: 800; white-space: nowrap; border: 1.5px solid transparent; }
+  .chip.idx { background: #FFF1D9; border-color: #F0C88D; color: #B46117; }
+  .chip.room { background: #EAF5EC; border-color: #B7DDBB; color: #3F7B4A; }
+  .chip.slot { background: #EFE9F7; border-color: #CFC0E8; color: #65508D; }
+  .chip.pal { background: #FBEAF0; border-color: #EDBFD0; color: #9A4C68; }
+  .info h2 { margin: 9px 0 0; font-size: 28px; line-height: 36px; font-weight: 800; letter-spacing: .5px; }
+  .info .sub { margin: 2px 0 0; font-size: 15px; line-height: 22px; font-weight: 700; color: #8C7A6B; }
+  .rule { height: 2px; background: #F0E2CC; border-radius: 1px; margin: 10px 0 9px; flex: none; }
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; gap: 7px; align-items: flex-start; font-size: 14px; line-height: 21px; color: #5B4435; font-weight: 600; }
+  .row b { flex: none; padding: 1px 7px; border-radius: 8px; font-size: 12px; line-height: 18px; font-weight: 800; margin-top: 1px; }
+  .row.form b { background: #FFEAD6; color: #B45112; }
+  .row.style b { background: #DFF1EC; color: #2F7465; }
+  .row.fit b { background: #E9E1F8; color: #5A478C; }
+  .swatches { display: flex; gap: 5px; margin-top: auto; padding-top: 8px; }
+  .swatches i { width: 21px; height: 21px; border-radius: 50%; border: 2px solid #FFFCF5; box-shadow: 0 0 0 1.5px #D9C5AC; display: block; }
+  .footNote { margin-top: 8px; font-size: 12.5px; line-height: 18px; color: #9A8775; font-weight: 700; }
+  .footer {
+    margin-top: 18px; height: 138px; flex: none; display: flex; gap: 18px; align-items: center;
+    padding: 12px 20px; background: #FFFCF5; border: 2.5px solid #E6D2B4; border-radius: 26px;
+    box-shadow: 0 5px 0 #D9B98A;
+  }
+  .footCurrent { display: flex; gap: 10px; align-items: center; flex: none; padding-right: 18px; border-right: 2px dashed #E6D2B4; }
+  .footCurrent img { width: 96px; height: 96px; object-fit: cover; border-radius: 16px; border: 2px solid #E6D2B4; }
+  .footCurrent b { display: block; font-size: 14px; line-height: 20px; color: #6B4C36; }
+  .footCurrent span { display: block; font-size: 12px; line-height: 17px; color: #9A8775; font-weight: 700; }
+  .footMain { flex: 1; min-width: 0; }
+  .footMain .title { font-size: 20px; line-height: 28px; font-weight: 800; color: #2B211A; }
+  .footMain .title b { color: #C45512; }
+  .footMain .desc { margin-top: 4px; font-size: 14px; line-height: 21px; color: #6B4C36; font-weight: 600; }
+  .footMain .desc b { color: #C45512; }
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div>
+      <h1>角落柜子改款 · 4 版预览</h1>
+      <p>同一 36° 房间相机 / 同一套房间色板；每版规格、轮廓、材质重点不同，可一屋一柜</p>
+    </div>
+    <div class="legend"><span class="hot">4 版新设计</span><span>8 槽位</span><span>仅预览 · 未改运行时</span></div>
+  </div>
+
+  <div class="grid">
+    <!-- A -->
+    <div class="card">
+      <img class="photo" src="cabinet-cream_arch.png" alt="奶油拱门开放柜">
+      <div class="info">
+        <div class="chips"><span class="chip idx">方案 A</span><span class="chip room">推荐 1-1 奶油卧室</span><span class="chip slot">2 列 × 4 层 · 8 槽</span></div>
+        <h2>奶油拱门开放柜</h2>
+        <div class="sub">柔拱顶 / 粉调侧板凹槽 / 底部抽屉</div>
+        <div class="rule"></div>
+        <div class="rows">
+          <div class="row form"><b>规格</b><span>深 0.19 × 宽 0.30 × 高 0.95m；底部增设闭合抽屉，抽屉上方 4 层开放格</span></div>
+          <div class="row style"><b>造型</b><span>去掉平顶方盒，改柔弧拱顶 + 奶油浅色内腔；侧板凹槽 + 黄铜圆钉，抽屉用暖粉布面与黄铜圆钮</span></div>
+          <div class="row fit"><b>适配</b><span>拱形与卧室圆毯/床头呼应；浅色内腔让 8 个柜内物品更醒目，整体更轻盈温柔</span></div>
+        </div>
+        <div class="swatches"><i style="background:#E7C7A8"></i><i style="background:#F4B9BC"></i><i style="background:#FFF4E8"></i><i style="background:#FFD45A"></i></div>
+        <div class="footNote">保留原衣柜角位置与占地，改动最稳；后续可平滑替换卧室 p1 帧。</div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="card">
+      <img class="photo" src="cabinet-cane_brass.png" alt="藤编黄铜展示柜">
+      <div class="info">
+        <div class="chips"><span class="chip idx">方案 B</span><span class="chip room">推荐 1-3 奶油客厅</span><span class="chip slot">2 列 × 4 层 · 8 槽</span></div>
+        <h2>藤编黄铜展示柜</h2>
+        <div class="sub">细腿黄铜套 / 藤编侧板与抽屉 / 顶部围栏</div>
+        <div class="rule"></div>
+        <div class="rows">
+          <div class="row form"><b>规格</b><span>深 0.18 × 宽 0.31 × 高 0.96m；细圆腿抬离地面，底部藤编抽屉 + 上方 4 层展示格</span></div>
+          <div class="row style"><b>造型</b><span>侧板与抽屉做藤编格栅，层板前缘加黄铜细条，顶部三面黄铜围栏；背板竖纹 + 暖光条，通透有呼吸感</span></div>
+          <div class="row fit"><b>适配</b><span>客厅沙发/边几的暖蜜桃木头色与黄铜元素统一；比旧柜更轻、更精致，像法式小酒柜</span></div>
+        </div>
+        <div class="swatches"><i style="background:#E7B98C"></i><i style="background:#FFE8D2"></i><i style="background:#D9B26A"></i><i style="background:#F5B58C"></i></div>
+        <div class="footNote">黄铜条与围栏在 360px 下仍能读出亮点，但不会压过物品。</div>
+      </div>
+    </div>
+
+    <!-- C -->
+    <div class="card">
+      <img class="photo" src="cabinet-midcentury.png" alt="中古圆角书柜">
+      <div class="info">
+        <div class="chips"><span class="chip idx">方案 C</span><span class="chip room">推荐 1-2 奶油书房</span><span class="chip slot">2 列 × 4 层 · 8 槽</span></div>
+        <h2>中古圆角书柜</h2>
+        <div class="sub">圆润木壳 / 圆腿黄铜脚套 / 奶油内格</div>
+        <div class="rule"></div>
+        <div class="rows">
+          <div class="row form"><b>规格</b><span>深 0.19 × 宽 0.31 × 高 0.89m；柜体抬离地面 12cm，圆腿 + 黄铜脚套，底部更轻</span></div>
+          <div class="row style"><b>造型</b><span>加厚圆角木壳替代锐利直角；内格背板/层板改奶油浅色，侧板奶油嵌条 + 圆钉；前框和顶板大圆角收边</span></div>
+          <div class="row fit"><b>适配</b><span>胡桃灰紫木色与书房 p3 樱花奶油最协调；安静、有书卷气，和书桌/窗边榻同一时代感</span></div>
+        </div>
+        <div class="swatches"><i style="background:#D9B3A0"></i><i style="background:#F0D8D0"></i><i style="background:#8F7468"></i><i style="background:#FFD45A"></i></div>
+        <div class="footNote">柜体变矮 6cm，仍保留 4 层有效格高，不挡右侧窗与墙面挂画。</div>
+      </div>
+    </div>
+
+    <!-- D -->
+    <div class="card">
+      <img class="photo" src="cabinet-corner_arc.png" alt="转角弧面置物架">
+      <div class="info">
+        <div class="chips"><span class="chip idx">方案 D</span><span class="chip room">推荐 1-4 打包间 / 转角位</span><span class="chip slot">4 层弧板 · 8 槽</span></div>
+        <h2>转角弧面置物架</h2>
+        <div class="sub">整角贴合 / 1/4 圆弧层板 / 弧形底座抽屉</div>
+        <div class="rule"></div>
+        <div class="rows">
+          <div class="row form"><b>规格</b><span>1/4 圆半径 0.31m × 高 0.97m；贴两面墙布置，4 层弧形板 + 底部弧形抽屉</span></div>
+          <div class="row style"><b>造型</b><span>不再是方盒：层板/顶板/底座全部四分之一圆弧，侧边木立梃 + 黄铜弧栏；柔和不规则轮廓打破房间的直角感</span></div>
+          <div class="row fit"><b>适配</b><span>真正利用转角，正面只占 0.31m 半径；适合打包间/异形房，后续两层住宅转角位也能直接复用</span></div>
+        </div>
+        <div class="swatches"><i style="background:#E7C7A8"></i><i style="background:#F0D2B8"></i><i style="background:#FFF4E8"></i><i style="background:#FFD45A"></i></div>
+        <div class="footNote">占地比旧柜更深入房间约 0.12m，但只占角落扇形；需按所选方案重标槽位与遮挡。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footCurrent">
+      <img src="cabinet-current.png" alt="现状柜子">
+      <div><b>现状</b><span>平顶方盒<br>深木色内腔<br>直角+同款</span></div>
+    </div>
+    <div class="footMain">
+      <div class="title">推荐分配：1-1 卧室 <b>A</b>　·　1-2 书房 <b>C</b>　·　1-3 客厅 <b>B</b>　·　1-4 打包间 <b>D</b></div>
+      <div class="desc">四版均为 <b>8 槽位（2 列 × 4 层或 4 层弧板）</b>，可直接对应现有柜子 8 个物品槽；确认方案/分配后，我会按选中模型重新标定槽位与遮挡（<b>build_room_variants.variant_slots + build_room_occluders</b>），重渲各房 25 帧并更新总览/运行包。也可以一版多用、或任意混搭（例如 B 放卧室、A 放客厅）。</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

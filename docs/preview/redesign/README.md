@@ -226,3 +226,10 @@
 - 2027-01-01 反馈迭代 2：总览运行图改为 Blender 整屋渲染（源 `docs/preview/redesign/house-overview-p1.jpg`，脚本 `art-source/blender/storage/build_house_overview.py`），总览可平移/缩放不可旋转；运行截图更新为 `pack-overview-empty/zoomed/complete.png`、`pack-room-1/rotated/zoomed/complete.png`、`pack-room-2/trayfull/3/4-suitcase.png`。
 
 - 2027-01-01 反馈迭代 3 · **总览底部面板 3 版样式预览**：[overview-style-a.png](./overview-style-a.png)（奶油信息卡，当前默认落地）/ [overview-style-b.png](./overview-style-b.png)（四间房状态卡）/ [overview-style-c.png](./overview-style-c.png)（极简分段条+全宽主按钮）；均去掉眼睛图标说明条并修正按钮间距。源 HTML 同名；运行截图新增 `pack-room-2-rot0/rotated/rotated-zoom.png`。
+
+
+### 角落柜子改款 4 版预览（2027-01-02，待选）
+- **预览板**：[cabinet-variants.png](./cabinet-variants.png) / [.html](./cabinet-variants.html)（4 版独立造型 + 规格/材质/槽位说明 + 现状对比）
+- **房间实景**：[cabinet-room-context.png](./cabinet-room-context.png) / [.html](./cabinet-room-context.html)（推荐分配：1-1 卧室 × A 奶油拱门 / 1-2 书房 × C 中古圆角 / 1-3 客厅 × B 藤编黄铜 / 1-4 打包间 × D 转角弧面）
+- 渲染源文件：`docs/preview/redesign/cabinet-{cream_arch,cane_brass,midcentury,corner_arc,current}.png`、`cabinet-room-{bedroom,study,living,attic}.png`；生成脚本 `art-source/blender/storage/cabinet_variants.py` + `build_cabinet_previews.py`（复用房间 36° 相机 / 各房型色板，仅预览，未改运行时帧集与槽位）。
+- 方案：A 奶油拱门开放柜（柔拱顶+粉调凹槽侧板+底部抽屉）；B 藤编黄铜展示柜（细腿+藤编侧板/抽屉+黄铜层板条/顶部围栏）；C 中古圆角书柜（圆润木壳+圆腿黄铜套+奶油内格）；D 转角弧面置物架（1/4 圆层板+弧形底座抽屉+黄铜弧栏）。均按 8 槽位设计，待用户选择/分配后重标槽位与遮挡并重渲 25 帧。
